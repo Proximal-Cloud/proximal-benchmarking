@@ -1,5 +1,10 @@
 // Thin fetch wrapper: JSON in, JSON out, errors as Error(message) with .status.
+
+// `npm run build:demo` builds a static preview that answers from src/demo.js instead of a server.
+export const isDemo = import.meta.env.VITE_DEMO === "1";
+
 async function call(method, url, body) {
+  if (isDemo) return (await import("./demo.js")).handle(method, url, body);
   const res = await fetch(url, {
     method,
     credentials: "same-origin",

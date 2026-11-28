@@ -28,6 +28,7 @@ code { font-family: var(--mono); font-size: 12.5px; }
 .center { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 
 /* layout */
+.demo-banner { background: var(--warn-bg); color: var(--warn); padding: 6px 14px; font-size: 13px; text-align: center; }
 .shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 100vh; }
 .side { background: var(--panel); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
 .brand { font-weight: 700; font-size: 17px; padding: 0 8px; }
