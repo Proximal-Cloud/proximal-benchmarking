@@ -301,6 +301,36 @@ The runner alternates deployment order, matches seeds within each pair, and writ
 It finishes the current pair and stops after a failed run.
 Use the paired analysis above to calculate the median difference and its interval.
 
+## Web app
+
+The benchmark setup from a browser. Two screens so far:
+
+| Page | What it does |
+| --- | --- |
+| **Benchmark data** | Per workload: datasets, source and licence, record counts and sample records (audio player, page images, prompts). |
+| **Machine** | Machine check (GPUs, driver, disk, hardware tier), which first-run steps are done, and $/GPU-hour per machine. A price set here overrides `spec.yaml`. |
+
+```bash
+export DATA_ROOT=/data
+scripts/run_app.sh                                   # http://127.0.0.1:8000
+```
+
+`scripts/run_app.sh` needs Node.js 20+ once, to build the UI in `web/`.
+
+**One app per server.** Install the app on the GPU server it describes (one server may have
+several GPUs). It is priced as that server: `BENCH_MACHINE`, else the `spec.yaml` machine whose
+`hosts` match the hostname, else `default_machine`.
+
+**No sign-in yet.** Some benchmark datasets are research-only, so the app listens on 127.0.0.1
+only. Reach it from your laptop through an SSH tunnel: `ssh -L 8000:127.0.0.1:8000 <server>`.
+
+**Settings** (environment variables for `scripts/run_app.sh`): `BENCH_PORT`, `BENCH_MACHINE`,
+`BENCH_RESULTS` / `BENCH_DB` (where the SQLite file with app-set prices lives).
+
+**Develop the UI:** `scripts/run_app.sh` in one shell, `cd web && npm run dev` in another
+(http://localhost:5173, API calls are forwarded to port 8000). Test without a GPU:
+`python tests/test_app.py`.
+
 ## Reading the report
 
 - **Top bar:** which machine and $/GPU-hour the numbers use. Pick another machine or type
@@ -385,7 +415,9 @@ It becomes its own numbered line in the report (5. …). The total uses the chea
 | `bench/tts_bench.py`, `asr_bench.py`, `ocr_bench.py` | the Bodhan benchmarks |
 | `bench/cost_report.py`, `html_report.py` | results → `report.html` / `report.md` / `report.json` |
 | `bench/prep_public_inputs.py` | builds ASR recordings and OCR pages from public datasets |
-| `tests/` | end-to-end test against a mock server, no GPU needed: `bash tests/test_end_to_end.sh` |
+| `app/`, `web/` | the web app: FastAPI service and React UI (`scripts/run_app.sh`) |
+| `config/models.yaml` | speech / OCR models and the workload list the web app shows |
+| `tests/` | end-to-end test against a mock server, no GPU needed: `bash tests/test_end_to_end.sh`; web app: `python tests/test_app.py` |
 
 Benchmark results, logs and downloaded data stay out of git (see `.gitignore`).
 

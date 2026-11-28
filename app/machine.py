@@ -1,0 +1,123 @@
+"""Machine check (roadmap 1.7 + Hardware tiers): GPUs, driver, disk, platform,
+the hardware tier, and whether each first-run step has been done.
+
+A tier is defined by what the GPU supports (its CUDA compute capability), not by
+its name, so a card we haven't seen still lands in a tier. The name is only a
+fallback when the capability can't be read."""
+from __future__ import annotations
+
+import fnmatch
+import os
+import platform
+import re
+import shutil
+import subprocess
+
+from . import config, registry
+
+TIERS = {0: "Tier 0: any GPU", 1: "Tier 1: A100 class (INT8, no FP8 compute)",
+         2: "Tier 2: H100 class (FP8)", 3: "Tier 3: H200 / Blackwell"}
+DISK_NEEDED_GB = 150
+
+
+def tier_from_capability(major: int, minor: int, mem_gb: float) -> int:
+    if major >= 10:                      # Blackwell
+        return 3
+    if (major, minor) >= (8, 9):         # Ada (8.9), Hopper (9.0): FP8 compute
+        return 3 if (major == 9 and mem_gb > 100) else 2     # H200 = Hopper with 141 GB
+    if major == 8:                       # Ampere
+        return 1
+    return 0
+
+
+def tier_from_name(name: str, mem_gb: float) -> int:
+    n = name.upper()
+    if re.search(r"H200|B100|B200|GB200|RTX 50|RTX PRO 6000 BLACKWELL", n):
+        return 3
+    if re.search(r"H100|L40|L4\b|RTX 40|RTX \d000 ADA|ADA", n):
+        return 2
+    if re.search(r"A100|A40|A30|A10|A16|RTX 30|RTX A\d000", n):
+        return 1
+    return 0
+
+
+def this_machine(spec: dict) -> str | None:
+    """The machine key this app's runs are priced as: one app drives one server.
+    BENCH_MACHINE, else the spec.yaml machine whose `hosts` match this hostname, else default_machine."""
+    if config.MACHINE:
+        return config.MACHINE
+    host = platform.node().lower()
+    for k, m in (spec.get("machines") or {}).items():
+        if any(fnmatch.fnmatch(host, g.lower()) for g in (m.get("hosts") or [])):
+            return k
+    return spec.get("default_machine")
+
+
+def _run(cmd, timeout=15):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
+    except Exception:
+        return ""
+
+
+def gpus() -> list[dict]:
+    if not shutil.which("nvidia-smi"):
+        return []
+    out = _run(["nvidia-smi", "--query-gpu=index,name,memory.total,memory.used,driver_version,utilization.gpu",
+                "--format=csv,noheader,nounits"])
+    caps = {}
+    py = config.VENVS / "vllm" / "bin" / "python"
+    if py.exists():   # torch lives in the vLLM env, not in the app's
+        txt = _run([str(py), "-c", "import torch\nfor i in range(torch.cuda.device_count()): print(i, *torch.cuda.get_device_capability(i))"], 60)
+        for line in txt.splitlines():
+            p = line.split()
+            if len(p) == 3 and all(x.isdigit() for x in p):
+                caps[int(p[0])] = (int(p[1]), int(p[2]))
+    res = []
+    for line in out.splitlines():
+        p = [x.strip() for x in line.split(",")]
+        if len(p) < 6 or not p[0].isdigit():
+            continue
+        idx, mem = int(p[0]), float(p[2]) / 1024
+        cap = caps.get(idx)
+        res.append({"index": idx, "name": p[1], "memory_gb": round(mem, 1), "memory_used_gb": round(float(p[3] or 0) / 1024, 1),
+                    "driver": p[4], "util": p[5], "compute_capability": f"{cap[0]}.{cap[1]}" if cap else None,
+                    "tier": tier_from_capability(*cap, mem) if cap else tier_from_name(p[1], mem),
+                    "tier_source": "compute capability" if cap else "GPU name (capability not readable yet)"})
+    return res
+
+
+def check() -> dict:
+    g = gpus()
+    tier = min((x["tier"] for x in g), default=0)
+    disk_path = config.DATA_ROOT if config.DATA_ROOT.exists() else config.ROOT
+    du = shutil.disk_usage(disk_path)
+    free_gb = du.free / 2 ** 30
+    reg = registry.load()
+    hf_login = (config.HF_HOME / "token").exists() or bool(os.environ.get("HF_TOKEN"))
+    sharegpt = config.INPUTS / "datasets" / "ShareGPT_V3_unfiltered_cleaned_split.json"
+    plat = "kubernetes" if os.environ.get("KUBERNETES_SERVICE_HOST") else ("docker" if shutil.which("docker") else "bare metal")
+    steps = [
+        {"key": "gpus", "label": "NVIDIA GPUs visible", "ok": bool(g),
+         "detail": ", ".join(f"{x['index']}: {x['name']} {x['memory_gb']:.0f} GB" for x in g) or "nvidia-smi not found: only the demo engine can run here"},
+        {"key": "disk", "label": f"{DISK_NEEDED_GB} GB free disk", "ok": free_gb >= DISK_NEEDED_GB,
+         "detail": f"{free_gb:,.0f} GB free at {disk_path}"},
+        {"key": "envs", "label": "Python environments (setup step 1)", "ok": (config.VENVS / "vllm" / "bin" / "vllm").exists(),
+         "detail": str(config.VENVS / "vllm"), "job": "prep_machine"},
+        {"key": "hf", "label": "Hugging Face login", "ok": hf_login,
+         "detail": "token found" if hf_login else "no token under $HF_HOME: gated models (Gemma, Bodhan) can't be downloaded"},
+        {"key": "models", "label": "Model weights (setup step 2)",
+         "ok": all(m["downloaded"] for m in reg["models"].values()),
+         "detail": ", ".join(f"{k}: {'ok' if m['downloaded'] else 'missing'}" for k, m in reg["models"].items()), "job": "download_models"},
+        {"key": "bodhan", "label": "ASR / TTS / OCR environments (setup step 3)",
+         "ok": all((config.VENVS / e / "bin" / "python").exists() for e in ("asr", "tts", "ocr")),
+         "detail": str(config.VENVS), "job": "setup_bodhan"},
+        {"key": "inputs", "label": "Benchmark inputs (recordings, pages, ShareGPT)",
+         "ok": (config.INPUTS / "audio" / "manifest.tsv").exists() and sharegpt.exists(),
+         "detail": str(config.INPUTS), "job": "prep_inputs"},
+    ]
+    return {"host": platform.node(), "os": f"{platform.system()} {platform.release()}", "platform": plat,
+            "gpus": g, "gpu_count": len(g), "tier": tier, "tier_label": TIERS[tier],
+            "driver": g[0]["driver"] if g else None, "disk_free_gb": round(free_gb, 1), "data_root": str(config.DATA_ROOT), "disk_path": str(disk_path),
+            "data_root_exists": config.DATA_ROOT.exists(),
+            "steps": steps, "ready": all(s["ok"] for s in steps)}

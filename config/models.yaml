@@ -1,0 +1,71 @@
+# Model registry for the web app's run-plan grid (roadmap 1.6).
+#
+# One view of every model and which workloads it can serve, so the grid only
+# offers cells that make sense (an ASR model can't run the Socratic workload).
+#
+# LLMs are NOT repeated here: app/registry.py reads them from llm_targets.yaml
+# (weights, port, GPUs) and spec.yaml (hosted price) and merges them in. An LLM
+# serves `socratic` and `chatbot_sharegpt` unless its llm_targets.yaml entry has
+# its own `workloads:` list. This file adds the non-LLM models and the workload list.
+
+workloads:
+  socratic:
+    label: Socratic tutor
+    kind: llm
+    script: bench/llm_sessions.py
+    minutes: {quick: 6, full: 45}          # per model, for the duration estimate
+  chatbot_sharegpt:
+    label: Chatbot (ShareGPT)
+    kind: llm
+    script: bench/standard_bench.py
+    minutes: {quick: 4, full: 20}
+  asr:
+    label: ASR
+    kind: speech
+    script: bench/asr_bench.py
+    minutes: {quick: 5, full: 5}
+  tts:
+    label: TTS
+    kind: speech
+    script: bench/tts_bench.py
+    minutes: {quick: 8, full: 30}          # one stream end to end + batched on vLLM
+  ocr:
+    label: OCR
+    kind: speech
+    script: bench/ocr_bench.py
+    minutes: {quick: 10, full: 40}
+  # Planned workloads: shown in the grid, greyed out until their benchmark exists.
+  chatbot_onyx:
+    label: Chatbot (via Onyx)
+    kind: llm
+    planned: true
+  grading:
+    label: Grading
+    kind: llm
+    planned: true
+
+llm_load_minutes: 6                         # model load + unload, once per LLM in the plan
+
+# Non-LLM models. `quality` names the quality measure the benchmark already reports.
+models:
+  indic-transcribe:
+    name: Bodhan Indic-Transcribe-core
+    repo: bodhan-ai/indic-transcribe-core
+    engine: nemo / transformers
+    gpus: 1
+    workloads: [asr]
+    hosted_price: api_reference.bodhan_hosted.asr_inr_per_audio_minute
+  indic-speak:
+    name: Bodhan Indic-Speak
+    repo: bodhan-ai/indic-speak
+    engine: transformers + vLLM
+    gpus: 1
+    workloads: [tts]
+    hosted_price: api_reference.bodhan_hosted.tts_inr_per_10k_chars
+  indic-ocr:
+    name: Bodhan IndicOCR
+    repo: bodhan-ai/indic-ocr
+    engine: transformers
+    gpus: 1
+    workloads: [ocr]
+    hosted_price: api_reference.bodhan_hosted.ocr_inr_per_image
