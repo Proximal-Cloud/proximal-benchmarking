@@ -416,6 +416,8 @@ Each line in `requests.jsonl` records one attempt and its transcript or error.
 A passing level establishes a latency result on this corpus.
 Production sizing also requires an agreed quality threshold, repeat runs, and independent arrivals.
 
+For entity accuracy, task success, and the Voice Arena public tests, see [ASR quality scoring](ASR-QUALITY.md).
+
 ## Compare LLM Scaler with upstream vLLM on Intel
 
 Use the same two Arc Pro B70s for both servers.
