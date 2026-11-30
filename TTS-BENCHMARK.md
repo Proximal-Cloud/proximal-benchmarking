@@ -51,3 +51,67 @@ Keep the device journal and raw requests even when a level ends before its summa
 Compute intelligibility WER and CER from the saved audio with one fixed ASR checkpoint.
 Report language counts, distinct prompts, and repeated seeds.
 Use listening samples to judge pronunciation, speaker identity, and naturalness.
+
+## Measure audible delivery and usable capacity
+
+The default smoke test preserves the twelve tutoring prompts and their original seeds.
+Use `--manifest config/tts/seed1004-regression.jsonl --warmup-first --repeats 1` to reproduce the original five-prompt order and warmup.
+Use `--manifest config/tts/tutoring-challenge.jsonl` for examples with annotated names, units, quantities and code-switching.
+The JSONL manifest carries the prompt ID, seed, language, speaker, text, and optional ordered entities with accepted spoken aliases.
+The ASR scorer reports correct entities over annotated entities, alongside WER and CER.
+An unannotated set has no entity score.
+
+For the larger Indian-language evaluation, download the pinned evaluation parquet and select a pilot once.
+Only manifest preparation requires PyArrow.
+The pilot rotates through use cases and text-length groups in the full-band track and interleaves 40 Hindi, 40 English, and 40 Kannada prompts.
+Keep generated datasets and WAVs under the ignored results directory.
+[Source and evaluation terms](https://huggingface.co/datasets/sarvamai/tts-general-benchmark)
+
+```bash
+mkdir -p results/tts-pilot
+curl -fL https://huggingface.co/datasets/sarvamai/tts-general-benchmark/resolve/c68a26f375d4b2ef310017310ef81405ca7695b0/data/train-00000-of-00001.parquet -o results/tts-pilot/source.parquet
+python3 bench/tts_manifest.py results/tts-pilot/source.parquet results/tts-pilot/manifest.jsonl
+```
+
+For each server configuration, pass the same manifest and `--users 1 --repeats 1` to the waveform runner.
+Alternate precision order across fresh server starts.
+Record model and runtime revisions, effective weight kernel, activations, KV cache format, decoder device, and cache settings with the server log.
+A separate warmup text keeps the first measured prompt fresh.
+Use the closed-loop sweep to test concurrent clients.
+For a fixed arrival schedule add, for example, `--arrival-rate 0.5 --users 4` to schedule a request every two seconds with up to four active clients.
+Scheduled latency includes time waiting for a free client.
+Inspect the planned, issued, completed, and usable counts when a run stops early.
+
+Each chunk trace records seconds since submission and the number of new PCM samples.
+The runner simulates playback at 100, 250, and 500 ms initial buffers plus the configured buffer.
+It records the first audible frame, number of stalls, longest stall, and total stall time.
+The onset detector uses a 20 ms frame at or above −40 dBFS RMS.
+Noise can trigger this detector, so check flagged WAVs when interpreting audible onset.
+The default usable-throughput metric counts completed utterances that become audible within 1.5 seconds of scheduled arrival and play without stalls.
+Set these budgets before running with `--audible-budget-s` and `--stall-budget-s`.
+A separate fraction records the 1.2× playback-speed margin.
+Token counts and stop reasons come from the vLLM stream, including partial failures.
+HF returns a waveform and leaves unavailable token fields null.
+
+## Compare matched prompts and collect listening votes
+
+```bash
+python3 bench/tts_compare.py --pair results/ref-1 results/candidate-1 \
+  --pair results/ref-2 results/candidate-2 --out results/listening
+```
+
+Pass waveform run directories in corresponding restart order.
+The report pairs prompt ID, seed, client count and repeat.
+It shows the number attempted on each side, the number valid on both, end-to-end latency differences, and candidate/reference duration ratios by language.
+The distribution-free 95% median intervals use distinct prompts after combining repeated measurements for each prompt.
+Fewer than six distinct matched prompts produce no finite interval.
+Intervals describe the recovered prompt sample and exclude variation across unseen server restarts.
+An aborted cohort cannot establish a language ranking or capacity.
+Give each native listener a separate copy of the listeners folder.
+Ask which rendition sounds more natural for the displayed text, allow a tie, and record defects such as an incorrect number, pronunciation error, repetition or unnatural pause.
+Only the analyst uses private-key.json.
+Run `python3 bench/tts_votes.py results/listening/private-key.json listener-1.csv listener-2.csv` to tally preferences and ties by language and selection group.
+Report random pairs separately from duration outliers.
+For calibration of the ASR judge, an optional separate reference track can use human recordings and transcripts from the Hindi and Kannada test splits of IndicVoices-R.
+Record access terms, source IDs, and any overlap with model training data.
+[VoiceArena listening methodology](https://voicearena.com/tts-methodology) · [IndicVoices-R](https://huggingface.co/datasets/ai4bharat/indicvoices_r)

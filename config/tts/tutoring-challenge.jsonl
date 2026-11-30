@@ -1,0 +1,6 @@
+{"language": "en", "speaker": "Kavya", "text": "Convert 2.5 kilometres to metres. Explain each step.", "prompt_id": "tutor-v1-0", "seed": 2000, "entities": [{"text": "2.5", "aliases": ["two point five"]}]}
+{"language": "hi", "speaker": "Amit", "text": "रीना ने ३.५ लीटर पानी लिया। इसे मिलीलीटर में बदलो।", "prompt_id": "tutor-v1-1", "seed": 2001, "entities": [{"text": "३.५", "aliases": ["तीन दशमलव पाँच", "साढ़े तीन"]}]}
+{"language": "kn", "speaker": "Deepika", "text": "ಮೈಸೂರಿನಿಂದ ಬೆಂಗಳೂರಿಗೆ ರೈಲು ಎಷ್ಟು ಗಂಟೆಗೆ ತಲುಪುತ್ತದೆ?", "prompt_id": "tutor-v1-2", "seed": 2002, "entities": [{"text": "ಬೆಂಗಳೂರಿಗೆ", "aliases": []}]}
+{"language": "hi", "speaker": "Kavya", "text": "अगर speed बीस metres per second है, तो दस सेकंड में दूरी कितनी होगी?", "prompt_id": "tutor-v1-3", "seed": 2003, "entities": [{"text": "बीस", "aliases": ["20"]}]}
+{"language": "en", "speaker": "Amit", "text": "If x plus seven equals eleven, what is x? Check your answer.", "prompt_id": "tutor-v1-4", "seed": 2004, "entities": [{"text": "eleven", "aliases": ["11"]}]}
+{"language": "kn", "speaker": "Deepika", "text": "ಒಂದು ಕಿಲೋಗ್ರಾಂನಲ್ಲಿ ಎಷ್ಟು ಗ್ರಾಂ ಇವೆ? ಉದಾಹರಣೆ ಕೊಡಿ.", "prompt_id": "tutor-v1-5", "seed": 2005, "entities": [{"text": "ಕಿಲೋಗ್ರಾಂನಲ್ಲಿ", "aliases": []}]}

@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from asr_bench import Backend, norm_words
+from asr_entities import matches
 from common import edit_distance, resolve_model_dir
 
 
@@ -31,11 +32,17 @@ def main():
     args = parser.parse_args()
     model = resolve_model_dir(args.asr_model)
     judge = Backend("hf", model, args.device)
+    names = Counter(folder.name for folder in args.runs)
+    labels = [
+        folder.name if names[folder.name] == 1 else str(folder) for folder in args.runs
+    ]
+    if len(set(labels)) != len(labels):
+        parser.error("each run must be distinct")
     cache = {}
     totals = defaultdict(Counter)
     args.out.mkdir(parents=True, exist_ok=False)
     with (args.out / "transcripts.jsonl").open("x") as log:
-        for folder in args.runs:
+        for folder, label in zip(args.runs, labels):
             for line in (folder / "requests.jsonl").read_text().splitlines():
                 row = json.loads(line)
                 if "error" in row:
@@ -46,11 +53,18 @@ def main():
                 if key not in cache:
                     (cache[key],) = judge.transcribe([str(path)], row["language"], 1)
                 counts = errors(row["text"], cache[key])
-                totals[folder.name, row["users"], row["language"]].update(counts)
+                entities = row.get("entities", ())
+                counts.update(
+                    entity_correct=sum(matches(entities, cache[key])),
+                    entity_total=len(entities),
+                )
+                totals[label, row["users"], row["language"]].update(counts)
                 print(
                     json.dumps(
                         {
-                            "run": folder.name,
+                            "run": label,
+                            "prompt_id": row.get("prompt_id"),
+                            "seed": row.get("seed"),
                             "wav": row["wav"],
                             "language": row["language"],
                             "sha256": digest,
@@ -69,6 +83,9 @@ def main():
             "users": users,
             "language": lang,
             **c,
+            "entity_accuracy": c["entity_correct"] / c["entity_total"]
+            if c["entity_total"]
+            else None,
             "wer": c["word_edits"] / c["words"],
             "cer": c["char_edits"] / c["chars"],
         }

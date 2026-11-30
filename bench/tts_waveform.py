@@ -7,11 +7,11 @@ import sys
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from contextvars import ContextVar
 from pathlib import Path
 
 from common import GpuSampler, load_yaml, resolve_model_dir, summarize, write_result
-from tts_bench import load_texts
+from tts_workload import Prompt, playback, speech_onset, workload
 
 SAMPLE_RATE = 24_000
 TOKENS_PER_FRAME = 7
@@ -19,12 +19,7 @@ SAMPLES_PER_FRAME = 2048
 MAX_TOKENS = 2520
 
 
-@dataclass(frozen=True)
-class Prompt:
-    language: str
-    speaker: str
-    text: str
-    seed: int
+generation = ContextVar("generation", default=None)
 
 
 class HF:
@@ -131,6 +126,8 @@ class VLLM:
                 for choice in obj.get("choices", []):
                     ids.extend(choice.get("token_ids") or [])
                     finish = choice.get("finish_reason") or finish
+                    if (stats := generation.get()) is not None:
+                        stats.update(output_tokens=len(ids), finish_reason=finish)
                 frames = len(ids) // TOKENS_PER_FRAME
                 if (
                     self.args.flush_frames
@@ -170,8 +167,11 @@ async def request(engine, prompt, path, buffer_s):
 
     start = time.perf_counter()
     chunks = []
-    audio = stall = 0.0
-    playback = first = None
+    trace = []
+    stats = {"output_tokens": None, "finish_reason": None}
+    token = generation.set(stats)
+    audio = 0.0
+    first = None
     first_duration = 0.0
     try:
         async for chunk in engine.chunks(prompt):
@@ -181,17 +181,19 @@ async def request(engine, prompt, path, buffer_s):
             if first is None:
                 first = now
                 first_duration = len(chunk) / SAMPLE_RATE
-            if playback is not None:
-                stall = max(stall, now - playback - audio)
+            trace.append((now, len(chunk)))
             chunks.append(chunk)
             audio += len(chunk) / SAMPLE_RATE
-            if playback is None and audio >= buffer_s:
-                playback = now
         elapsed = time.perf_counter() - start
         wav = np.concatenate(chunks)
         rms = float(np.sqrt(np.mean(wav**2)))
         if rms < 1e-5:
             raise ValueError("silent waveform")
+        onset = speech_onset(wav, SAMPLE_RATE)
+        buffers = {
+            s: playback(trace, s, onset, SAMPLE_RATE)
+            for s in {0.1, 0.25, 0.5, buffer_s}
+        }
         sf.write(path, wav, SAMPLE_RATE)
         return {
             "first_audio_s": first,
@@ -201,29 +203,61 @@ async def request(engine, prompt, path, buffer_s):
             "after_start_speed": (audio - first_duration) / (elapsed - first)
             if len(chunks) > 1
             else None,
-            "playback_start_s": playback if playback is not None else elapsed,
+            **stats,
+            **buffers[buffer_s],
+            "chunk_trace": trace,
+            "playback_by_buffer_s": buffers,
             "chunks": len(chunks),
-            "stall_s": max(stall, 0.0),
             "rms": rms,
             "wav": path.name,
         }
     except Exception as exc:  # noqa: BLE001 -- keep failed requests in the trial
         return {
+            **stats,
+            "chunk_trace": trace,
             "error": f"{type(exc).__name__}: {exc}",
             "e2e_s": time.perf_counter() - start,
         }
+    finally:
+        generation.reset(token)
 
 
 async def measure_level(args, engine, prompts, users, sampler, margin):
     jobs = iter(enumerate(prompts * args.repeats))
     rows = []
+    aborted = asyncio.Event()
 
     async def worker():
         for i, p in jobs:
-            if any("error" in r for r in rows):
+            if aborted.is_set():
                 break
+            delay = 0.0
+            if args.arrival_rate:
+                scheduled = start + i / args.arrival_rate
+                remaining = scheduled - time.perf_counter()
+                if remaining > 0:
+                    try:
+                        await asyncio.wait_for(aborted.wait(), timeout=remaining)
+                        break
+                    except TimeoutError:
+                        pass
+                delay = max(0, time.perf_counter() - scheduled)
             row = await request(
                 engine, p, args.out / f"u{users}-{i}.wav", args.buffer_s
+            )
+            if "error" in row and row.get("finish_reason") != "length":
+                aborted.set()
+            row["queue_s"] = delay
+            row["scheduled_e2e_s"] = row["e2e_s"] + delay
+            audible = row.get("audible_start_s")
+            row["scheduled_audible_start_s"] = (
+                audible + delay if audible is not None else None
+            )
+            row["usable"] = (
+                not row.get("error")
+                and audible is not None
+                and audible + delay <= args.audible_budget_s
+                and row["stall_s"] <= args.stall_budget_s
             )
             row.update(index=i, users=users, **vars(p))
             rows.append(row)
@@ -240,6 +274,15 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
         "issued": len(rows),
         "ok": len(ok),
         "wall_s": wall,
+        "usable": sum(r["usable"] for r in rows),
+        "usable_per_minute": 60 * sum(r["usable"] for r in rows) / wall,
+        "completed_per_minute": 60 * len(ok) / wall,
+        "scheduled_e2e_s": summarize(r["scheduled_e2e_s"] for r in rows),
+        "scheduled_audible_start_s": summarize(
+            r["scheduled_audible_start_s"]
+            for r in ok
+            if r["scheduled_audible_start_s"] is not None
+        ),
         "audio_s_per_s": sum(r["audio_s"] for r in ok) / wall,
         "within_margin": sum(r["speed"] >= margin for r in ok),
         "service_target_met": sum(
@@ -276,8 +319,7 @@ async def run(args):
 
     model = resolve_model_dir(args.model_dir)
     sys.path.insert(0, model)
-    texts = load_texts(args.texts)
-    prompts = [Prompt(*item, 1000 + i) for i, item in enumerate(texts)]
+    prompts = workload(args.texts, args.manifest)
     if (
         not prompts
         or min(args.users) < 1
@@ -304,13 +346,23 @@ async def run(args):
                 "buffer_s": args.buffer_s,
                 "sample_rate": SAMPLE_RATE,
                 "gpu": args.gpu,
+                "arrival_rate_per_s": args.arrival_rate,
+                "audible_budget_s": args.audible_budget_s,
+                "stall_budget_s": args.stall_budget_s,
+                "onset_detector": "first 20 ms frame >= -40 dBFS RMS",
+                "manifest": args.manifest,
+                "repeats": args.repeats,
                 **engine.metadata,
                 "levels": [],
             }
             write_result(args.out / "summary.json", report)
-            warm = await request(
-                engine, prompts[0], args.out / "warmup.wav", args.buffer_s
+            warmup = (
+                prompts[0]
+                if args.warmup_first
+                else Prompt("en", "Amit", "We are ready to begin.", 999)
             )
+            report["warmup_prompt"] = vars(warmup)
+            warm = await request(engine, warmup, args.out / "warmup.wav", args.buffer_s)
             report["warmup"] = warm
             write_result(args.out / "summary.json", report)
             if "error" in warm:
@@ -324,7 +376,8 @@ async def run(args):
                     report["levels"].append(level)
                     write_result(args.out / "summary.json", report)
                     print(
-                        f"clients={users} ok={level['ok']}/{level['issued']} audio_s/s={level['audio_s_per_s']:.2f}",
+                        f"clients={users} planned={level['planned']} issued={level['issued']} "
+                        f"completed={level['ok']} usable={level['usable']} audio_s/s={level['audio_s_per_s']:.2f}",
                         flush=True,
                     )
                     if level["ok"] != level["issued"] or (
@@ -340,7 +393,17 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--engine", choices=("hf", "vllm"), required=True)
     p.add_argument("--model-dir", default="bodhan-ai/indic-speak")
-    p.add_argument("--texts")
+    inputs = p.add_mutually_exclusive_group()
+    inputs.add_argument("--texts")
+    inputs.add_argument("--manifest")
+    p.add_argument("--arrival-rate", type=float, help="scheduled requests per second")
+    p.add_argument("--audible-budget-s", type=float, default=1.5)
+    p.add_argument("--stall-budget-s", type=float, default=0)
+    p.add_argument(
+        "--warmup-first",
+        action="store_true",
+        help="reproduce the historical first-prompt warmup",
+    )
     p.add_argument("--device", default="xpu")
     p.add_argument("--decoder-device", default="cpu")
     p.add_argument("--base-url", default="http://127.0.0.1:8004/v1")
@@ -355,4 +418,8 @@ if __name__ == "__main__":
     args = p.parse_args()
     if min(args.flush_frames, args.lookahead_frames, args.buffer_s) < 0:
         p.error("window sizes must be nonnegative")
+    if min(args.audible_budget_s, args.stall_budget_s) < 0 or (
+        args.arrival_rate is not None and args.arrival_rate <= 0
+    ):
+        p.error("invalid latency budget or arrival rate")
     asyncio.run(run(args))
