@@ -115,3 +115,43 @@ Report random pairs separately from duration outliers.
 For calibration of the ASR judge, an optional separate reference track can use human recordings and transcripts from the Hindi and Kannada test splits of IndicVoices-R.
 Record access terms, source IDs, and any overlap with model training data.
 [VoiceArena listening methodology](https://voicearena.com/tts-methodology) · [IndicVoices-R](https://huggingface.co/datasets/ai4bharat/indicvoices_r)
+
+## Benchmark references and comparability
+
+| Reference | What this runner measures | What an external comparison requires |
+| --- | --- | --- |
+| VoiceArena | Blinded same-text preferences, first decoded audio, and estimated audible playback onset | VoiceArena times the first arriving audio plus leading silence. Our playback measure includes the client buffer. Publish the timing boundary, endpoint location, request counts, and listener procedure with each result. [Methodology](https://voicearena.com/tts-methodology) |
+| MLPerf Inference | Closed-loop and scheduled arrivals, queue-inclusive latency, and throughput at a declared service target | MLPerf submissions use LoadGen and workload-specific accuracy, latency, and duration rules. Describe these TTS runs as application benchmarks. [Submission guide](https://docs.mlcommons.org/inference/submission/) |
+| ITU-T P.808 | Native-listener A/B ballots with randomized sides | A formal crowdsourced speech-quality study also needs listener qualification, training, environment checks, reliability checks, and a defined rating scale. Publish the listener count and screening procedure before interpreting scores. [Recommendation](https://www.itu.int/rec/T-REC-P.808-202106-I/en) |
+| TTSDS2 | ASR word and character errors, annotated entities, playback, and duration | A reference-speech quality evaluation would add prosody and speaker measures with matched real recordings and language coverage. [TTSDS2 paper](https://proceedings.iclr.cc/paper_files/paper/2026/hash/31888563b194f9bb33ce1aebc7e1551c-Abstract-Conference.html) |
+
+### Track attempts, coverage, and buffer sensitivity
+
+New runs store a UUID, a copy of the ordered workload, and its SHA-256 digest in the run directory.
+For fixed-rate or Poisson offered traffic, record the rate, client limit, and arrival seed.
+For example, add `--arrival-rate 0.5 --arrival-pattern poisson --arrival-seed 1004`.
+Poisson requests use independent exponential gaps from the level start.
+Holding the seed fixed gives both systems the same offered schedule.
+Each issued request records its scheduled offset and queue delay.
+The default remains closed-loop when a rate is omitted.
+
+```bash
+python3 bench/tts_coverage.py results/tts-pilot/manifest.jsonl \
+  results/ref-1 results/candidate-1 > results/tts-pilot/coverage.json
+```
+
+Use one ordered manifest per audit.
+For archived pilots without a recorded digest, the audit checks the issued IDs, text, language, speaker, and seed against the supplied manifest.
+It cannot verify unissued historical rows.
+Coverage counts distinct prompts across starts by language and use case.
+The buffer table gives on-time, within-stall-budget, and jointly usable counts among measured completed streams.
+End-to-end real-time factor divides elapsed request time by generated audio duration, so smaller is faster.
+Report issued and planned counts alongside these completion-conditioned metrics.
+
+If failures repeatedly stop the pilot early, rotate the input order between matched restarts using `tts_manifest.py --start-block N`.
+Both precisions in a restart pair must receive the same rotated manifest.
+Rotation keeps prompt IDs and seeds and preserves the interleaved language blocks.
+Keep the original order for reproducing a failure.
+New completed requests also record leading silence in the saved waveform, end-to-end real-time factor, and input characters per elapsed second.
+Character counts use Python Unicode code points and include spaces.
+Compare character rates within a language and document whether the endpoint streams.

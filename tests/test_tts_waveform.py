@@ -37,6 +37,8 @@ class AudioTest(unittest.TestCase):
         row = self.measure([chunk, chunk], [0, 0.2, 1.0, 1.01])
         self.assertEqual(row["audio_s"], 1)
         self.assertEqual(row["first_audio_s"], 0.2)
+        self.assertAlmostEqual(row["e2e_rtf"], 1.01)
+        self.assertAlmostEqual(row["input_chars_per_s"], len("Hello.") / 1.01)
         self.assertAlmostEqual(row["stall_s"], 0.3)
 
     def test_silent_or_nonfinite_audio_fails(self):

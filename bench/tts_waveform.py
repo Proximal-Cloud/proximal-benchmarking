@@ -2,9 +2,13 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
+import math
+import random
 import sys
 import time
+import uuid
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
@@ -197,6 +201,9 @@ async def request(engine, prompt, path, buffer_s):
         sf.write(path, wav, SAMPLE_RATE)
         return {
             "first_audio_s": first,
+            "leading_silence_s": onset / SAMPLE_RATE if onset is not None else None,
+            "input_chars_per_s": len(prompt.text) / elapsed,
+            "e2e_rtf": elapsed / audio,
             "e2e_s": elapsed,
             "audio_s": audio,
             "speed": audio / elapsed,
@@ -222,8 +229,27 @@ async def request(engine, prompt, path, buffer_s):
         generation.reset(token)
 
 
+def arrival_offsets(count, rate, pattern, seed):
+    """Schedule against one monotonic origin so slow requests never reset the clock."""
+    if rate is None:
+        return [None] * count
+    if pattern == "fixed":
+        return [i / rate for i in range(count)]
+    rng = random.Random(seed)
+    elapsed = 0.0
+    offsets = []
+    for _ in range(count):
+        elapsed += rng.expovariate(rate)
+        offsets.append(elapsed)
+    return offsets
+
+
 async def measure_level(args, engine, prompts, users, sampler, margin):
-    jobs = iter(enumerate(prompts * args.repeats))
+    batch = prompts * args.repeats
+    offsets = arrival_offsets(
+        len(batch), args.arrival_rate, args.arrival_pattern, args.arrival_seed
+    )
+    jobs = iter(enumerate(batch))
     rows = []
     aborted = asyncio.Event()
 
@@ -232,8 +258,8 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
             if aborted.is_set():
                 break
             delay = 0.0
-            if args.arrival_rate:
-                scheduled = start + i / args.arrival_rate
+            if offsets[i] is not None:
+                scheduled = start + offsets[i]
                 remaining = scheduled - time.perf_counter()
                 if remaining > 0:
                     try:
@@ -247,6 +273,7 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
             )
             if "error" in row and row.get("finish_reason") != "length":
                 aborted.set()
+            row["scheduled_offset_s"] = offsets[i]
             row["queue_s"] = delay
             row["scheduled_e2e_s"] = row["e2e_s"] + delay
             audible = row.get("audible_start_s")
@@ -328,6 +355,13 @@ async def run(args):
     ):
         raise ValueError("each client needs at least one request")
     args.out.mkdir(parents=True, exist_ok=False)
+    manifest = args.out / "workload.jsonl"
+    if args.manifest:
+        manifest.write_bytes(Path(args.manifest).read_bytes())
+    else:
+        manifest.write_text(
+            "".join(json.dumps(vars(p), ensure_ascii=False) + "\n" for p in prompts)
+        )
     margin = load_yaml("spec.yaml")["slo"]["tts_realtime_margin"]
     with ThreadPoolExecutor(max_workers=1) as executor:
         async with aiohttp.ClientSession(
@@ -339,6 +373,12 @@ async def run(args):
                 else VLLM(model, args, session, executor)
             )
             report = {
+                "run_id": str(uuid.uuid4()),
+                "workload_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                "arrival_pattern": args.arrival_pattern
+                if args.arrival_rate
+                else "closed-loop",
+                "arrival_seed": args.arrival_seed,
                 "engine": args.engine,
                 "model": model,
                 "torch": str(torch.__version__),
@@ -397,6 +437,8 @@ if __name__ == "__main__":
     inputs.add_argument("--texts")
     inputs.add_argument("--manifest")
     p.add_argument("--arrival-rate", type=float, help="scheduled requests per second")
+    p.add_argument("--arrival-pattern", choices=["fixed", "poisson"], default="fixed")
+    p.add_argument("--arrival-seed", type=int, default=1004)
     p.add_argument("--audible-budget-s", type=float, default=1.5)
     p.add_argument("--stall-budget-s", type=float, default=0)
     p.add_argument(
@@ -422,4 +464,8 @@ if __name__ == "__main__":
         args.arrival_rate is not None and args.arrival_rate <= 0
     ):
         p.error("invalid latency budget or arrival rate")
+    if args.arrival_pattern == "poisson" and args.arrival_rate is None:
+        p.error("Poisson arrivals require --arrival-rate")
+    if args.arrival_rate is not None and not math.isfinite(args.arrival_rate):
+        p.error("arrival rate must be finite")
     asyncio.run(run(args))

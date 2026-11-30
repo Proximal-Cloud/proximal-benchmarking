@@ -69,6 +69,12 @@ if __name__ == "__main__":
     p.add_argument("out", type=Path)
     p.add_argument("--per-language", type=int, default=40)
     p.add_argument("--seed", type=int, default=1004)
+    p.add_argument(
+        "--start-block",
+        type=int,
+        default=0,
+        help="rotate the selected language triplets for a new matched restart",
+    )
     args = p.parse_args()
     if args.per_language < 1:
         p.error("--per-language must be positive")
@@ -78,6 +84,10 @@ if __name__ == "__main__":
     ):
         p.error("input differs from the pinned Sarvam parquet")
     rows = select(pq.read_table(args.parquet).to_pylist(), args.per_language, args.seed)
+    if not 0 <= args.start_block < args.per_language:
+        p.error("start block must be in [0, per-language)")
+    offset = args.start_block * len(VOICES)
+    rows = rows[offset:] + rows[:offset]
     with args.out.open("x") as f:
         for row in rows:
             print(json.dumps(row, ensure_ascii=False), file=f)
