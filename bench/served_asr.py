@@ -256,6 +256,12 @@ def main():
     parser.add_argument("--out", required=True, type=Path, help="new run directory")
     parser.add_argument("--device", required=True, choices=("cuda", "xpu", "cpu"))
     parser.add_argument("--backend", choices=("hf", "nemo"), default=config["backend"])
+    parser.add_argument(
+        "--dtype",
+        choices=("auto", "float32", "bfloat16", "float16"),
+        default="auto",
+        help="HF model parameter dtype; auto uses the checkpoint loader default",
+    )
     parser.add_argument("--model-dir", default=config["model"])
     parser.add_argument("--users", nargs="+", type=int, default=config["users"])
     parser.add_argument(
@@ -269,6 +275,8 @@ def main():
     )
     parser.add_argument("--batch-wait-ms", type=float, default=config["batch_wait_ms"])
     args = parser.parse_args()
+    if args.backend != "hf" and args.dtype != "auto":
+        parser.error("--dtype requires the HF backend")
     if args.batch_wait_ms < 0 or (args.batch_size == 2 and args.backend != "hf"):
         parser.error("paired decoding requires the HF backend and a nonnegative wait")
     if min(args.users) < 1 or args.requests < max(args.users) or args.timeout <= 0:
@@ -282,9 +290,15 @@ def main():
     import torch
 
     model = resolve_model_dir(args.model_dir)
-    backend = Backend(args.backend, model, args.device)
+    dtype = None if args.dtype == "auto" else getattr(torch, args.dtype)
+    backend = Backend(args.backend, model, args.device, dtype=dtype)
     module = backend.model.model if args.backend == "hf" else backend.model
     parameter = next(module.parameters())
+    parameter_dtypes = sorted(
+        {str(p.dtype) for p in module.parameters() if p.is_floating_point()}
+    )
+    if dtype is not None and str(dtype) not in parameter_dtypes:
+        raise RuntimeError(f"requested {dtype}, loaded {parameter_dtypes}")
     if parameter.device.type != args.device:
         raise RuntimeError(
             f"model loaded on {parameter.device}, requested {args.device}"
@@ -301,6 +315,8 @@ def main():
         "device_mask": os.getenv("ZE_AFFINITY_MASK")
         or os.getenv("CUDA_VISIBLE_DEVICES"),
         "parameter_device": str(parameter.device),
+        "requested_dtype": args.dtype,
+        "floating_parameter_dtypes": parameter_dtypes,
         "parameter_dtype": str(parameter.dtype),
         "torch": str(torch.__version__),
         "seed": args.seed,

@@ -108,10 +108,12 @@ def norm_words(s: str) -> list[str]:
 
 
 class Backend:
-    def __init__(self, kind: str, model_dir: str, device: str):
+    def __init__(self, kind: str, model_dir: str, device: str, dtype=None):
         model_dir = resolve_model_dir(model_dir)
         self.kind, self.model_dir = kind, model_dir
         if kind == "nemo":
+            if dtype is not None:
+                raise ValueError("explicit parameter dtype requires the HF backend")
             sys.path.insert(0, f"{model_dir}/nemo")
             from load_nemo import load_nemo_model  # ships inside the model repo
             self.model = load_nemo_model(model_dir)
@@ -119,7 +121,10 @@ class Backend:
         else:
             sys.path.insert(0, model_dir)
             from indic_transcribe import IndicTranscribe  # ships inside the model repo
-            self.model = IndicTranscribe.from_pretrained(model_dir, device=device)
+            loader_options = {"device": device}
+            if dtype is not None:
+                loader_options["dtype"] = dtype
+            self.model = IndicTranscribe.from_pretrained(model_dir, **loader_options)
 
     def transcribe(self, paths: list[str], lang: str, batch_size: int) -> list[str]:
         if self.kind == "nemo":

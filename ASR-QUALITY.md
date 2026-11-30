@@ -3,6 +3,15 @@
 Use the saved HTTP request log to score transcription quality independently of device timing.
 The Hindi reference annotations and public dataset exports belong under the ignored results or inputs directory.
 
+## Compare model precision
+
+Use `bench/served_asr.py --backend hf --dtype bfloat16` or `--dtype float16` to change the parameter type at load time.
+Use the same checkpoint, audio manifest, seed, concurrency, and batch size for the FP32 control and both candidates.
+The default `--dtype auto` preserves the checkpoint loader's choice.
+The summary records the requested type and the observed floating parameter types.
+These fields describe model parameters only.
+Compare per-language WER and CER, entity counts, and on-time TSR alongside latency, audio throughput, and sampled device memory.
+
 ## Reference entities
 
 Create a version 1 JSON annotation file with fields `language`, `review`, and `clips`.
