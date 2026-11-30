@@ -29,7 +29,9 @@ class OcrTest(unittest.TestCase):
                 "poly": [x, 0, x + 9, 0, x + 9, 9, x, 9],
             }
 
-        refs = {"layout_dets": [paragraph(0, "one"), paragraph(20, "two")]}
+        refs = {
+            "layout_dets": [paragraph(0, "one"), paragraph(20, "two"), paragraph(40, None)]
+        }
         pred = {"blocks": [{"bbox_xyxy": [0, 0, 9, 9], "text": "one"}]}
         score = text_score(refs, pred)
         self.assertEqual(

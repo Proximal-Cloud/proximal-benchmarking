@@ -99,7 +99,7 @@ def text_score(reference, prediction):
         if (
             block["category_type"] != "text_block"
             or block.get("ignore")
-            or not normalized(block.get("text", ""))
+            or not normalized(block.get("text") or "")
         ):
             continue
         poly = block["poly"]
