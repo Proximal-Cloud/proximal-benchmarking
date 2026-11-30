@@ -406,6 +406,10 @@ Each level uses the same seeded request sequence.
 The sweep stops at the first level with an error or p95 over the ASR latency target in `config/spec.yaml`.
 Use `config/served_asr.yaml` or CLI flags to change the load.
 For example, `--users 1 2 3 4 --requests 200` also tests the point between two and four clients.
+To test paired decoding on Indic-Transcribe-core, add `--backend hf --batch-size 2 --batch-wait-ms 5 --users 2 3 4`.
+Each request keeps its own language prompt and audio mask.
+The worker starts a singleton when its pairing window expires.
+Compare `requests_by_batch_size`, p95 latency, and per-language WER and CER against the batch-one run on the same clips.
 Use a new output directory for each repeat.
 Inspect `summary.json` for per-language WER and CER, queue time, inference service time, and input audio seconds processed per wall second.
 Each line in `requests.jsonl` records one attempt and its transcript or error.

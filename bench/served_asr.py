@@ -19,6 +19,7 @@ from pathlib import Path
 
 import aiohttp
 from aiohttp import web
+from asr_batch import PairBatcher
 from asr_bench import Backend, norm_words
 from common import (
     GpuSampler,
@@ -79,7 +80,8 @@ def load_clips(manifest):
 
 
 class SpeechService:
-    def __init__(self, backend, executor, capacity):
+    def __init__(self, backend, executor, capacity, batcher=None):
+        self.batcher = batcher
         self.backend = backend
         self.executor = executor
         self.capacity = capacity
@@ -107,9 +109,13 @@ class SpeechService:
             with wave.open(io.BytesIO(data)) as audio:
                 if not 0 < audio.getnframes() <= MAX_AUDIO_S * audio.getframerate():
                     raise web.HTTPBadRequest(text="invalid clip duration")
-            result = await asyncio.get_running_loop().run_in_executor(
-                self.executor, self.infer, data, language, CLOCK()
-            )
+            queued = CLOCK()
+            if self.batcher:
+                result = await self.batcher.transcribe(data, language, queued)
+            else:
+                result = await asyncio.get_running_loop().run_in_executor(
+                    self.executor, self.infer, data, language, queued
+                )
             return web.json_response({**result, "id": request.query["id"]})
         except (KeyError, wave.Error, EOFError) as exc:
             raise web.HTTPBadRequest(text=str(exc)) from exc
@@ -134,7 +140,10 @@ async def submit(client, url, clip, data, request_id):
             if body["id"] != request_id or not isinstance(body["text"], str):
                 raise ValueError("invalid ASR response")
             row.update(
-                text=body["text"], service_s=body["service_s"], queue_s=body["queue_s"]
+                text=body["text"],
+                batch_size=body.get("batch_size", 1),
+                service_s=body["service_s"],
+                queue_s=body["queue_s"],
             )
     except (TimeoutError, aiohttp.ClientError, ValueError, KeyError) as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
@@ -196,6 +205,7 @@ async def measure(client, url, cohort, users, limit, out):
         "on_time_audio_s_per_s": sum(r["audio_s"] for r in ok if r["e2e_s"] <= limit)
         / wall,
         "quality": quality(ok, cohort),
+        "requests_by_batch_size": dict(Counter(row["batch_size"] for row in ok)),
         "latency_pass": len(ok) == len(rows) and timings["e2e_s"]["p95"] <= limit,
     }
 
@@ -254,7 +264,13 @@ def main():
     parser.add_argument("--requests", type=int, default=config["requests"])
     parser.add_argument("--seed", type=int, default=config["seed"])
     parser.add_argument("--timeout", type=float, default=config["timeout_s"])
+    parser.add_argument(
+        "--batch-size", type=int, choices=(1, 2), default=config["batch_size"]
+    )
+    parser.add_argument("--batch-wait-ms", type=float, default=config["batch_wait_ms"])
     args = parser.parse_args()
+    if args.batch_wait_ms < 0 or (args.batch_size == 2 and args.backend != "hf"):
+        parser.error("paired decoding requires the HF backend and a nonnegative wait")
     if min(args.users) < 1 or args.requests < max(args.users) or args.timeout <= 0:
         parser.error(
             "need positive concurrency and timeout, and at least one request per user"
@@ -288,7 +304,8 @@ def main():
         "parameter_dtype": str(parameter.dtype),
         "torch": str(torch.__version__),
         "seed": args.seed,
-        "batch_size": 1,
+        "batch_size": args.batch_size,
+        "batch_wait_ms": args.batch_wait_ms if args.batch_size == 2 else 0,
         "users": args.users,
         "manifest_sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
         "eligible_clips": len(clips),
@@ -299,7 +316,12 @@ def main():
     sampler = GpuSampler([args.gpu]).start() if args.gpu is not None else None
     try:
         with ThreadPoolExecutor(max_workers=1) as executor:
-            service = SpeechService(backend, executor, max(args.users))
+            batcher = (
+                PairBatcher(backend, executor, args.batch_wait_ms)
+                if args.batch_size == 2
+                else None
+            )
+            service = SpeechService(backend, executor, max(args.users), batcher)
             asyncio.run(sweep(args, service, cohort, golden, report, sampler))
     finally:
         if sampler:

@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import sys
@@ -6,11 +7,13 @@ import unittest
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
+from asr_batch import PairBatcher
 from served_asr import SpeechService, load_clips, measure
 
 
@@ -55,3 +58,40 @@ class ServedASRTest(unittest.IsolatedAsyncioTestCase):
                 failure = await measure(client, "/missing", clips, 1, 2, io.StringIO())
                 self.assertFalse(failure["latency_pass"])
                 self.assertEqual(failure["completed"], 0)
+
+    async def test_pairing_flush_and_failure(self):
+        class Backend:
+            model = object()
+
+            def transcribe(self, paths, language, batch_size):
+                return [language]
+
+        with ThreadPoolExecutor(1) as worker:
+            batcher = PairBatcher(Backend(), worker, 5)
+            single = await batcher.transcribe(b"single", "hi", 0)
+            self.assertEqual((single["text"], single["batch_size"]), ("hi", 1))
+
+            def echo(model, paths, languages):
+                return [
+                    Path(path).read_text() + lang
+                    for path, lang in zip(paths, languages, strict=True)
+                ]
+
+            async def pair():
+                return await asyncio.gather(
+                    batcher.transcribe(b"a", "hi", 0),
+                    batcher.transcribe(b"b", "mr", 0),
+                    return_exceptions=True,
+                )
+
+            with patch("asr_batch.decode_pair", side_effect=echo) as decode:
+                responses = await pair()
+                decode.assert_called_once()
+                self.assertEqual(
+                    [(r["text"], r["batch_size"]) for r in responses],
+                    [("ahi", 2), ("bmr", 2)],
+                )
+            with patch(
+                "asr_batch.decode_pair", side_effect=ValueError("decode failed")
+            ):
+                self.assertTrue(all(isinstance(r, ValueError) for r in await pair()))
