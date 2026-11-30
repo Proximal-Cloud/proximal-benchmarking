@@ -387,6 +387,31 @@ It becomes its own numbered line in the report (5. …). The total uses the chea
 
 Benchmark results, logs and downloaded data stay out of git (see `.gitignore`).
 
+## Measure served ASR concurrency
+
+Run the following commands in Bash on the accelerator host.
+Use the ASR environment and the labeled audio manifest from the input preparation step.
+The host needs `aiohttp` in that environment.
+
+```bash
+source scripts/env.sh
+export "${GPU_VISIBLE_ENV}=0"
+"$VENVS/asr/bin/python" bench/served_asr.py --device "$GPU_BACKEND" --gpu 0 \
+  --manifest "$INPUTS/audio/manifest.tsv" --out "results/served-asr-$(date +%Y%m%d-%H%M%S)"
+```
+
+The client uploads 16 kHz mono PCM16 WAV files to one warm batch-one worker on loopback.
+A golden request must match direct inference before timing starts.
+Each level uses the same seeded request sequence.
+The sweep stops at the first level with an error or p95 over the ASR latency target in `config/spec.yaml`.
+Use `config/served_asr.yaml` or CLI flags to change the load.
+For example, `--users 1 2 3 4 --requests 200` also tests the point between two and four clients.
+Use a new output directory for each repeat.
+Inspect `summary.json` for per-language WER and CER, queue time, inference service time, and input audio seconds processed per wall second.
+Each line in `requests.jsonl` records one attempt and its transcript or error.
+A passing level establishes a latency result on this corpus.
+Production sizing also requires an agreed quality threshold, repeat runs, and independent arrivals.
+
 ## Compare LLM Scaler with upstream vLLM on Intel
 
 Use the same two Arc Pro B70s for both servers.

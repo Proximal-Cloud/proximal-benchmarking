@@ -20,9 +20,9 @@ if [ "${SEPARATE_ENVS:-0}" != "1" ]; then
     # Keep torch on the XPU index. A plain PyPI install can replace it with the CUDA wheel.
     VIRTUAL_ENV="$VENVS/vllm" uv pip install --extra-index-url "$XPU_TORCH_INDEX" \
       --extra-index-url "$XPU_TRITON_INDEX" --index-strategy unsafe-best-match \
-      snac soundfile accelerate pyyaml
+      snac soundfile accelerate pyyaml aiohttp
   else
-    VIRTUAL_ENV="$VENVS/vllm" uv pip install snac soundfile accelerate pyyaml
+    VIRTUAL_ENV="$VENVS/vllm" uv pip install snac soundfile accelerate pyyaml aiohttp
   fi
   for e in asr tts ocr; do
     if [ -L "$VENVS/$e" ] || [ ! -e "$VENVS/$e" ]; then ln -sfn "$VENVS/vllm" "$VENVS/$e"; echo "== $VENVS/$e -> vllm env"
@@ -40,7 +40,7 @@ if [ "$GPU_BACKEND" = "xpu" ]; then
 else
   VIRTUAL_ENV="$VENVS/asr" uv pip install --torch-backend=auto torch torchaudio
 fi
-VIRTUAL_ENV="$VENVS/asr" uv pip install transformers sentencepiece $COMMON
+VIRTUAL_ENV="$VENVS/asr" uv pip install transformers sentencepiece aiohttp $COMMON
 if [ "${SKIP_NEMO:-0}" != "1" ]; then
   VIRTUAL_ENV="$VENVS/asr" uv pip install "nemo_toolkit[asr]" \
     || echo "!! NeMo failed to install; the ASR benchmark falls back to the hf backend (no batching)"
