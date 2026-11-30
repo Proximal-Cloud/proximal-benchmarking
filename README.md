@@ -418,6 +418,8 @@ Production sizing also requires an agreed quality threshold, repeat runs, and in
 
 For entity accuracy, task success, and the Voice Arena public tests, see [ASR quality scoring](ASR-QUALITY.md).
 
+For concurrent TTS waveform and intelligibility measurements, see [TTS benchmarking](TTS-BENCHMARK.md).
+
 ## Compare LLM Scaler with upstream vLLM on Intel
 
 Use the same two Arc Pro B70s for both servers.
