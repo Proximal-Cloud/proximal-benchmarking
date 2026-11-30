@@ -1,131 +1,250 @@
 #!/usr/bin/env python3
-"""OCR benchmark for Bodhan IndicOCR (spec line 3: 10 pages/day).
-
-Runs the full two-stage parser (layout detection + block recognition) on a
-folder of page images and reports pages/second, per-page latency, blocks and
-characters per page, and GPU memory/utilisation.
-
-Throughput is measured by running N worker processes on the same GPU, each
-with its own copy of the model (~2 GB each), because the stock parser handles
-one page at a time. Bodhan's own H100 figure (~6 pages/s) used a vLLM-served
-recognizer; if the repo exposes that backend, pass its options with
---parser-kwargs and compare.
-
-Use real inputs: 20-50 phone photos of homework sheets (including handwriting)
-and textbook pages, in the languages your students use. Synthetic pages from
-prep_inputs.py are for a smoke test only.
-
-Run in the OCR venv:
-  python bench/ocr_bench.py --pages-dir /data/tokenfactory/bench-inputs/pages --workers 1,2,4,8 --gpu 2
-"""
-from __future__ import annotations
+"""Benchmark native IndicOCR replicas on a directory or a labeled OmniDocBench snapshot."""
 
 import argparse
+import hashlib
 import json
-import multiprocessing as mp
-import os
-import sys
-import time
+import math
+from collections import Counter, defaultdict
+from dataclasses import asdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GpuSampler, measurement, run_record, load_yaml, summarize, write_result, resolve_model_dir  # noqa: E402
-
-IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
-
-
-def resolve_repo(repo: str) -> str:
-    return resolve_model_dir(repo)
-
-
-def _worker(repo, parser_kwargs, pages, q, ready, go):
-    sys.path.insert(0, repo)
-    from indic_ocr import IndicOCR  # ships inside the model repo
-
-    parser = IndicOCR.from_pretrained(repo, **parser_kwargs)
-    parser.parse(pages[0])  # warm-up
-    ready.wait()
-    go.wait()
-    for p in pages:
-        s = time.perf_counter()
-        try:
-            page = parser.parse(p)
-            blocks = page.get("blocks", [])
-            q.put({"ok": True, "latency_s": time.perf_counter() - s, "blocks": len(blocks),
-                   "chars": len(page.get("markdown", "")), "t_end": time.time()})
-        except Exception as e:  # keep going; report the failure
-            q.put({"ok": False, "error": f"{type(e).__name__}: {e}", "latency_s": time.perf_counter() - s,
-                   "t_end": time.time()})
+from common import (
+    GpuSampler,
+    load_yaml,
+    measurement,
+    resolve_model_dir,
+    run_record,
+    summarize,
+    write_result,
+)
+from ocr_workers import run_level
+from ocr_workload import load_pages, markdown_artifacts, text_score
 
 
-def run_level(repo, parser_kwargs, pages, workers, pages_per_worker):
-    ctx = mp.get_context("spawn")
-    q = ctx.Queue()
-    ready = ctx.Barrier(workers + 1)
-    go = ctx.Event()
-    procs = []
-    for w in range(workers):
-        mine = [pages[(w * pages_per_worker + i) % len(pages)] for i in range(pages_per_worker)]
-        p = ctx.Process(target=_worker, args=(repo, parser_kwargs, mine, q, ready, go))
-        p.start()
-        procs.append(p)
-    ready.wait()  # all models loaded and warmed up
-    t0 = time.time()
-    go.set()
-    recs = [q.get() for _ in range(workers * pages_per_worker)]
-    t1 = time.time()
-    for p in procs:
-        p.join()
-    return recs, t0, t1
+def coverage(jobs, records):
+    groups = defaultdict(Counter)
+    for index, page in jobs:
+        counts = groups[page.language, page.source]
+        counts["planned"] += 1
+        if index in records:
+            counts["issued"] += 1
+            counts["completed"] += int(records[index]["ok"])
+    return [
+        {
+            "language": lang,
+            "source": source,
+            **{key: c[key] for key in ("planned", "issued", "completed")},
+        }
+        for (lang, source), c in sorted(groups.items())
+    ]
+
+
+def save_requests(output, jobs, records, refs):
+    totals = {}
+    output.mkdir()
+    with (output / "requests.jsonl").open("x") as log:
+        for i, row in sorted(records.items()):
+            page = jobs[i][1]
+            row.update(
+                index=i,
+                page_id=page.page_id,
+                language=page.language,
+                source=page.source,
+            )
+            if row["ok"]:
+                prediction = row.pop("prediction")
+                row.update(
+                    blocks=len(prediction["blocks"]),
+                    chars=len(prediction["markdown"]),
+                    markdown_artifacts=markdown_artifacts(prediction["markdown"]),
+                )
+                prefix = output / str(i)
+                prefix.with_suffix(".md").write_text(prediction["markdown"])
+                prefix.with_suffix(".json").write_text(
+                    json.dumps(prediction, ensure_ascii=False)
+                )
+                if page.page_id in refs:
+                    row["quality"] = text_score(refs[page.page_id], prediction)
+                    for key, value in row["quality"].items():
+                        totals[key] = totals.get(key, 0) + value
+            print(json.dumps(row, ensure_ascii=False), file=log)
+    return totals
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default="bodhan-ai/indic-ocr")
-    ap.add_argument("--pages-dir", required=True)
-    ap.add_argument("--workers", default="1,2,4,8", help="parallel model copies on the GPU")
-    ap.add_argument("--pages-per-worker", type=int, default=25)
-    ap.add_argument("--parser-kwargs", default="{}", help='JSON passed to IndicOCR.from_pretrained, e.g. \'{"table_format":"markdown"}\'')
-    ap.add_argument("--gpu", type=int, default=None)
+    inputs = ap.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--pages-dir", type=Path)
+    inputs.add_argument("--omnidoc-snapshot", type=Path)
+    ap.add_argument("--workers", default="1,2,4,8")
+    count = ap.add_mutually_exclusive_group()
+    count.add_argument(
+        "--passes",
+        type=int,
+        help="repeat the same complete workload at every worker count",
+    )
+    count.add_argument("--pages-per-worker", type=int, default=25)
+    ap.add_argument(
+        "--page-list",
+        type=Path,
+        help="UTF-8 file with one exact page ID per line, in workload order",
+    )
+    ap.add_argument("--limit-pages", type=int)
+    ap.add_argument("--worker-timeout-s", type=float, default=300)
+    ap.add_argument(
+        "--crop-batch-size", type=int, help="crops per native recognizer generate call"
+    )
+    ap.add_argument("--profile-stages", action="store_true")
+    ap.add_argument("--parser-kwargs", default="{}")
+    ap.add_argument("--gpu", type=int)
     ap.add_argument("--out", default="results/ocr.json")
     a = ap.parse_args()
-
-    limit = load_yaml("spec.yaml")["slo"]["ocr_page_latency_p95_s"]
-    run = run_record("OCR page latency", {"latency_p95_s_max": limit, "all_pages_complete": True},
-                     {"workers": a.workers, "pages_per_worker": a.pages_per_worker})
-    measurements = []
-    pages = sorted(str(p) for p in Path(a.pages_dir).iterdir() if p.suffix.lower() in IMG_EXT)
-    if not pages:
-        sys.exit(f"no images in {a.pages_dir}")
-    repo = resolve_repo(a.repo)
+    workers = list(map(int, a.workers.split(",")))
+    if (
+        min(workers) < 1
+        or len(set(workers)) != len(workers)
+        or any(
+            x is not None and x <= 0
+            for x in (
+                a.passes,
+                a.pages_per_worker,
+                a.limit_pages,
+                a.worker_timeout_s,
+                a.crop_batch_size,
+            )
+        )
+        or not math.isfinite(a.worker_timeout_s)
+    ):
+        ap.error("worker counts must be distinct and limits must be positive")
+    pages, refs, source = load_pages(
+        a.pages_dir, a.omnidoc_snapshot, a.limit_pages, a.page_list
+    )
+    if a.passes and max(workers) > len(pages) * a.passes:
+        ap.error("each worker needs a measured page")
+    repo = resolve_model_dir(a.repo)
     kwargs = json.loads(a.parser_kwargs)
-    print(f"[inputs] {len(pages)} page images")
-
-    gpu = GpuSampler([a.gpu] if a.gpu is not None else None).start()
-    levels = []
+    limit = load_yaml("spec.yaml")["slo"]["ocr_page_latency_p95_s"]
+    run = run_record(
+        "OCR page latency",
+        {"latency_p95_s_max": limit, "all_pages_complete": True},
+        {
+            "workers": workers,
+            "passes": a.passes,
+            "pages_per_worker": a.pages_per_worker,
+            "worker_timeout_s": a.worker_timeout_s,
+        },
+    )
+    manifest = [asdict(p) for p in pages]
+    digest = hashlib.sha256(
+        json.dumps(
+            [{k: v for k, v in row.items() if k != "path"} for row in manifest],
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    report = {
+        "bench": "ocr",
+        "run": run,
+        "repo": repo,
+        "parser_kwargs": kwargs,
+        "n_inputs": len(pages),
+        "workload_sha256": digest,
+        "source": source,
+        "manifest": manifest,
+        "profile_stages": a.profile_stages,
+        "warmup_page_id": pages[0].page_id,
+        "levels": [],
+        "measurements": [],
+    }
+    artifacts = Path(a.out).parent / (Path(a.out).stem + "-" + run["id"])
+    artifacts.mkdir(parents=True, exist_ok=False)
+    report["artifacts"] = artifacts.name
+    gpu = (
+        None
+        if kwargs.get("device") == "cpu"
+        else GpuSampler(
+            [a.gpu] if a.gpu is not None else None, physical_xpu_ids=a.gpu is not None
+        ).start()
+    )
     try:
-        for w in [int(x) for x in a.workers.split(",")]:
-            recs, t0, t1 = run_level(repo, kwargs, pages, w, a.pages_per_worker)
-            ok = [r for r in recs if r["ok"]]
-            lv = {"workers": w, "pages": len(ok), "wall_s": t1 - t0,
-                  "pages_per_s": len(ok) / (t1 - t0),
-                  "latency_s": summarize([r["latency_s"] for r in ok]),
-                  "blocks_per_page": summarize([r["blocks"] for r in ok]).get("mean"),
-                  "chars_per_page": summarize([r["chars"] for r in ok]).get("mean"),
-                  "errors": len(recs) - len(ok),
-                  "error_samples": list({r.get("error") for r in recs if not r["ok"]})[:3],
-                  "gpu": gpu.window(t0, t1)}
-            p95 = lv["latency_s"].get("p95")
-            measurements.append(measurement(f"{w} workers", len(recs), len(ok), lv["wall_s"],
-                                            planned=w * a.pages_per_worker, unique_inputs=min(len(pages), len(recs)),
-                                            unit="pages", checks={"all_pages_complete": len(ok) == len(recs),
-                                            "latency": p95 <= limit if ok else None}, stop_reason="page_limit"))
-            levels.append(lv)
-            print(f"[workers {w}] {lv['pages_per_s']:.2f} pages/s | latency p50 {lv['latency_s'].get('p50', 0):.2f}s "
-                  f"p95 {lv['latency_s'].get('p95', 0):.2f}s | errors {lv['errors']}")
+        for w in workers:
+            planned = len(pages) * a.passes if a.passes else w * a.pages_per_worker
+            jobs = [(i, pages[i % len(pages)]) for i in range(planned)]
+            records, start, end, reason, runtimes = run_level(
+                repo,
+                kwargs,
+                jobs,
+                w,
+                a.worker_timeout_s,
+                pages[0].path,
+                a.profile_stages,
+                a.crop_batch_size,
+            )
+            wall = end - start
+            totals = save_requests(artifacts / f"workers-{w}", jobs, records, refs)
+            ok = [r for r in records.values() if r["ok"]]
+            latency = summarize(r["latency_s"] for r in ok)
+            on_time = sum(r["latency_s"] <= limit for r in ok)
+            unique = len({r["page_id"] for r in records.values()})
+            level = {
+                "workers": w,
+                "planned": planned,
+                "issued": len(records),
+                "unique_issued": unique,
+                "unique_complete": len({r["page_id"] for r in ok}),
+                "pages": len(ok),
+                "wall_s": wall,
+                "pages_per_s": len(ok) / wall if wall else 0,
+                "on_time_pages_per_s": on_time / wall if wall else 0,
+                "on_time": on_time,
+                "latency_s": latency,
+                "stop_reason": reason,
+                "blocks_per_page": summarize(r["blocks"] for r in ok).get("mean"),
+                "chars_per_page": summarize(r["chars"] for r in ok).get("mean"),
+                "errors": len(records) - len(ok),
+                "error_samples": sorted(
+                    {r["error"] for r in records.values() if not r["ok"]}
+                )[:3],
+                "gpu": gpu.window(start, end) if gpu else None,
+                "quality": totals,
+                "runtime_by_worker": runtimes,
+                "coverage": coverage(jobs, records),
+            }
+            for stage in ("layout_s", "recognition_s"):
+                if a.profile_stages:
+                    level[stage] = summarize(r[stage] for r in ok)
+            if totals.get("reference_chars"):
+                totals["region_cer"] = (
+                    totals["character_edits"] / totals["reference_chars"]
+                )
+            report["levels"].append(level)
+            report["measurements"].append(
+                measurement(
+                    f"{w} workers",
+                    len(records),
+                    len(ok),
+                    wall,
+                    planned=planned,
+                    unique_inputs=unique,
+                    unit="pages",
+                    checks={
+                        "all_pages_complete": len(ok) == planned,
+                        "latency": latency["p95"] <= limit if ok else None,
+                    },
+                    stop_reason=reason,
+                )
+            )
+            write_result(a.out, report)
+            print(
+                f"workers={w} planned={planned} issued={len(records)} complete={len(ok)} on_time={on_time} stop={reason}",
+                flush=True,
+            )
+            if reason != "page_limit":
+                break
     finally:
-        gpu.stop()
-    write_result(a.out, {"bench": "ocr", "run": run, "measurements": measurements, "repo": repo, "parser_kwargs": kwargs, "n_inputs": len(pages), "levels": levels})
+        if gpu:
+            gpu.stop()
 
 
 if __name__ == "__main__":

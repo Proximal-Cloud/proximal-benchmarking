@@ -221,7 +221,9 @@ The result JSON retains their session, attempt, timestamps, outcome, and token c
 Older tutoring files remain available in the detailed report and need a new run to qualify for cost totals.
 
 For ASR, read WER and CER alongside the language counts and unique source clips.
-For OCR, the recorded check covers processing latency. Text accuracy needs reference pages.
+For OCR, the service check covers page completion and latency.
+Use labeled pages to measure recognition quality and export predictions for standard scoring.
+[OCR benchmarking](OCR-BENCHMARK.md)
 For TTS, the HF runner measures generated waveforms. The batched runner estimates audio length from tokens.
 Use the same held-out quality set when comparing models or quantization settings.
 

@@ -225,7 +225,9 @@ def main():
     ocr = load(R / "ocr.json")
     ocr_api = day["ocr_pages"] * api["bodhan_hosted"]["ocr_inr_per_image"] / fx
     if ocr and any(l["pages_per_s"] > 0 for l in ocr.get("levels", [])):
-        good = [l for l in ocr["levels"] if (l["latency_s"].get("p95") or 99) <= slo["ocr_page_latency_p95_s"] and not l["errors"]]
+        good = [l for l in ocr["levels"] if l["pages_per_s"] > 0 and l["latency_s"].get("p95") is not None
+                and l["latency_s"]["p95"] <= slo["ocr_page_latency_p95_s"] and not l["errors"]
+                and ("planned" not in l or l.get("pages") == l["planned"]) and l.get("stop_reason", "page_limit") == "page_limit"]
         pick = max(good or ocr["levels"], key=lambda l: l["pages_per_s"])
         unit("3. OCR", "IndicOCR", "1,000 pages", f"{pick['pages_per_s']:.2f} pages/s ({pick['workers']} model copies)",
              1000 / pick["pages_per_s"], mref.get("ocr_usd_per_1k_pages"))
@@ -236,8 +238,9 @@ def main():
         if ocr.get("n_inputs", 99) < 50:
             notes.append(f"OCR ran on only {ocr.get('n_inputs')} distinct pages; add more to {'$INPUTS/pages'} for a steadier number.")
     else:
-        add("3. OCR (10 pages)", "IndicOCR", "not run yet", "-", None, ocr_api, None)
-        unit("3. OCR", "IndicOCR", "1,000 pages", "not run yet", None, mref.get("ocr_usd_per_1k_pages"))
+        status = "no completed pages" if ocr and ocr.get("levels") else "not run yet"
+        add("3. OCR (10 pages)", "IndicOCR", status, "-", None, ocr_api, False if status == "no completed pages" else None)
+        unit("3. OCR", "IndicOCR", "1,000 pages", status, None, mref.get("ocr_usd_per_1k_pages"))
 
     # ---- 4+. one line per tutor LLM, costed on the Socratic sessions
     llm_day = day["llm"]
