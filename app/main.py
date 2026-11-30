@@ -3,7 +3,7 @@
     source scripts/env.sh
     scripts/run_app.sh                 # http://127.0.0.1:8000
 
-Screens so far: Benchmark data and Machine. The app has no sign-in yet and the benchmark
+Screens so far: Benchmark data, Results and Machine. The app has no sign-in yet and the benchmark
 data includes research-only datasets, so keep it on 127.0.0.1 (reach it through an SSH
 tunnel) until sign-in is added."""
 from __future__ import annotations
@@ -11,12 +11,13 @@ from __future__ import annotations
 import re
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, datasets, db, machine
+from . import config, datasets, db, jobs, machine, results
 from common import load_yaml  # noqa: E402
 
 WEB = config.ROOT / "web" / "dist"
@@ -24,7 +25,9 @@ WEB = config.ROOT / "web" / "dist"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    config.RESULTS.mkdir(parents=True, exist_ok=True)
     db.conn()
+    jobs.sync_index()
     yield
 
 
@@ -87,6 +90,41 @@ def set_machine(key: str, body: dict = Body(...)):
 def unset_machine(key: str):
     db.ex("DELETE FROM machines WHERE key=?", (key,))     # spec.yaml's entry, if any, shows again
     return machines()
+
+
+# ---------------------------------------------------------------- runs and results
+
+def _run_or_404(rid: str) -> dict:
+    r = db.run_row(db.one("SELECT * FROM runs WHERE id=?", (rid,)))
+    if not r:
+        raise HTTPException(404, "No such run.")
+    return r
+
+
+@app.get("/api/runs")
+def list_runs():
+    jobs.sync_index()       # pick up run folders made on the command line since the last look
+    return {"runs": [db.run_row(r) for r in db.q("SELECT * FROM runs WHERE kind='benchmark' ORDER BY created DESC, id DESC LIMIT 500")]}
+
+
+@app.get("/api/runs/{rid}/detail")
+def run_detail(rid: str):
+    r = _run_or_404(rid)
+    d = results.detail(Path(r["dir"]))
+    for b in d["benchmarks"]:
+        b["samples"] = []   # sample outputs can quote research-only datasets; they come with the Detailed results screen
+    d["row"] = r
+    d["baseline"] = None    # baselines come with the Run history screen
+    return d
+
+
+@app.get("/api/runs/{rid}/report")
+def run_report(rid: str):
+    f = Path(_run_or_404(rid)["dir"]) / "report.html"
+    if not f.exists():
+        raise HTTPException(404, "This run has no report.")
+    # The report is self-contained HTML with inline scripts; sandbox it away from the app's origin.
+    return HTMLResponse(f.read_text(encoding="utf-8"), headers={"Content-Security-Policy": "sandbox allow-scripts"})
 
 
 # ---------------------------------------------------------------- benchmark data

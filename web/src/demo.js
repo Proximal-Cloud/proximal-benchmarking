@@ -2,6 +2,9 @@
 // Nothing here is a measurement, and no dataset content is included (some datasets are
 // research-only). The shapes match what app/main.py returns.
 
+// One demo-engine run (mock model server + stored results), as /api/runs/<id>/detail returns it.
+import RUN from "./demo-run.json";
+
 const TIERS = {
   0: "Tier 0: any GPU",
   1: "Tier 1: A100 class (INT8, no FP8 compute)",
@@ -73,6 +76,12 @@ export async function handle(method, url, body) {
   if (method === "GET" && path === "/api/data") return copy(DATA);
   if (method === "GET" && path === "/api/machine") return copy(MACHINE);
   if (method === "GET" && path === "/api/meta") return { machines: machines(), this_machine: "cdac", tiers: copy(TIERS) };
+  if (method === "GET" && path === "/api/runs") return { runs: [copy(RUN.row)] };
+  const run = path.match(/^\/api\/runs\/([^/]+)\/detail$/);
+  if (run && method === "GET") {
+    if (decodeURIComponent(run[1]) !== RUN.row.id) throw fail(404, "No such run.");
+    return copy(RUN);
+  }
   const m = path.match(/^\/api\/machines\/(.+)$/);
   if (m && method === "PUT") {
     const key = decodeURIComponent(m[1]).replace(/[^a-zA-Z0-9_.-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 60);

@@ -1,9 +1,11 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import DataPage from "./pages/DataPage.jsx";
 import MachinePage from "./pages/MachinePage.jsx";
+import ResultsPage from "./pages/ResultsPage.jsx";
 
 const NAV = [
   ["/data", "Benchmark data"],
+  ["/results", "Results"],
   ["/machine", "Machine"],
 ];
 
@@ -28,6 +30,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/machine" replace />} />
           <Route path="/data" element={<DataPage />} />
+          <Route path="/results" element={<ResultsPage />} />
+          <Route path="/results/:id" element={<ResultsPage />} />
           <Route path="/machine" element={<MachinePage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Web app test, no GPU needed (a few seconds): the API behind the Benchmark data and
-Machine screens.
+"""Web app test, no GPU needed (a few seconds): the API behind the Benchmark data,
+Results and Machine screens.
 
     python tests/test_app.py          # needs: fastapi, httpx, pyyaml, aiohttp
 """
+import json
 import os
 import sys
 import tempfile
@@ -27,7 +28,46 @@ inputs = tmp / "data" / "tokenfactory" / "bench-inputs"
 (inputs / "pages" / "notes.txt").write_text("not media")
 (tmp / "data" / "outside.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 
+# A finished run folder as scripts/run_all.sh leaves it, plus two folders the index must skip.
+run_dir = tmp / "results" / "cdac-20260101-0900"
+run_dir.mkdir(parents=True)
+(run_dir / "report.json").write_text(json.dumps({
+    "pricing": {"machine": "cdac", "label": "C-DAC test box", "usd_per_gpu_hour": 0.2},
+    "spec": {"gpu": {"utilization": 0.3}, "billing": {"days_per_month": 30, "target_usd_per_student_month": 2.0}},
+    "total_usd_month_at_util": 1.5, "total_usd_month_pure_compute": 0.45,
+    "lines": [{"line": "1. ASR (10 min)", "kind": "asr", "model": "indic-transcribe", "measured": "batch 8",
+               "throughput": "40 s of audio per s", "gpu_s_per_student_day": 15.0, "slo_met": True, "checks": []}],
+    "units": [{"line": "ASR", "model": "indic-transcribe", "unit": "minute of audio", "throughput": "40 s/s", "gpu_s_per_unit": 1.5}],
+    "notes": ["a note"], "missing": ["3. OCR (10 pages)"]}))
+(run_dir / "asr.json").write_text(json.dumps({
+    "bench": "asr", "wer": 0.12, "latency_batch1_s": {"p50": 0.2, "p95": 0.4, "p99": 0.5, "mean": 0.25, "max": 0.6, "n": 50},
+    "samples": [{"reference": "text from a research-only dataset", "hypothesis": "text"}]}))
+(run_dir / "report.html").write_text("<h1>report</h1>")
+(tmp / "results" / "cdac-unfinished").mkdir()                    # no report.json yet
+(tmp / "results" / "_setup").mkdir()
+
 with TestClient(main.app) as c:
+    # ---- Results screen
+    runs = c.get("/api/runs").json()["runs"]
+    assert [r["id"] for r in runs] == ["cdac-20260101-0900"], runs
+    assert runs[0]["source"] == "cli" and runs[0]["machine"] == "cdac" and runs[0]["status"] == "done"
+    assert runs[0]["summary"]["total_usd_month_at_util"] == 1.5 and runs[0]["summary"]["missing"] == ["3. OCR (10 pages)"]
+
+    d = c.get("/api/runs/cdac-20260101-0900/detail").json()
+    assert d["row"]["id"] == "cdac-20260101-0900" and d["baseline"] is None
+    assert d["summary"]["lines"][0]["gpu_s_per_student_day"] == 15.0 and d["summary"]["machine_label"] == "C-DAC test box"
+    assert d["summary"]["quality"]["asr_wer"]["value"] == 0.12
+    assert d["report"]["units"][0]["gpu_s_per_unit"] == 1.5 and d["report"]["notes"] == ["a note"]
+    asr = d["benchmarks"][0]
+    assert asr["title"] == "ASR" and asr["samples"] == [], asr                 # dataset text is never sent
+    assert asr["levels"][0]["metrics"][0]["p99_low_confidence"] is True       # only 50 samples
+    assert "research-only" not in json.dumps(d)
+
+    r = c.get("/api/runs/cdac-20260101-0900/report")
+    assert r.status_code == 200 and r.headers["content-security-policy"] == "sandbox allow-scripts"
+    for missing in ("/api/runs/nope/detail", "/api/runs/cdac-unfinished/detail", "/api/runs/nope/report"):
+        assert c.get(missing).status_code == 404, missing
+
     # ---- Machine screen
     m = c.get("/api/machine").json()
     assert {"host", "gpus", "gpu_count", "tier_label", "disk_free_gb", "steps"} <= m.keys(), m.keys()

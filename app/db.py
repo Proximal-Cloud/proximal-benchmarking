@@ -1,6 +1,8 @@
-"""SQLite: machine prices set in the app. spec.yaml stays the default."""
+"""SQLite: the run index and machine prices set in the app.
+Results themselves stay in the run folders; this only indexes them."""
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 import time
@@ -11,6 +13,13 @@ _lock = threading.RLock()
 _conn: sqlite3.Connection | None = None
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'benchmark',   -- benchmark | setup
+  name TEXT, status TEXT NOT NULL,            -- queued | running | done | partial | failed | cancelled
+  source TEXT NOT NULL DEFAULT 'app',         -- app | cli (a run folder made on the command line)
+  machine TEXT, tier INTEGER, mode TEXT, engine TEXT, plan TEXT, gpus TEXT, dir TEXT NOT NULL,
+  user TEXT, pid INTEGER, created TEXT NOT NULL, started TEXT, ended TEXT,
+  summary TEXT, is_baseline INTEGER NOT NULL DEFAULT 0, note TEXT);
 CREATE TABLE IF NOT EXISTS machines (key TEXT PRIMARY KEY, label TEXT, usd_per_gpu_hour REAL NOT NULL, updated TEXT);
 """
 
@@ -44,3 +53,13 @@ def ex(sql: str, args=()) -> int:
 
 def now() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def run_row(r: dict | None) -> dict | None:
+    """Decode the JSON columns of a runs row."""
+    if r is None:
+        return None
+    for k in ("plan", "summary", "gpus"):
+        r[k] = json.loads(r[k]) if r.get(k) else None
+    r["is_baseline"] = bool(r["is_baseline"])
+    return r

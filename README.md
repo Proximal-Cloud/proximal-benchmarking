@@ -303,11 +303,12 @@ Use the paired analysis above to calculate the median difference and its interva
 
 ## Web app
 
-The benchmark setup from a browser. Two screens so far:
+The benchmark setup and results from a browser. Screens so far:
 
 | Page | What it does |
 | --- | --- |
 | **Benchmark data** | Per workload: datasets, source and licence, record counts and sample records (audio player, page images, prompts). |
+| **Results** | For a finished run (including ones made on the command line): cost per unit, per student-day and per student-month at a utilization and $/GPU-hour you can change; latency p50 / p95 / p99 / mean / max at every load level; each operating point against its latency target. |
 | **Machine** | Machine check (GPUs, driver, disk, hardware tier), which first-run steps are done, and $/GPU-hour per machine. A price set here overrides `spec.yaml`. |
 
 ```bash
