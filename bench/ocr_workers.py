@@ -4,16 +4,42 @@ import multiprocessing as mp
 import sys
 import time
 from multiprocessing.connection import wait
+from pathlib import Path
+
+
+def use_checkpoint_decoder(processor, repo):
+    """Decode generated IDs with the tokenizer shipped with native IndicOCR."""
+    from tokenizers import Tokenizer
+
+    tokenizer = Tokenizer.from_file(str(Path(repo) / "weights/ocr/tokenizer.json"))
+
+    def batch_decode(ids, *, skip_special_tokens):
+        return tokenizer.decode_batch(
+            ids.tolist(), skip_special_tokens=skip_special_tokens
+        )
+
+    processor.batch_decode = batch_decode
 
 
 def worker(
-    number, repo, kwargs, jobs, warmup, events, go, profile_stages, crop_batch_size
+    number,
+    repo,
+    kwargs,
+    jobs,
+    warmup,
+    events,
+    go,
+    profile_stages,
+    crop_batch_size,
+    checkpoint_decoder,
 ):
     try:
         sys.path.insert(0, repo)
         from indic_ocr import IndicOCR
 
         parser = IndicOCR.from_pretrained(repo, **kwargs)
+        if checkpoint_decoder:
+            use_checkpoint_decoder(parser.recognizer.backend.processor, repo)
         if crop_batch_size is not None:
             backend = parser.recognizer.backend
             if not hasattr(backend, "batch_size"):
@@ -77,6 +103,7 @@ def run_level(
     warmup,
     profile_stages=False,
     crop_batch_size=None,
+    checkpoint_decoder=False,
 ):
     ctx = mp.get_context("spawn")
     go = ctx.Event()
@@ -104,6 +131,7 @@ def run_level(
                     go,
                     profile_stages,
                     crop_batch_size,
+                    checkpoint_decoder,
                 ),
             )
             proc.start()

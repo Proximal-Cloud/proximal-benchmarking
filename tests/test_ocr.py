@@ -30,7 +30,11 @@ class OcrTest(unittest.TestCase):
             }
 
         refs = {
-            "layout_dets": [paragraph(0, "one"), paragraph(20, "two"), paragraph(40, None)]
+            "layout_dets": [
+                paragraph(0, "one"),
+                paragraph(20, "two"),
+                paragraph(40, None),
+            ]
         }
         pred = {"blocks": [{"bbox_xyxy": [0, 0, 9, 9], "text": "one"}]}
         score = text_score(refs, pred)
@@ -42,6 +46,35 @@ class OcrTest(unittest.TestCase):
             ),
             (1, 6, 3),
         )
+
+    def test_layout_and_boundary_diagnostics(self):
+        refs = {
+            "layout_dets": [
+                {
+                    "category_type": "text_block",
+                    "text": "a b",
+                    "poly": [x, 0, x + 10, 0, x + 10, 10, x, 10],
+                }
+                for x in [0, 0, 20, 40]
+            ]
+        }
+        pred = {
+            "blocks": [
+                {"bbox_xyxy": [0, 0, 10, 10], "text": "a▁b"},
+                {"bbox_xyxy": [20, 0, 22, 10], "text": "a"},
+            ]
+        }
+        scores = text_score(refs, pred)
+        for key in (
+            "matched_regions",
+            "no_overlap_regions",
+            "below_threshold_regions",
+            "contested_regions",
+        ):
+            self.assertEqual(scores[key], 1, key)
+        self.assertEqual(scores["unmatched_reference_chars"], 9)
+        self.assertEqual(scores["character_edits"], 10)
+        self.assertEqual(scores["boundary_space_character_edits"], 9)
 
     def test_named_snapshot_preserves_source_and_matches_original_image(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -9,6 +9,7 @@ from itertools import groupby, zip_longest
 
 from common import edit_distance
 
+REGION_MIN_IOU = 0.5
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 
 
@@ -118,21 +119,38 @@ def text_score(reference, prediction):
         ),
         reverse=True,
     )
+    overlapping = {i for iou, i, _ in pairs if iou > 0}
+    eligible = {i for iou, i, _ in pairs if iou >= REGION_MIN_IOU}
     matched, used = {}, set()
     for iou, i, j in pairs:
-        if iou < 0.5:
+        if iou < REGION_MIN_IOU:
             break
         if i not in matched and j not in used:
             matched[i] = normalized(blocks[j].get("text") or "")
             used.add(j)
+    missed_chars = sum(
+        len(ref) for i, (_, ref) in enumerate(regions) if i not in matched
+    )
+    raw_edits = space_edits = missed_chars
+    for i, text in matched.items():
+        ref = regions[i][1]
+        edits = edit_distance(ref, text)
+        raw_edits += edits
+        space_edits += (
+            edit_distance(ref, normalized(text.replace("▁", " ")))
+            if "▁" in text
+            else edits
+        )
     return {
         "reference_regions": len(regions),
         "matched_regions": len(matched),
+        "no_overlap_regions": len(regions) - len(overlapping),
+        "below_threshold_regions": len(overlapping - eligible),
+        "contested_regions": len(eligible) - len(matched),
         "reference_chars": sum(len(text) for _, text in regions),
-        "character_edits": sum(
-            edit_distance(text, matched.get(i, ""))
-            for i, (_, text) in enumerate(regions)
-        ),
+        "unmatched_reference_chars": missed_chars,
+        "character_edits": raw_edits,
+        "boundary_space_character_edits": space_edits,
     }
 
 

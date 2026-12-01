@@ -96,6 +96,11 @@ def main():
     ap.add_argument(
         "--crop-batch-size", type=int, help="crops per native recognizer generate call"
     )
+    ap.add_argument(
+        "--checkpoint-decoder",
+        action="store_true",
+        help="decode generated IDs with the IndicOCR checkpoint tokenizer.json",
+    )
     ap.add_argument("--profile-stages", action="store_true")
     ap.add_argument("--parser-kwargs", default="{}")
     ap.add_argument("--gpu", type=int)
@@ -153,6 +158,7 @@ def main():
         "source": source,
         "manifest": manifest,
         "profile_stages": a.profile_stages,
+        "decoder": "checkpoint" if a.checkpoint_decoder else "processor",
         "warmup_page_id": pages[0].page_id,
         "levels": [],
         "measurements": [],
@@ -180,6 +186,7 @@ def main():
                 pages[0].path,
                 a.profile_stages,
                 a.crop_batch_size,
+                a.checkpoint_decoder,
             )
             wall = end - start
             totals = save_requests(artifacts / f"workers-{w}", jobs, records, refs)

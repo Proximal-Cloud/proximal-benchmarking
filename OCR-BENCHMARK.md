@@ -43,6 +43,9 @@ The local diagnostic pairs nonignored reference text paragraphs with predicted b
 It reports the matched paragraph count and micro character error rate on reference paragraphs.
 Text uses NFC normalization and collapsed whitespace, retaining case and punctuation.
 Unmatched reference text counts as deletions.
+For each missed paragraph, the report distinguishes no overlap, overlap below the IoU threshold, and an eligible box assigned to another paragraph.
+The unmatched reference character count gives the deletions due to those misses.
+The boundary-space edit count gives a diagnostic score after replacing visible U+2581 markers with spaces in the predicted paragraph text.
 Extra predicted blocks are outside this diagnostic, so use the full Markdown evaluation for overall parsing quality.
 
 For a completed pass, export page-aligned Markdown and the corresponding original annotations.
@@ -74,3 +77,8 @@ CPU controls omit GPU telemetry.
 On Intel, supply the physical GPU index to sample that card even when the worker sees it as logical device zero.
 Each completed request records the longest consecutive run of one punctuation mark or symbol, and the count of visible ▁ word-boundary markers in raw Markdown.
 Inspect those diagnostics together with the page image and standard quality scores.
+
+For native IndicOCR, add `--checkpoint-decoder` to decode generated token IDs with the checkpoint's `weights/ocr/tokenizer.json`.
+The default uses the model processor.
+The JSON report identifies the selected decoder.
+To compare decoders, keep the same page list, model revision, worker count, batch size, and token limit.
