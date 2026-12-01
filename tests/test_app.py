@@ -22,6 +22,25 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import main  # noqa: E402
 
+# An Intel (XPU) machine is recognised through bench/common.py's detection, like an NVIDIA one.
+import common  # noqa: E402
+from app import machine  # noqa: E402
+
+_saved = {name: getattr(common, name, None) for name in ("gpu_backend", "xpu_device_lines")}
+common.gpu_backend = lambda: "xpu"
+common.xpu_device_lines = lambda: ["0, Intel(R) Arc(TM) Pro B70 Graphics, 32768 MiB, 1.6.1", "1, Intel XPU, unknown, unknown"]
+intel = machine.detect_gpus()
+assert [(g["name"], g["backend"], g["memory_gb"], g["driver"], g["tier"]) for g in intel] == [
+    ("Intel(R) Arc(TM) Pro B70 Graphics", "xpu", 32.0, "1.6.1", 0), ("Intel XPU", "xpu", None, None, 0)], intel
+assert machine.check_machine()["gpu_backend"] == "xpu" and machine.check_machine()["steps"][0]["ok"]
+common.gpu_backend = lambda: "none"
+assert machine.detect_gpus() == []
+for name, value in _saved.items():
+    if value is None:
+        delattr(common, name)
+    else:
+        setattr(common, name, value)
+
 inputs = tmp / "data" / "tokenfactory" / "bench-inputs"
 (inputs / "pages").mkdir(parents=True)
 (inputs / "pages" / "p1.png").write_bytes(b"\x89PNG\r\n\x1a\n")

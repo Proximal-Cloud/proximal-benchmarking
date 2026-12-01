@@ -10,17 +10,28 @@ from . import config  # noqa: F401
 from common import load_yaml  # noqa: E402
 
 METRIC_NAMES = {
-    "ttft_s": "Time to first token", "ttft_ms": "Time to first token", "tpot_ms": "Time per output token",
-    "e2e_s": "End-to-end latency", "e2el_ms": "End-to-end latency", "itl_ms": "Inter-token latency",
-    "per_stream_output_tok_per_s": "Per-student output tokens/s", "latency_s": "Latency",
-    "latency_batch1_s": "Latency per utterance (batch 1)", "stream_speed_x_realtime": "Stream speed vs playback",
+    "ttft_s": "Time to first token",
+    "ttft_ms": "Time to first token",
+    "tpot_ms": "Time per output token",
+    "e2e_s": "End-to-end latency",
+    "e2el_ms": "End-to-end latency",
+    "itl_ms": "Inter-token latency",
+    "per_stream_output_tok_per_s": "Per-student output tokens/s",
+    "latency_s": "Latency",
+    "latency_batch1_s": "Latency per utterance (batch 1)",
+    "stream_speed_x_realtime": "Stream speed vs playback",
     "ttfa_s": "Time to first audio",
 }
 NOISE = 0.01      # changes smaller than this are shown without a better/worse verdict
-LEVEL_KEYS = (("concurrency", "{} at once"), ("workers", "{} model copies"), ("batch_size", "batch {}"))
+LEVEL_KEYS = (
+    ("concurrency", "{} at once"),
+    ("workers", "{} model copies"),
+    ("batch_size", "batch {}"),
+)
 
 
-def load(path: Path):
+def load_json(path: Path):
+    """Read a JSON file; None when it is missing or not valid JSON."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
@@ -28,18 +39,21 @@ def load(path: Path):
 
 
 def spec_now() -> dict:
+    """config/spec.yaml as it is now; an empty dict if it can't be read."""
     try:
         return load_yaml("spec.yaml")
     except Exception:
         return {}
 
 
-def _num(s) -> float | None:
+def _first_number(s) -> float | None:
+    """The first number in a piece of text such as '290 out tok/s'; None when there is none."""
     m = re.search(r"[-+]?\d[\d,]*\.?\d*", str(s or ""))
     return float(m.group().replace(",", "")) if m else None
 
 
 def _unit(key: str) -> str:
+    """The unit a metric is shown in, taken from its key (ttft_s -> s, tpot_ms -> ms)."""
     return "ms" if key.endswith("_ms") else "s" if key.endswith("_s") and "per_s" not in key else \
         "tok/s" if "tok_per_s" in key else "x" if "realtime" in key else ""
 
@@ -62,17 +76,23 @@ def bench_title(name: str, d: dict) -> tuple[str, str, str | None]:
         return "socratic", "Socratic tutor sessions", d.get("target_name")
     if name.startswith("public_"):
         return "chatbot_sharegpt", f"Chatbot ({d.get('dataset', 'public')})", d.get("target_name")
-    return {"asr": ("asr", "ASR", "indic-transcribe"), "ocr": ("ocr", "OCR", "indic-ocr"),
-            "tts_vllm": ("tts", "TTS, batched on vLLM", "indic-speak"),
-            "tts_hf": ("tts", "TTS, one stream end to end", "indic-speak")}.get(name, (name, name, None))
+    titles = {
+        "asr": ("asr", "ASR", "indic-transcribe"),
+        "ocr": ("ocr", "OCR", "indic-ocr"),
+        "tts_vllm": ("tts", "TTS, batched on vLLM", "indic-speak"),
+        "tts_hf": ("tts", "TTS, one stream end to end", "indic-speak"),
+    }
+    return titles.get(name, (name, name, None))
 
 
 def benchmarks(R: Path, p99_min: int) -> list[dict]:
+    """One entry per benchmark result file in the run folder: its title, model, latency tables
+    per load level, sample outputs and quality numbers."""
     out = []
     for f in sorted(R.glob("*.json")):
         if f.name in ("report.json", "run.json", "repeats.json"):
             continue
-        d = load(f)
+        d = load_json(f)
         if not isinstance(d, dict) or "bench" not in d:
             continue
         workload, title, model = bench_title(f.stem, d)
@@ -99,7 +119,7 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
 
 def quality(R: Path, floors: dict) -> dict:
     """One quality number per workload where a measure exists, checked against its floor (roadmap 1.2)."""
-    asr = load(R / "asr.json") or {}
+    asr = load_json(R / "asr.json") or {}
     q = {}
     for key, floor_key, label in (("wer", "asr_wer_max", "ASR word error rate"), ("cer", "asr_cer_max", "ASR character error rate")):
         if asr.get(key) is not None:
@@ -111,10 +131,10 @@ def quality(R: Path, floors: dict) -> dict:
 
 def summary(R: Path) -> dict | None:
     """The numbers the history list and the compare page need. None if the run has no report."""
-    rep = load(R / "report.json")
+    rep = load_json(R / "report.json")
     if not rep:
         return None
-    run = load(R / "run.json") or {}
+    run = load_json(R / "run.json") or {}
     setup = run.get("setup") or {}
     spec = rep.get("spec") or {}
     lines = []
@@ -123,7 +143,7 @@ def summary(R: Path) -> dict | None:
                                             "usd_day_compute", "usd_month_at_util", "api_usd_month", "slo_met", "checks",
                                             "ttft_p95_s", "tpot_p95_ms", "cache_hit_rate", "latency_p95_s", "wer",
                                             "stream_speed_p5_x", "target")}
-                     | {"throughput_value": _num(r.get("throughput")) if r.get("gpu_s_per_student_day") is not None else None})
+                     | {"throughput_value": _first_number(r.get("throughput")) if r.get("gpu_s_per_student_day") is not None else None})
     q = quality(R, spec_now().get("quality_floors"))
     return {
         "total_usd_month_at_util": rep.get("total_usd_month_at_util"),
@@ -142,12 +162,14 @@ def summary(R: Path) -> dict | None:
 
 
 def detail(R: Path) -> dict:
-    rep = load(R / "report.json") or {}
-    run = load(R / "run.json") or {}
+    """Everything the app shows for one run folder: the summary, report lines, the spec it was
+    costed with, latency tables and log names."""
+    rep = load_json(R / "report.json") or {}
+    run = load_json(R / "run.json") or {}
     spec = rep.get("spec") or spec_now()
     p99_min = int((spec_now().get("report") or {}).get("p99_min_samples", 1000))
     return {
-        "summary": summary(R), "run": run, "repeats": load(R / "repeats.json"),
+        "summary": summary(R), "run": run, "repeats": load_json(R / "repeats.json"),
         "report": {k: rep.get(k) for k in ("pricing", "lines", "units", "llm_comparison", "notes", "missing")},
         "spec": {k: spec.get(k) for k in ("student_day", "billing", "gpu", "slo", "report", "machines")},
         "p99_min_samples": p99_min,
@@ -159,7 +181,9 @@ def detail(R: Path) -> dict:
 
 # ---------------------------------------------------------------- compare two runs
 
-def _row(group, metric, a, b, unit="", lower_is_better=True, fmt="num"):
+def _comparison_row(group, metric, a, b, unit="", lower_is_better=True, fmt="num"):
+    """One row of the compare table: the two values, the relative change, and which run is
+    better (None when the change is within noise)."""
     delta = None if a in (None, 0) or b is None else (b - a) / abs(a)
     better = None
     if delta is not None and abs(delta) >= NOISE:
@@ -174,14 +198,14 @@ def compare(A: Path, B: Path) -> dict:
     if not sa or not sb:
         return {"error": "both runs need a finished report"}
     rows = [
-        _row("Cost", "$ per student-month at the planning utilization", sa["total_usd_month_at_util"], sb["total_usd_month_at_util"], "$", True, "usd"),
-        _row("Cost", "$ per student-month, pure compute", sa["total_usd_month_pure_compute"], sb["total_usd_month_pure_compute"], "$", True, "usd"),
+        _comparison_row("Cost", "$ per student-month at the planning utilization", sa["total_usd_month_at_util"], sb["total_usd_month_at_util"], "$", True, "usd"),
+        _comparison_row("Cost", "$ per student-month, pure compute", sa["total_usd_month_pure_compute"], sb["total_usd_month_pure_compute"], "$", True, "usd"),
     ]
     la, lb = {r["line"].split(" (")[0]: r for r in sa["lines"]}, {r["line"].split(" (")[0]: r for r in sb["lines"]}
     for name in list(la) + [n for n in lb if n not in la]:
         a, b = la.get(name) or {}, lb.get(name) or {}
-        rows.append(_row("Cost", f"{name}: GPU-seconds per student-day", a.get("gpu_s_per_student_day"), b.get("gpu_s_per_student_day"), "GPU-s"))
-        rows.append(_row("Speed", f"{name}: throughput at the operating point", a.get("throughput_value"), b.get("throughput_value"),
+        rows.append(_comparison_row("Cost", f"{name}: GPU-seconds per student-day", a.get("gpu_s_per_student_day"), b.get("gpu_s_per_student_day"), "GPU-s"))
+        rows.append(_comparison_row("Speed", f"{name}: throughput at the operating point", a.get("throughput_value"), b.get("throughput_value"),
                          (a.get("throughput") or b.get("throughput") or "").lstrip("RTFx0123456789., "), False))
         for key, label, unit, lower in (("ttft_p95_s", "time to first token p95", "s", True),
                                         ("tpot_p95_ms", "time per output token p95", "ms", True),
@@ -189,17 +213,18 @@ def compare(A: Path, B: Path) -> dict:
                                         ("stream_speed_p5_x", "slowest 5% of streams vs playback", "x", False),
                                         ("cache_hit_rate", "cache hit rate", "", False)):
             if a.get(key) is not None or b.get(key) is not None:
-                rows.append(_row("Speed", f"{name}: {label}", a.get(key), b.get(key), unit, lower, "pct" if key == "cache_hit_rate" else "num"))
+                rows.append(_comparison_row("Speed", f"{name}: {label}", a.get(key), b.get(key), unit, lower, "pct" if key == "cache_hit_rate" else "num"))
     for key in list(sa["quality"]) + [k for k in sb["quality"] if k not in sa["quality"]]:
         qa, qb = sa["quality"].get(key) or {}, sb["quality"].get(key) or {}
-        rows.append(_row("Quality", qa.get("label") or qb.get("label"), qa.get("value"), qb.get("value"), "", True, "pct")
+        rows.append(_comparison_row("Quality", qa.get("label") or qb.get("label"), qa.get("value"), qb.get("value"), "", True, "pct")
                     | {"below_floor": {"a": bool(qa.get("below_floor")), "b": bool(qb.get("below_floor"))},
                        "floor": qb.get("floor", qa.get("floor"))})
 
-    ra, rb = load(A / "run.json") or {}, load(B / "run.json") or {}
+    ra, rb = load_json(A / "run.json") or {}, load_json(B / "run.json") or {}
     setup_a, setup_b = ra.get("setup") or {}, rb.get("setup") or {}
 
     def flat(run, s):
+        """A run's setup as flat key -> text pairs, so two runs can be compared line by line."""
         models = {f"model {k}": f"{v.get('repo')} @ {(v.get('revision') or '?')[:12]}" for k, v in (s.get("models") or {}).items()}
         plan = run.get("plan") or {}
         return {"code version": (s.get("code_version") or "?") + (" (uncommitted changes)" if s.get("code_dirty") else ""),

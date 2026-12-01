@@ -7,8 +7,8 @@ import RUN from "./demo-run.json";
 
 const TIERS = {
   0: "Tier 0: any GPU",
-  1: "Tier 1: A100 class (INT8, no FP8 compute)",
-  2: "Tier 2: H100 class (FP8)",
+  1: "Tier 1: A100",
+  2: "Tier 2: H100",
   3: "Tier 3: H200 / Blackwell",
 };
 
@@ -19,16 +19,16 @@ const SPEC_MACHINES = {
 let appMachines = {}; // prices "set in the app": kept in memory only, gone on reload
 
 const gpu = (index) => ({
-  index, name: "NVIDIA A100-PCIE-40GB", memory_gb: 40, memory_used_gb: 0, driver: "595.71.05",
+  index, name: "NVIDIA A100-PCIE-40GB", backend: "cuda", memory_gb: 40, memory_used_gb: 0, driver: "595.71.05",
   compute_capability: "8.0", tier: 1, tier_source: "compute capability",
 });
 
 const MACHINE = {
   host: "cn14", os: "Linux", platform: "bare metal",
-  gpus: [gpu(0), gpu(1), gpu(2)], gpu_count: 3, tier: 1, tier_label: TIERS[1], driver: "595.71.05",
+  gpus: [gpu(0), gpu(1), gpu(2)], gpu_count: 3, gpu_backend: "cuda", tier: 1, tier_label: TIERS[1], driver: "595.71.05",
   disk_free_gb: 1240, data_root: "/data", disk_path: "/data", data_root_exists: true,
   steps: [
-    { key: "gpus", label: "NVIDIA GPUs visible", ok: true, detail: "0: NVIDIA A100-PCIE-40GB 40 GB, 1: NVIDIA A100-PCIE-40GB 40 GB, 2: NVIDIA A100-PCIE-40GB 40 GB" },
+    { key: "gpus", label: "GPUs visible", ok: true, detail: "0: NVIDIA A100-PCIE-40GB 40 GB, 1: NVIDIA A100-PCIE-40GB 40 GB, 2: NVIDIA A100-PCIE-40GB 40 GB" },
     { key: "disk", label: "150 GB free disk", ok: true, detail: "1,240 GB free at /data" },
     { key: "envs", label: "Python environments (setup step 1)", ok: true, detail: "/data/tokenfactory/venvs/vllm" },
     { key: "hf", label: "Hugging Face login", ok: false, detail: "no token under $HF_HOME: gated models (Gemma, Bodhan) can't be downloaded" },

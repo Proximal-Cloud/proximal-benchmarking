@@ -3,10 +3,13 @@
 # One view of every model and which workloads it can serve, so the grid only
 # offers cells that make sense (an ASR model can't run the Socratic workload).
 #
-# LLMs are NOT repeated here: app/registry.py reads them from llm_targets.yaml
-# (weights, port, GPUs) and spec.yaml (hosted price) and merges them in. An LLM
-# serves `socratic` and `chatbot_sharegpt` unless its llm_targets.yaml entry has
-# its own `workloads:` list. This file adds the non-LLM models and the workload list.
+# The app treats every model the same way (name, repo, engine, GPUs, workloads, hosted
+# price): app/registry.py merges the two files below into one `models` list.
+#   - LLMs live in llm_targets.yaml, because scripts/serve_llm.sh and the bench scripts
+#     read their weights, port and GPUs from there, so they are not repeated here.
+#     An LLM serves `socratic` and `chatbot_sharegpt` unless its entry there has its own
+#     `workloads:` list, and can name its `engine:` (default vLLM; for example SGLang).
+#   - The speech / OCR models are listed here until the bench scripts read one shared file.
 
 workloads:
   socratic:
@@ -14,8 +17,8 @@ workloads:
     kind: llm
     script: bench/llm_sessions.py
     minutes: {quick: 6, full: 45}          # per model, for the duration estimate
-  chatbot_sharegpt:
-    label: Chatbot (ShareGPT)
+  chatbot_sharegpt:                        # the public benchmark: `vllm bench serve` on ShareGPT
+    label: Chatbot (ShareGPT, vllm bench)
     kind: llm
     script: bench/standard_bench.py
     minutes: {quick: 4, full: 20}
@@ -46,7 +49,7 @@ workloads:
 
 llm_load_minutes: 6                         # model load + unload, once per LLM in the plan
 
-# Non-LLM models. `quality` names the quality measure the benchmark already reports.
+# Speech / OCR models, with the same fields an LLM has in llm_targets.yaml.
 models:
   indic-transcribe:
     name: Bodhan Indic-Transcribe-core

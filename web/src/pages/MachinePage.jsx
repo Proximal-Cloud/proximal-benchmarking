@@ -36,14 +36,14 @@ export default function MachinePage() {
       <Card title="Machine check" actions={<Badge tone={m.gpu_count ? "info" : "warn"}>{m.tier_label}</Badge>}>
         <p className="muted">{m.host} · {m.os} · {m.platform} · {m.disk_free_gb.toLocaleString()} GB free at {m.disk_path}{!m.data_root_exists && ` (DATA_ROOT ${m.data_root} doesn't exist yet)`}</p>
         {m.gpu_count === 0 ? (
-          <Notice tone="warn">No NVIDIA GPU is visible. Real benchmarks can't run here.</Notice>
+          <Notice tone="warn">No NVIDIA or Intel GPU is visible. Real benchmarks can't run here.</Notice>
         ) : (
           <table>
             <thead><tr><th>GPU</th><th>Model</th><th>Memory</th><th>Driver</th><th>Compute capability</th><th>Tier</th></tr></thead>
             <tbody>
               {m.gpus.map((g) => (
                 <tr key={g.index}>
-                  <td>{g.index}</td><td>{g.name}</td><td>{g.memory_used_gb} / {g.memory_gb} GB</td><td>{g.driver}</td>
+                  <td>{g.index}</td><td>{g.name}</td><td>{g.memory_gb == null ? "–" : `${g.memory_used_gb ?? "–"} / ${g.memory_gb} GB`}</td><td>{g.driver || "–"}</td>
                   <td>{g.compute_capability || "–"}</td>
                   <td title={`From the ${g.tier_source}`}>{g.tier}</td>
                 </tr>
