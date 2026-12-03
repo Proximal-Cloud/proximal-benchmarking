@@ -7,6 +7,8 @@ The Hindi reference annotations and public dataset exports belong under the igno
 
 Use `bench/served_asr.py --backend hf --dtype bfloat16` or `--dtype float16` to change the parameter type at load time.
 Use the same checkpoint, audio manifest, seed, concurrency, and batch size for the FP32 control and both candidates.
+The HF runner accepts batch sizes 1, 2, 4 and 8 with `--batch-size`.
+At batch sizes above one, `--batch-wait-ms` limits how long the first request waits for more uploads.
 The default `--dtype auto` preserves the checkpoint loader's choice.
 The summary records the requested type and the observed floating parameter types.
 These fields describe model parameters only.

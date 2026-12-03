@@ -37,10 +37,10 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GpuSampler, measurement, run_record, load_yaml, resolve_model_dir  # noqa: E402
+from common import GpuSampler, file_sha256, measurement, run_record, load_yaml, resolve_model_dir  # noqa: E402
 
 from cli_runner import model_info, run_cli
-from llm_evidence import RunEvidence, SweepBudget, file_digest, public_outcomes
+from llm_evidence import RunEvidence, SweepBudget, public_outcomes
 
 PERCENTILES = (50, 90, 95, 99)
 LATENCY_METRICS = ("ttft", "tpot", "itl", "e2el")
@@ -364,7 +364,7 @@ def main():
         "levels": levels,
     }
     if args.dataset == "sharegpt":
-        payload["dataset_sha256"] = file_digest(path)
+        payload["dataset_sha256"] = file_sha256(path)
     payload["server_model"] = model_info(base, target["model"])
     evidence = RunEvidence(out, payload, sys.argv)
     budget = SweepBudget(args.wall_budget, started)

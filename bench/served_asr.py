@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import io
 import json
 import os
@@ -19,9 +18,10 @@ from pathlib import Path
 
 import aiohttp
 from aiohttp import web
-from asr_batch import PairBatcher
+from asr_batch import SpeechBatcher
 from asr_bench import Backend, norm_words
 from common import (
+    file_sha256,
     GpuSampler,
     edit_distance,
     load_yaml,
@@ -69,7 +69,7 @@ def load_clips(manifest):
                 language,
                 reference,
                 seconds,
-                hashlib.sha256(path.read_bytes()).hexdigest(),
+                file_sha256(path),
             )
         )
     if not clips:
@@ -187,6 +187,7 @@ async def measure(client, url, cohort, users, limit, out):
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             out.flush()
 
+    started_unix = time.time()
     started = CLOCK()
     await asyncio.gather(*(user() for _ in range(users)))
     wall = CLOCK() - started
@@ -200,6 +201,8 @@ async def measure(client, url, cohort, users, limit, out):
         "sent": len(rows),
         "completed": len(ok),
         "wall_s": wall,
+        "timed_start_unix": started_unix,
+        "timed_end_unix": started_unix + wall,
         **timings,
         "audio_s_per_s": sum(row["audio_s"] for row in ok) / wall,
         "on_time_audio_s_per_s": sum(r["audio_s"] for r in ok if r["e2e_s"] <= limit)
@@ -271,14 +274,14 @@ def main():
     parser.add_argument("--seed", type=int, default=config["seed"])
     parser.add_argument("--timeout", type=float, default=config["timeout_s"])
     parser.add_argument(
-        "--batch-size", type=int, choices=(1, 2), default=config["batch_size"]
+        "--batch-size", type=int, choices=(1, 2, 4, 8), default=config["batch_size"]
     )
     parser.add_argument("--batch-wait-ms", type=float, default=config["batch_wait_ms"])
     args = parser.parse_args()
     if args.backend != "hf" and args.dtype != "auto":
         parser.error("--dtype requires the HF backend")
-    if args.batch_wait_ms < 0 or (args.batch_size == 2 and args.backend != "hf"):
-        parser.error("paired decoding requires the HF backend and a nonnegative wait")
+    if args.batch_wait_ms < 0 or (args.batch_size > 1 and args.backend != "hf"):
+        parser.error("batched decoding requires the HF backend and a nonnegative wait")
     if min(args.users) < 1 or args.requests < max(args.users) or args.timeout <= 0:
         parser.error(
             "need positive concurrency and timeout, and at least one request per user"
@@ -321,20 +324,24 @@ def main():
         "torch": str(torch.__version__),
         "seed": args.seed,
         "batch_size": args.batch_size,
-        "batch_wait_ms": args.batch_wait_ms if args.batch_size == 2 else 0,
+        "batch_wait_ms": args.batch_wait_ms if args.batch_size > 1 else 0,
         "users": args.users,
-        "manifest_sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+        "manifest_sha256": file_sha256(args.manifest),
         "eligible_clips": len(clips),
         "excluded_clips": skipped,
         "distinct_tested": len({c.digest for c in cohort}),
         "levels": [],
     }
-    sampler = GpuSampler([args.gpu]).start() if args.gpu is not None else None
+    sampler = (
+        GpuSampler([args.gpu], physical_xpu_ids=True).start()
+        if args.gpu is not None
+        else None
+    )
     try:
         with ThreadPoolExecutor(max_workers=1) as executor:
             batcher = (
-                PairBatcher(backend, executor, args.batch_wait_ms)
-                if args.batch_size == 2
+                SpeechBatcher(backend, executor, args.batch_wait_ms, args.batch_size)
+                if args.batch_size > 1
                 else None
             )
             service = SpeechService(backend, executor, max(args.users), batcher)

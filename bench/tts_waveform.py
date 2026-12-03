@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import hashlib
 import json
 import math
 import random
@@ -14,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from pathlib import Path
 
-from common import GpuSampler, load_yaml, resolve_model_dir, summarize, write_result
+from common import file_sha256, GpuSampler, load_yaml, resolve_model_dir, summarize, write_result
 from tts_workload import Prompt, playback, speech_onset, workload
 
 SAMPLE_RATE = 24_000
@@ -374,7 +373,7 @@ async def run(args):
             )
             report = {
                 "run_id": str(uuid.uuid4()),
-                "workload_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                "workload_sha256": file_sha256(manifest),
                 "arrival_pattern": args.arrival_pattern
                 if args.arrival_rate
                 else "closed-loop",
@@ -407,7 +406,11 @@ async def run(args):
             write_result(args.out / "summary.json", report)
             if "error" in warm:
                 raise RuntimeError(f"warmup: {warm['error']}")
-            sampler = GpuSampler([args.gpu]).start() if args.gpu is not None else None
+            sampler = (
+                GpuSampler([args.gpu], physical_xpu_ids=True).start()
+                if args.gpu is not None
+                else None
+            )
             try:
                 for users in args.users:
                     level = await measure_level(

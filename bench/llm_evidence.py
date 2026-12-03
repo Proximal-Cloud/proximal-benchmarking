@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import os
 import re
@@ -292,11 +291,3 @@ class RunEvidence:
         save_json(self.root / "result.json", self.data)
         save_json(self.output, self.data)
         write_tables(self.output, report_rows(self.data))
-
-
-def file_digest(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()

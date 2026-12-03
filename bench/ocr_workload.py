@@ -1,13 +1,12 @@
 """Identify OCR inputs and score localized text regions in OmniDocBench pages."""
 
-import hashlib
 import json
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby, zip_longest
 
-from common import edit_distance
+from common import edit_distance, file_sha256
 
 REGION_MIN_IOU = 0.5
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
@@ -20,10 +19,6 @@ class Page:
     sha256: str
     language: str = "unknown"
     source: str = "unknown"
-
-
-def file_hash(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_pages(directory, snapshot, limit, page_list=None):
@@ -54,7 +49,7 @@ def load_pages(directory, snapshot, limit, page_list=None):
         metadata = {
             "dataset": "OmniDocBench",
             "snapshot": snapshot.name,
-            "annotation_sha256": file_hash(annotation),
+            "annotation_sha256": file_sha256(annotation),
             "available_pages": len(candidates),
         }
     else:
@@ -70,7 +65,7 @@ def load_pages(directory, snapshot, limit, page_list=None):
             raise ValueError("page list contains a duplicate or unavailable image")
         candidates = [available[name] for name in ids]
     pages = [
-        Page(name, str(path), file_hash(path), lang, source)
+        Page(name, str(path), file_sha256(path), lang, source)
         for name, path, lang, source in candidates[:limit]
     ]
     if not pages or len({p.page_id for p in pages}) != len(pages):

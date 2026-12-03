@@ -1,11 +1,12 @@
 """Audit workload coverage and replay playback budgets from TTS waveform runs."""
 
 import argparse
-import hashlib
 import json
 import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
+
+from common import file_sha256
 
 
 def read_rows(path):
@@ -17,7 +18,7 @@ def audit(manifest, runs):
     prompts = {row["prompt_id"]: row for row in rows}
     if len(prompts) != len(rows):
         raise ValueError("duplicate prompt ID in manifest")
-    digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    digest = file_sha256(manifest)
     issued, completed = set(), set()
     levels = []
     if len({run.resolve() for run in runs}) != len(runs):

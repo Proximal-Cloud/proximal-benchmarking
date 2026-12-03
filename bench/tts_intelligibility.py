@@ -1,14 +1,13 @@
 """Score saved TTS waveforms with a fixed independent ASR checkpoint."""
 
 import argparse
-import hashlib
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from asr_bench import Backend, norm_words
 from asr_entities import matches
-from common import edit_distance, resolve_model_dir
+from common import file_sha256, edit_distance, resolve_model_dir
 
 
 def errors(reference, transcript):
@@ -48,7 +47,7 @@ def main():
                 if "error" in row:
                     continue
                 path = folder / row["wav"]
-                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                digest = file_sha256(path)
                 key = (digest, row["language"])
                 if key not in cache:
                     (cache[key],) = judge.transcribe([str(path)], row["language"], 1)

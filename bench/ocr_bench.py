@@ -202,6 +202,8 @@ def main():
                 "unique_complete": len({r["page_id"] for r in ok}),
                 "pages": len(ok),
                 "wall_s": wall,
+                "timed_start_unix": start,
+                "timed_end_unix": end,
                 "pages_per_s": len(ok) / wall if wall else 0,
                 "on_time_pages_per_s": on_time / wall if wall else 0,
                 "on_time": on_time,
@@ -248,7 +250,7 @@ def main():
                 flush=True,
             )
             if reason != "page_limit":
-                break
+                raise SystemExit(f"OCR stopped: {reason}. Partial results saved in {a.out}")
     finally:
         if gpu:
             gpu.stop()

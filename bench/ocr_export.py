@@ -5,13 +5,13 @@ import json
 import shutil
 from pathlib import Path
 
-from ocr_workload import file_hash
+from common import file_sha256
 
 
 def export(report_path, snapshot, workers, pass_number, out):
     report = json.loads(report_path.read_text())
     annotations = snapshot / "OmniDocBench.json"
-    if report["source"].get("annotation_sha256") != file_hash(annotations):
+    if report["source"].get("annotation_sha256") != file_sha256(annotations):
         raise ValueError("annotation revision differs from benchmark run")
     manifest = report["manifest"]
     first = (pass_number - 1) * len(manifest)

@@ -1,11 +1,11 @@
 """Prepare pinned Voice Arena public test sets for served_asr.py."""
 
 import argparse
-import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from common import file_sha256
 from prep_public_inputs import to_wav16k
 from served_asr import MAX_AUDIO_S
 
@@ -57,7 +57,7 @@ def prepare(name, out):
                 duration = to_wav16k(row["audio"]["bytes"], wav)
                 record = {
                     "id": clip_id,
-                    "clip": hashlib.sha256(wav.read_bytes()).hexdigest(),
+                    "clip": file_sha256(wav),
                     "duration_s": duration,
                     "eligible": 0 < duration <= MAX_AUDIO_S,
                 }

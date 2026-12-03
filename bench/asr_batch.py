@@ -1,4 +1,4 @@
-"""Coalesce two HTTP uploads for one Indic-Transcribe generation call."""
+"""Coalesce concurrent HTTP uploads for one Indic-Transcribe generation call."""
 
 import asyncio
 import tempfile
@@ -15,7 +15,7 @@ class Upload:
     reply: asyncio.Future
 
 
-def decode_pair(wrapper, paths, languages):
+def decode_batch(wrapper, paths, languages):
     """Preserve each clip's native-mode prompt, feature extraction and mask."""
     import torch
     from indic_transcribe import MODES
@@ -49,8 +49,9 @@ def decode_pair(wrapper, paths, languages):
         ]
 
 
-class PairBatcher:
-    def __init__(self, backend, executor, wait_ms):
+class SpeechBatcher:
+    def __init__(self, backend, executor, wait_ms, max_batch=2):
+        self.max_batch = max_batch
         self.backend = backend
         self.executor = executor
         self.wait_s = wait_ms / 1000
@@ -61,10 +62,10 @@ class PairBatcher:
         loop = asyncio.get_running_loop()
         upload = Upload(data, language, queued, loop.create_future())
         self.waiting.append(upload)
-        if len(self.waiting) == 2:
+        if len(self.waiting) == self.max_batch:
             self.timer.cancel()
             self.dispatch()
-        else:
+        elif len(self.waiting) == 1:
             self.timer = loop.call_later(self.wait_s, self.dispatch)
         return await asyncio.shield(upload.reply)
 
@@ -96,7 +97,7 @@ class PairBatcher:
             if len(batch) == 1:
                 texts = self.backend.transcribe(paths, batch[0].language, 1)
             else:
-                texts = decode_pair(
+                texts = decode_batch(
                     self.backend.model, paths, [item.language for item in batch]
                 )
         elapsed = time.perf_counter() - start

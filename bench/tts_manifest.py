@@ -1,13 +1,13 @@
 """Select a reproducible multilingual pilot from Sarvam's evaluation parquet."""
 
 import argparse
-import hashlib
 import json
 import random
 from collections import defaultdict
 from itertools import zip_longest
 from pathlib import Path
 
+from common import file_sha256
 from tts_workload import identity
 
 REVISION = "c68a26f375d4b2ef310017310ef81405ca7695b0"
@@ -79,7 +79,7 @@ if __name__ == "__main__":
     if args.per_language < 1:
         p.error("--per-language must be positive")
     if (
-        hashlib.sha256(args.parquet.read_bytes()).hexdigest()
+        file_sha256(args.parquet)
         != "244d5065fdbb6c040f22ef98ef4e153f8b06a0e840f7b66d4a1ecb6da77c3aa8"
     ):
         p.error("input differs from the pinned Sarvam parquet")

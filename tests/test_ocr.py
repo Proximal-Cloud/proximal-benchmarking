@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -120,9 +121,32 @@ class OcrTest(unittest.TestCase):
                     self.assertIn(reason, stop)
                     self.assertFalse(rows[1]["ok"])
 
+    def test_cli_propagates_worker_failure_after_saving_partial_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "page.png").touch()
+            (root / "indic_ocr.py").write_text(
+                "class IndicOCR:\n"
+                "    @classmethod\n"
+                "    def from_pretrained(cls, repo, **kwargs):\n"
+                "        raise RuntimeError('initialization failed')\n"
+            )
+            output = root / "result.json"
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve().parents[1] / "bench/ocr_bench.py"),
+                 "--repo", tmp, "--pages-dir", tmp, "--workers", "1", "--passes", "1",
+                 "--parser-kwargs", '{"device":"cpu"}', "--out", str(output)],
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("initialization failed", proc.stderr)
+            result = json.loads(output.read_text())
+            self.assertEqual(result["levels"][0]["pages"], 0)
+            self.assertEqual(result["measurements"][0]["status"], "failed")
+
     def test_export_keeps_page_name_and_rejects_partial_pass(self):
         from ocr_export import export
-        from ocr_workload import file_hash
+        from common import file_sha256
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -131,7 +155,7 @@ class OcrTest(unittest.TestCase):
                 json.dumps([{"page_info": {"image_path": "test.page.png"}}])
             )
             report = {
-                "source": {"annotation_sha256": file_hash(annotations)},
+                "source": {"annotation_sha256": file_sha256(annotations)},
                 "manifest": [{"page_id": "test.page.png"}],
                 "levels": [{"workers": 2, "planned": 2}],
                 "artifacts": "raw",
