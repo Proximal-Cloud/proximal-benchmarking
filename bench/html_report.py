@@ -302,7 +302,7 @@ def render(ctx: dict) -> str:
     out = [f"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
            f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
            f"<title>Token Factory Baseline</title><style>{CSS}</style></head><body><main>"]
-    out.append(f"<h1>Token Factory baseline: cost per student</h1>")
+    out.append("<h1>Token Factory baseline: cost per student</h1>")
     out.append(f'<p class="muted">{e(pricing["label"])} · generated {e(time.strftime("%d %b %Y, %H:%M"))} on '
                f'{e(m.get("host", "?"))} · GPUs: {e(gpus)}</p>')
     opts, i0 = [], 0

@@ -74,29 +74,25 @@ MAXLEN=${MAXLEN:-40960}
 EXTRA=()
 case "$name" in
   gemma31b-w4)
-    GPUS=0; PORT=8001; CPUS=$CPUS_GPU0; MEM=0.92
+    GPUS=0; PORT=8001; MEM=0.92
     MODEL=google/gemma-4-31B-it-qat-w4a16-ct ;;
   gemma26b-a4b-fp8)
-    GPUS=1; PORT=8002; CPUS=$CPUS_GPU12; MEM=0.92
+    GPUS=1; PORT=8002; MEM=0.92
     MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic
     if [ "${BF16:-0}" = "1" ]; then GPUS=1,2; MODEL=google/gemma-4-26B-A4B-it; EXTRA+=(--tensor-parallel-size 2); fi ;;
   gemma31b-tp2)
-    GPUS=1,2; PORT=8003; CPUS=$CPUS_GPU12; MEM=0.92
+    GPUS=1,2; PORT=8003; MEM=0.92
     MODEL=RedHatAI/gemma-4-31B-it-FP8-block; EXTRA+=(--tensor-parallel-size 2)
     if [ "${BF16:-0}" = "1" ]; then MODEL=google/gemma-4-31B-it; MEM=0.95; fi ;;
   indic-speak)
-    GPUS=2; PORT=8004; CPUS=$CPUS_GPU12; MEM=0.85; MAXLEN=4096
+    GPUS=2; PORT=8004; MEM=0.85; MAXLEN=4096
     MODEL=bodhan-ai/indic-speak ;;
   *) echo "unknown model name: $name"; exit 1 ;;
 esac
 
 # Overrides for other machines.
-if [ -n "${GPU_IDS:-}" ]; then
-  GPUS=$GPU_IDS
-  case "$GPUS" in 0|0,*) CPUS=$CPUS_GPU0 ;; *) CPUS=$CPUS_GPU12 ;; esac
-fi
 # Expand a single XPU id to two cards when one card cannot hold this model.
-GPUS=$(model_gpus "$name" "$GPUS")
+GPUS=$(model_gpus "$name" "${GPU_IDS:-$GPUS}")
 case "$GPUS" in 0|0,*) CPUS=$CPUS_GPU0 ;; *) CPUS=$CPUS_GPU12 ;; esac
 PORT=${PORT_OVERRIDE:-$PORT}
 # CPU pinning uses cn14's core layout; skip it where those cores don't exist.

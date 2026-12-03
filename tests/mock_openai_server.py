@@ -10,7 +10,6 @@ import argparse
 import asyncio
 import hashlib
 import json
-import time
 import re
 
 from aiohttp import web
@@ -102,12 +101,12 @@ async def metrics(request):
     lines = [
         f'vllm:prefix_cache_queries_total{{model_name="gemma31b-w4"}} {state["q"]}',
         f'vllm:prefix_cache_hits_total{{model_name="gemma31b-w4"}} {state["h"]}',
-        f'vllm:num_preemptions_total{{model_name="gemma31b-w4"}} 0',
+        'vllm:num_preemptions_total{model_name="gemma31b-w4"} 0',
         f'vllm:prompt_tokens_total{{model_name="gemma31b-w4"}} {state["prompt"]}',
         f'vllm:generation_tokens_total{{model_name="gemma31b-w4"}} {state["gen"]}',
         f'vllm:kv_cache_usage_perc{{model_name="gemma31b-w4"}} {min(1.0, 0.05 * state["running"])}',
         f'vllm:num_requests_running{{model_name="gemma31b-w4"}} {state["running"]}',
-        f'vllm:num_requests_waiting{{model_name="gemma31b-w4"}} 0',
+        'vllm:num_requests_waiting{model_name="gemma31b-w4"} 0',
     ]
     return web.Response(text="\n".join(lines) + "\n")
 
