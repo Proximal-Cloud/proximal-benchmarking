@@ -513,3 +513,20 @@ aps -r="results/profiles/aps-${engine}-$(date +%Y%m%d-%H%M%S)" \
 Repeat with `engine=vllm` to profile the upstream run.
 Keep the APS report with its corresponding benchmark logs.
 [Intel APS guide](https://www.intel.com/content/www/us/en/docs/vtune-profiler/get-started-application-snapshot/2024-1/overview.html)
+
+The [Gemma B70 throughput measurements and replay commands](docs/intel-gemma/README.md) cover the patched two-card and four-card configurations.
+
+### Collect evidence for Intel
+
+If a run hits a Xe engine reset, a timed-out job, or a device loss, collect one package for the vendor:
+
+```bash
+scripts/collect_intel_evidence.sh \
+  --since "2026-11-23 12:40" --until "2026-11-23 15:30" \
+  --runs results/intel-benchmark
+```
+
+It writes `results/intel-evidence-<host>-<UTC>.tar.gz` and a `.sha256` file.
+The package holds the kernel log, every Xe devcoredump under `results/`, the `xpu-smi` state, stack and firmware versions, the host layout, and the run logs.
+Fill in `00-summary.txt` inside the package before you send it.
+Copy a live devcoredump as soon as the kernel prints its path: the kernel deletes it after the devcoredump timeout.
