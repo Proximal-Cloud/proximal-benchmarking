@@ -5,6 +5,7 @@ Kept dependency-light (stdlib + PyYAML) so every benchmark venv can import it.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -14,10 +15,19 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = ROOT / "config"
+
+
+def file_sha256(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def resolve_model_dir(repo_or_path: str) -> str:
@@ -95,14 +105,14 @@ def _csv_data_rows(text: str) -> list[list[str]]:
     return rows
 
 
-def xpu_device_lines() -> list[str]:
+def xpu_device_lines(*, env=None) -> list[str]:
     """GPU lines in the same shape as nvidia-smi: 'id, name, memory, driver'."""
     if not shutil.which("xpu-smi"):
         return []
     try:
         out = subprocess.run(
             ["xpu-smi", "discovery", "--dump", "1,2,8,16"],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True, text=True, timeout=20, env=env,
         ).stdout
     except Exception:
         out = ""
@@ -120,7 +130,7 @@ def xpu_device_lines() -> list[str]:
         return lines
     try:
         raw = subprocess.run(
-            ["xpu-smi", "discovery", "-j"], capture_output=True, text=True, timeout=20,
+            ["xpu-smi", "discovery", "-j"], capture_output=True, text=True, timeout=20, env=env,
         ).stdout
         data = json.loads(raw)
     except Exception:
@@ -203,7 +213,7 @@ class GpuSampler:
 
     FIELDS = "index,utilization.gpu,memory.used,memory.total,power.draw"
 
-    def __init__(self, gpu_indices=None, interval_s: float = 1.0):
+    def __init__(self, gpu_indices=None, interval_s: float = 1.0, *, physical_xpu_ids=False):
         self.gpu_indices = None if gpu_indices is None else {int(i) for i in gpu_indices}
         self.interval_s = interval_s
         self.samples: list[dict] = []
@@ -211,13 +221,17 @@ class GpuSampler:
         self._thread = None
         self.backend = gpu_backend()
         self.available = self.backend in ("xpu", "cuda")
+        self._xpu_env = None
+        if physical_xpu_ids:
+            self._xpu_env = os.environ.copy()
+            self._xpu_env.pop("ZE_AFFINITY_MASK", None)
         self._mem_total: dict[int, float] = {}
         if self.backend == "xpu":
             self._mem_total = self._xpu_memory_totals()
 
     def _xpu_memory_totals(self) -> dict[int, float]:
         totals = {}
-        for line in xpu_device_lines():
+        for line in xpu_device_lines(env=self._xpu_env):
             parts = [p.strip() for p in line.split(",")]
             if len(parts) < 3:
                 continue
@@ -261,7 +275,7 @@ class GpuSampler:
         out = subprocess.run(
             ["xpu-smi", "dump", "-d", "-1", "--metrics", "0,1,18",
              "--number", "1", "--format", "csv,nounits"],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True, text=True, timeout=20, env=self._xpu_env,
         ).stdout
         for parts in _csv_data_rows(out):
             if len(parts) < 5:
@@ -379,9 +393,30 @@ def machine_price(spec: dict, machine: dict, machine_override: str | None = None
     return out
 
 
+def measurement(name, issued, completed, duration_s, *, checks, stop_reason, planned=None,
+                unique_inputs=None, unit="requests"):
+    """Record one measured cohort. None represents evidence the runner could not collect."""
+    if False in checks.values():
+        status = "failed"
+    elif not issued or not completed or not checks or None in checks.values():
+        status = "insufficient evidence"
+    else:
+        status = "qualified"
+    return {"name": name, "unit": unit, "planned": planned, "issued": issued,
+            "completed": completed, "unique_inputs": unique_inputs, "duration_s": duration_s,
+            "checks": checks, "status": status, "stop_reason": stop_reason}
+
+
+def run_record(workload, criteria, stop_condition):
+    return {"version": 1, "id": str(uuid.uuid4()), "started_at": time.time(),
+            "workload": workload, "criteria": criteria, "stop_condition": stop_condition}
+
+
 def write_result(path: str | os.PathLike, payload: dict) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
+    if "run" in payload:
+        payload["run"]["finished_at"] = time.time()
     payload = {"machine": machine_info(), **payload}
     with open(p, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)

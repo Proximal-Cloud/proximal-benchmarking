@@ -1,0 +1,9 @@
+# Closed-loop screening on one warm, batch-one worker.
+model: bodhan-ai/indic-transcribe-core
+backend: hf
+users: [1, 2, 4, 8, 16, 32]
+requests: 200
+seed: 0
+timeout_s: 60
+batch_size: 1
+batch_wait_ms: 5

@@ -1,0 +1,20 @@
+--- a/gemma4.py
++++ b/gemma4.py
+@@ -2237,7 +2237,7 @@
+             prev_layer_scalar=prev_layer_scalar,
+             **kwargs,
+         )
+-        if layer._layer_scalar_host is None:
++        if residual is not None and layer._layer_scalar_host is None:
+             layer._layer_scalar_host = float(layer.layer_scalar.item())
+         prev_layer_scalar = layer._layer_scalar_host
+     if residual is not None and prev_layer_scalar is not None:
+@@ -2803,7 +2803,7 @@
+                 prev_layer_scalar=prev_layer_scalar,
+                 **kwargs,
+             )
+-            if layer._layer_scalar_host is None:
++            if residual is not None and layer._layer_scalar_host is None:
+                 layer._layer_scalar_host = float(layer.layer_scalar.item())
+             prev_layer_scalar = layer._layer_scalar_host
+             self._maybe_add_hidden_state(
