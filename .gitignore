@@ -25,3 +25,10 @@ venvs/
 .DS_Store
 .idea/
 .vscode/
+
+# Web app: dependencies and the built UI (scripts/run_app.sh and the Dockerfile build it)
+web/node_modules/
+web/dist/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
