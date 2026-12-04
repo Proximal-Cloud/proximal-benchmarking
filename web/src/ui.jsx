@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import { createRequestGate, nextLoadState, runGuarded, viewFor } from "./load.js";
 
 // ---- formatting
 export const usd = (x, d = 2) => (x == null ? "–" : `$${Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`);
@@ -10,26 +11,45 @@ export const minutes = (m) => (m == null ? "–" : m < 60 ? `~${Math.round(m)} m
 
 // ---- data loading: { data, error, loading, reload }; refetches every `every` ms when set
 export function useLoad(url, { every = 0, enabled = true } = {}) {
-  const [state, setState] = useState({ data: null, error: null, loading: true });
-  const alive = useRef(true);
-  const load = useCallback(() => {
-    if (!url || !enabled) return Promise.resolve();
-    return api
-      .get(url)
-      .then((data) => alive.current && setState({ data, error: null, loading: false }))
-      .catch((error) => alive.current && setState((s) => ({ ...s, error, loading: false })));
-  }, [url, enabled]);
+  const key = url && enabled ? url : ""; // "" = nothing to load
+  const [state, setState] = useState(() => nextLoadState(null, { type: "url", url: key }));
+  const gate = useRef(null);
+  if (gate.current == null) gate.current = createRequestGate();
+  const runRef = useRef(() => Promise.resolve());
   useEffect(() => {
-    alive.current = true;
-    setState((s) => ({ ...s, loading: true }));
-    load();
-    const t = every ? setInterval(load, every) : null;
+    if (!key) {
+      setState((s) => nextLoadState(s, { type: "url", url: "" }));
+      runRef.current = () => Promise.resolve();
+      return undefined;
+    }
+    let ac = null;
+    let stop = false;
+    let busy = false;
+    const run = (clear) => {
+      if (ac) ac.abort();
+      const mine = new AbortController();
+      ac = mine;
+      busy = true;
+      if (clear) setState((s) => nextLoadState(s, { type: "url", url: key }));
+      return runGuarded(gate.current, (u, opts) => api.get(u, opts), key, { signal: mine.signal }).then((res) => {
+        if (ac === mine) busy = false;
+        if (stop) return;
+        setState((s) => nextLoadState(s, res.stale ? { stale: true } : res.error ? { error: res.error } : { data: res.data }));
+      });
+    };
+    runRef.current = run;
+    run(true);
+    // A refresh tick waits for the request in flight. Restarting it on every tick would mean
+    // an answer slower than `every` never arrives.
+    const t = every ? setInterval(() => { if (!busy) run(false); }, every) : null;
     return () => {
-      alive.current = false;
+      stop = true;
+      if (ac) ac.abort();
       if (t) clearInterval(t);
     };
-  }, [load, every]);
-  return { ...state, reload: load };
+  }, [key, every]);
+  const reload = useCallback(() => runRef.current(false), []);
+  return { ...viewFor(state, key), reload };
 }
 
 // ---- small components

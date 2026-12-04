@@ -3,13 +3,14 @@
 // `npm run build:demo` builds a static preview that answers from src/demo.js instead of a server.
 export const isDemo = import.meta.env.VITE_DEMO === "1";
 
-async function call(method, url, body) {
+async function call(method, url, body, opts = {}) {
   if (isDemo) return (await import("./demo.js")).handle(method, url, body);
   const res = await fetch(url, {
     method,
     credentials: "same-origin",
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: opts.signal,
   });
   let data = null;
   try {
@@ -27,7 +28,7 @@ async function call(method, url, body) {
 }
 
 export const api = {
-  get: (url) => call("GET", url),
+  get: (url, opts) => call("GET", url, undefined, opts),
   post: (url, body = {}) => call("POST", url, body),
   put: (url, body) => call("PUT", url, body),
   patch: (url, body) => call("PATCH", url, body),

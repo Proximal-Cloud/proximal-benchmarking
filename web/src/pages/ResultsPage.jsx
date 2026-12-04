@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { cheapestLlm, inTotal, monthlyTotal, priceChoice, pureMonth } from "../cost.js";
 import { Badge, Card, ErrorNote, Loading, Notice, RunFlags, Stat, num, pct, useLoad, usd } from "../ui.jsx";
 
 // Picks a finished run; with no id in the URL, the latest one.
@@ -66,11 +67,32 @@ export function PercentileTable({ bench, p99Min }) {
   );
 }
 
+// What an OCR quality number covers: the worker count it was measured at and how much reference text.
+function coverageLabel(q) {
+  const parts = [];
+  if (q.workers != null) parts.push(`${q.workers} workers`);
+  if (q.reference_regions != null) parts.push(`${q.matched_regions ?? 0}/${q.reference_regions} reference regions`);
+  if (q.reference_chars != null) parts.push(`${q.reference_chars} reference characters`);
+  return parts.join(" · ");
+}
+
+function ocrQualityRows(benchmarks) {
+  const rows = [];
+  for (const b of benchmarks || []) {
+    if (b.workload !== "ocr") continue;
+    for (const lv of b.levels) {
+      if (lv.quality && lv.quality.region_cer != null) rows.push(lv);
+    }
+  }
+  return rows;
+}
+
 // Results: cost per unit / student-day / student-month at a chosen utilization and price,
 // throughput, latency percentiles, and the operating point checked against the latency targets.
 export default function ResultsPage() {
   const { id } = useParams();
   const d = useLoad(id ? `/api/runs/${encodeURIComponent(id)}/detail` : null);
+  const meta = useLoad("/api/meta");
   const [util, setUtil] = useState(null);
   const [price, setPrice] = useState(null);
   useEffect(() => {
@@ -92,18 +114,21 @@ export default function ResultsPage() {
   if (!s) return <>{head}<Notice tone="warn">This run has no report (status: {row.status}).</Notice></>;
 
   const u = util ?? s.utilization;
-  const p = price ?? s.usd_per_gpu_hour;
+  const choice = priceChoice(s, meta.data?.machines, price);
+  const p = choice.price;
   const dpm = s.days_per_month;
   const target = s.target_usd_per_student_month;
   const perGpuS = p / 3600;
-  // Same rule as bench/cost_report.py: speech lines + the cheapest LLM line that ran.
-  const costed = s.lines.filter((l) => l.gpu_s_per_student_day != null);
-  const llms = costed.filter((l) => l.kind === "llm");
-  const pick = llms.length ? llms.reduce((a, b) => (a.gpu_s_per_student_day <= b.gpu_s_per_student_day ? a : b)) : null;
-  const chosen = costed.filter((l) => l.kind !== "llm").concat(pick ? [pick] : []);
-  const dayPure = chosen.reduce((t, l) => t + l.gpu_s_per_student_day * perGpuS, 0);
-  const month = (dayPure / u) * dpm;
+  // The saved total already follows bench/cost_report.py: a speech row counts only when slo_met is true.
+  const month = monthlyTotal(s, p, u);
+  const pure = pureMonth(s, p);
+  const day = month == null || !dpm ? null : month / dpm;
+  const pick = cheapestLlm(s.lines);
+  const onTarget = month == null || target == null ? null : month <= target;
+  const targetTone = onTarget == null ? undefined : onTarget ? "ok" : "bad";
+  const showingRecorded = p === s.usd_per_gpu_hour && u === s.utilization;
   const changed = util != null || price != null;
+  const ocrRows = ocrQualityRows(benchmarks);
 
   return (
     <>
@@ -126,17 +151,24 @@ export default function ResultsPage() {
             $ per GPU-hour
             <input type="number" step="0.01" min="0.01" value={p} onChange={(e) => setPrice(Number(e.target.value) || s.usd_per_gpu_hour)} style={{ width: 90 }} />
           </label>
-          {changed && <button onClick={() => { setUtil(null); setPrice(null); }}>Reset to the run's values</button>}
+          {changed && <button onClick={() => { setUtil(null); setPrice(null); }}>Reset</button>}
           <span className="spacer" />
           {d.data.has_report_html && <a className="button" href={`/api/runs/${encodeURIComponent(id)}/report`} target="_blank" rel="noreferrer">Full report (HTML)</a>}
         </div>
         <div className="stats">
-          <Stat label="Per student-month" value={usd(month)} sub={`at ${Math.round(u * 100)}% utilization · target ${usd(target)}`} tone={month <= target ? "ok" : "bad"} />
-          <Stat label="Per student-day" value={usd(dayPure / u, 3)} sub={`at ${Math.round(u * 100)}% utilization`} />
-          <Stat label="Per student-month, pure compute" value={usd(dayPure * dpm)} sub="100% utilization" />
-          <Stat label="vs target" value={`${num(month / target, 1)}×`} sub={month <= target ? "within the target" : "over the target"} tone={month <= target ? "ok" : "bad"} />
+          <Stat label="Per student-month" value={usd(month)} sub={`at ${Math.round(u * 100)}% utilization · target ${usd(target)}`} tone={targetTone} />
+          <Stat label="Per student-day" value={usd(day, 3)} sub={`at ${Math.round(u * 100)}% utilization`} />
+          <Stat label="Per student-month, pure compute" value={usd(pure)} sub="100% utilization" />
+          <Stat label="vs target" value={onTarget == null ? "–" : `${num(month / target, 1)}×`} sub={onTarget == null ? "no saved total" : onTarget ? "within the target" : "over the target"} tone={targetTone} />
         </div>
-        {s.missing.length > 0 && <p className="muted small">Not in the total (not run): {s.missing.join(", ")}.</p>}
+        {!showingRecorded && (
+          <p className="muted small">
+            Recalculation{choice.source === "recalculation" ? ` at the price saved for ${s.machine} (${usd(p)} per GPU-hour)` : ""}.
+            Recorded result: {usd(s.total_usd_month_at_util)} per student-month at {Math.round(s.utilization * 100)}% utilization and {usd(s.usd_per_gpu_hour)} per GPU-hour.{" "}
+            <button className="link" onClick={() => { setPrice(s.usd_per_gpu_hour); setUtil(s.utilization); }}>Show the recorded result</button>
+          </p>
+        )}
+        {s.missing.length > 0 && <p className="muted small">Not in the total: {s.missing.join(", ")}.</p>}
       </Card>
 
       <Card title="Cost per student, by line">
@@ -152,7 +184,7 @@ export default function ResultsPage() {
                 const day = l.gpu_s_per_student_day == null ? null : (l.gpu_s_per_student_day * perGpuS) / u;
                 return (
                   <tr key={l.line} className={l.gpu_s_per_student_day == null ? "muted" : ""}>
-                    <td>{l.line}{pick && l.kind === "llm" && l !== pick && <Badge title="The total uses the cheapest LLM line">not in total</Badge>}</td>
+                    <td>{l.line}{l.gpu_s_per_student_day != null && !inTotal(l, pick) && <Badge title={l.kind === "llm" ? "The total uses the cheapest LLM line" : l.slo_met === false ? "Measured, but the latency target was missed, so the total leaves it out" : "Measured, but its latency target was not checked, so the total leaves it out"}>not in total</Badge>}</td>
                     <td>{l.model}</td>
                     <td>{l.measured}</td>
                     <td>{l.throughput}</td>
@@ -201,7 +233,18 @@ export default function ResultsPage() {
                 <td>{q.floor == null ? null : <Badge tone={q.below_floor ? "bad" : "ok"}>{q.below_floor ? "below floor" : "ok"}</Badge>}</td>
               </tr>
             ))}
-            {["TTS", "OCR", "Chatbot", "Socratic tutor"].map((w) => (
+            {ocrRows.length === 0 ? (
+              <tr className="muted"><td>OCR</td><td colSpan={4}>No quality measure yet (roadmap 1.2)</td></tr>
+            ) : ocrRows.map((lv) => (
+              <tr key={`${lv.label}-${lv.quality.workers}`}>
+                <td>OCR</td>
+                <td>Region CER<div className="muted small">{coverageLabel(lv.quality)}</div></td>
+                <td>{pct(lv.quality.region_cer)}</td>
+                <td><span className="muted">not set</span></td>
+                <td></td>
+              </tr>
+            ))}
+            {["TTS", "Chatbot", "Socratic tutor"].map((w) => (
               <tr key={w} className="muted"><td>{w}</td><td colSpan={4}>No quality measure yet (roadmap 1.2)</td></tr>
             ))}
           </tbody>

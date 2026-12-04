@@ -12,9 +12,32 @@ LLM_WORKLOADS = ["socratic", "chatbot_sharegpt"]
 DEFAULT_LLM_ENGINE = "vLLM"     # an llm_targets.yaml model can set its own `engine:` (for example SGLang)
 
 
+# Same rule as have_model in scripts/env.sh: an interrupted download can leave a
+# snapshot that only has config.json or the tokenizer. A real weight file is
+# larger than 1 MB.
+_WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".gguf")
+_WEIGHT_MIN_BYTES = 1_000_000
+
+
 def have_weights(repo: str) -> bool:
-    """True when the model's weights are already in the Hugging Face cache on this machine."""
-    return any((config.HF_HOME / "hub" / ("models--" + repo.replace("/", "--")) / "snapshots").glob("*/"))
+    """True when the Hugging Face cache holds a weight file for this repo.
+
+    Shares the check in scripts/env.sh (`have_model`): a snapshot directory is
+    not enough. The file has to be a .safetensors, .bin, .pt or .gguf above 1 MB.
+    """
+    snap = config.HF_HOME / "hub" / ("models--" + repo.replace("/", "--")) / "snapshots"
+    if not snap.is_dir():
+        return False
+    for path in snap.rglob("*"):
+        if not path.is_file() or not path.name.endswith(_WEIGHT_SUFFIXES):
+            continue
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size > _WEIGHT_MIN_BYTES:
+            return True
+    return False
 
 
 def load_registry() -> dict:

@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from . import config, registry
+from ocr_workload import IMG_EXT as PAGE_EXT  # noqa: E402  page types the OCR benchmark reads (bench/ is on sys.path via config)
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".ogg"}
@@ -67,7 +68,7 @@ def asr() -> dict:
 def ocr() -> dict:
     """The OCR page images: how many, how many per source, and a few samples with their known transcription."""
     pages_dir = config.INPUTS / "pages"
-    pages = sorted(p for p in pages_dir.iterdir() if p.suffix.lower() in IMG_EXT) if pages_dir.exists() else []
+    pages = sorted(p for p in pages_dir.iterdir() if p.is_file() and p.suffix.lower() in PAGE_EXT) if pages_dir.exists() else []
     if not pages:
         return {"available": False, "hint": "No page images yet. Run 'Build the benchmark inputs' on the Machine page."}
     by_src = {}
@@ -127,15 +128,32 @@ def socratic() -> dict:
                     "is exercised the way real tutoring exercises it. Text is filler words at the profile's token counts."}
 
 
+def tts() -> dict:
+    """The default TTS sentences: count, language, speaker and sample text.
+
+    These are defaults. A CLI run can replace them with --texts. The list lives in
+    bench/tts_texts.py so this screen does not import the TTS model runtime.
+    """
+    from tts_texts import SAMPLES
+    by_lang, by_speaker = {}, {}
+    for lang, speaker, _text in SAMPLES:
+        by_lang[lang] = by_lang.get(lang, 0) + 1
+        by_speaker[speaker] = by_speaker.get(speaker, 0) + 1
+    samples = [{"lang": lang, "speaker": speaker, "text": text, "default": True}
+               for lang, speaker, text in SAMPLES[:N_SAMPLES]]
+    return {"available": True, "records": len(SAMPLES), "defaults": True, "by": {"language": by_lang, "speaker": by_speaker},
+            "samples": samples,
+            "note": "Default sentences. A CLI run can override them with --texts. The audio this benchmark writes is reused as ASR input when there are no recordings."}
+
+
 def overview() -> dict:
     """What the Benchmark data screen shows: one entry per workload, with its data and sources."""
     rows = sources_table()
     return {"inputs_dir": str(config.INPUTS), "workloads": [
         {"key": "asr", "label": "ASR", "kind": "audio", **asr(), "sources": _sources_for("audio", rows) or [
             {"files": "audio/*", "source": "ReadNet (children's read speech), FLEURS (adult read speech)", "licence": "see $INPUTS/SOURCES.md"}]},
-        {"key": "tts", "label": "TTS", "kind": "text", "available": True, "records": None, "samples": [],
-         "note": "Input texts are built into bench/tts_bench.py (or a TSV passed with --texts). The audio it writes is reused as ASR input when there are no recordings.",
-         "sources": [{"files": "bench/tts_bench.py", "source": "built-in sentences", "licence": "ours"}]},
+        {"key": "tts", "label": "TTS", "kind": "text", **tts(),
+         "sources": [{"files": "bench/tts_texts.py", "source": "default sentences (override with --texts)", "licence": "ours"}]},
         {"key": "ocr", "label": "OCR", "kind": "image", **ocr(), "sources": _sources_for("pages", rows)},
         {"key": "chatbot_sharegpt", "label": "Chatbot (ShareGPT)", "kind": "text", **sharegpt(),
          "sources": [{"files": "datasets/ShareGPT_V3_unfiltered_cleaned_split.json",

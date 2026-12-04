@@ -23,6 +23,12 @@ function Samples({ w }) {
               {s.reference && <pre className="text">{s.reference}</pre>}
             </>
           )}
+          {s.text && (
+            <>
+              <div className="muted small">{[s.lang, s.speaker, s.default ? "default" : null].filter(Boolean).join(" · ")}</div>
+              <pre className="text">{s.text}</pre>
+            </>
+          )}
           {s.prompt && (
             <>
               {s.turns && <div className="muted small">{s.turns} turns in the conversation</div>}
@@ -52,6 +58,7 @@ export default function DataPage() {
       {d.data.workloads.map((w) => (
         <Card key={w.key} title={w.label} actions={
           <>
+            {w.defaults && <Badge title="A CLI run can override these sentences with --texts">defaults</Badge>}
             {w.synthetic && <Badge>synthetic</Badge>}
             {w.records != null && <Badge tone="info">{w.records.toLocaleString()} records</Badge>}
             {w.size_gb != null && <Badge tone="info">{w.size_gb} GB</Badge>}

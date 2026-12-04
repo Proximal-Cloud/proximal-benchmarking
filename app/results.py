@@ -85,6 +85,23 @@ def bench_title(name: str, d: dict) -> tuple[str, str, str | None]:
     return titles.get(name, (name, name, None))
 
 
+def _level_quality(lv: dict) -> dict | None:
+    """OCR region CER for one load level, plus who produced it and how much reference text it covered.
+
+    Absent when the bench had no reference characters (it then omits region_cer). A CER of 0 is kept.
+    """
+    raw = lv.get("quality")
+    if not isinstance(raw, dict) or "region_cer" not in raw:
+        return None
+    return {
+        "region_cer": raw.get("region_cer"),
+        "workers": lv.get("workers"),
+        "reference_chars": raw.get("reference_chars"),
+        "reference_regions": raw.get("reference_regions"),
+        "matched_regions": raw.get("matched_regions"),
+    }
+
+
 def benchmarks(R: Path, p99_min: int) -> list[dict]:
     """One entry per benchmark result file in the run folder: its title, model, latency tables
     per load level, sample outputs and quality numbers."""
@@ -102,7 +119,7 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
             n = lv.get("completed") or lv.get("turns_completed_in_window") or lv.get("pages")
             scalars = {k: v for k, v in lv.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
             levels.append({"label": label, "metrics": metric_tables(lv, n, p99_min), "values": scalars,
-                           "errors": lv.get("errors") or lv.get("failed") or 0})
+                           "errors": lv.get("errors") or lv.get("failed") or 0, "quality": _level_quality(lv)})
         top = metric_tables(d, None, p99_min)     # e.g. ASR's batch-1 latency sits at the top level
         if top:
             levels.insert(0, {"label": "one request at a time", "metrics": top, "values": {}, "errors": 0})

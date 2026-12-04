@@ -5,7 +5,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from tts_bench import SAMPLES, load_texts
+from tts_bench import load_texts
+from tts_texts import SAMPLES
 
 
 @dataclass(frozen=True)

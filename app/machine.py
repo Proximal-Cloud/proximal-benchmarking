@@ -19,6 +19,7 @@ import subprocess
 
 from . import config, registry
 import common  # noqa: E402  (bench/common.py: importing config puts bench/ on sys.path)
+from ocr_workload import IMG_EXT as PAGE_EXT  # noqa: E402  page types the OCR benchmark reads
 
 TIERS = {
     0: "Tier 0: any GPU",
@@ -169,6 +170,26 @@ def _gpu_label(gpu: dict) -> str:
     return f"{gpu['index']}: {gpu['name']}{memory}"
 
 
+def _has_page_image() -> bool:
+    """True when pages/ holds an image the OCR benchmark can read."""
+    pages = config.INPUTS / "pages"
+    if not pages.is_dir():
+        return False
+    return any(p.is_file() and p.suffix.lower() in PAGE_EXT for p in pages.iterdir())
+
+
+def _input_detail(audio_ok: bool, pages_ok: bool, sharegpt_ok: bool) -> str:
+    """Which workload is still missing an input. Empty when the step is done."""
+    needs = []
+    if not audio_ok:
+        needs.append("ASR needs audio/manifest.tsv")
+    if not pages_ok:
+        needs.append("OCR needs a page image in pages/")
+    if not sharegpt_ok:
+        needs.append("Chatbot needs datasets/ShareGPT_V3_unfiltered_cleaned_split.json")
+    return "; ".join(needs) if needs else str(config.INPUTS)
+
+
 def check_machine() -> dict:
     """The whole machine check for the Machine screen: the GPUs and their tier, disk,
     platform, and whether each first-run step is done."""
@@ -180,6 +201,9 @@ def check_machine() -> dict:
     reg = registry.load_registry()
     hf_login = (config.HF_HOME / "token").exists() or bool(os.environ.get("HF_TOKEN"))
     sharegpt = config.INPUTS / "datasets" / "ShareGPT_V3_unfiltered_cleaned_split.json"
+    audio_ok = (config.INPUTS / "audio" / "manifest.tsv").is_file()
+    pages_ok = _has_page_image()
+    sharegpt_ok = sharegpt.is_file()
     plat = "kubernetes" if os.environ.get("KUBERNETES_SERVICE_HOST") else ("docker" if shutil.which("docker") else "bare metal")
     steps = [
         {"key": "gpus", "label": "GPUs visible", "ok": bool(g),
@@ -197,8 +221,8 @@ def check_machine() -> dict:
          "ok": all((config.VENVS / e / "bin" / "python").exists() for e in ("asr", "tts", "ocr")),
          "detail": str(config.VENVS), "job": "setup_bodhan"},
         {"key": "inputs", "label": "Benchmark inputs (recordings, pages, ShareGPT)",
-         "ok": (config.INPUTS / "audio" / "manifest.tsv").exists() and sharegpt.exists(),
-         "detail": str(config.INPUTS), "job": "prep_inputs"},
+         "ok": audio_ok and pages_ok and sharegpt_ok,
+         "detail": _input_detail(audio_ok, pages_ok, sharegpt_ok), "job": "prep_inputs"},
     ]
     return {"host": platform.node(), "os": f"{platform.system()} {platform.release()}", "platform": plat,
             "gpus": g, "gpu_count": len(g), "gpu_backend": gpu_backend(), "tier": tier, "tier_label": TIERS[tier],

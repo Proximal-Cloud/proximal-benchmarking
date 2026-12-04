@@ -54,10 +54,21 @@ run_dir.mkdir(parents=True)
     "pricing": {"machine": "cdac", "label": "C-DAC test box", "usd_per_gpu_hour": 0.2},
     "spec": {"gpu": {"utilization": 0.3}, "billing": {"days_per_month": 30, "target_usd_per_student_month": 2.0}},
     "total_usd_month_at_util": 1.5, "total_usd_month_pure_compute": 0.45,
-    "lines": [{"line": "1. ASR (10 min)", "kind": "asr", "model": "indic-transcribe", "measured": "batch 8",
-               "throughput": "40 s of audio per s", "gpu_s_per_student_day": 15.0, "slo_met": True, "checks": []}],
+    "lines": [
+        {"line": "1. ASR (10 min)", "kind": "speech", "model": "indic-transcribe", "measured": "batch 8",
+         "throughput": "40 s of audio per s", "gpu_s_per_student_day": 15.0, "slo_met": True, "checks": []},
+        {"line": "3. OCR (10 pages)", "kind": "speech", "model": "indic-ocr", "measured": "4 workers",
+         "throughput": "2 pages/s", "gpu_s_per_student_day": 80.0, "slo_met": False, "checks": []},
+    ],
     "units": [{"line": "ASR", "model": "indic-transcribe", "unit": "minute of audio", "throughput": "40 s/s", "gpu_s_per_unit": 1.5}],
     "notes": ["a note"], "missing": ["3. OCR (10 pages)"]}))
+(run_dir / "ocr.json").write_text(json.dumps({
+    "bench": "ocr",
+    "levels": [
+        {"workers": 2, "pages": 4, "quality": {
+            "region_cer": 0, "reference_chars": 12, "reference_regions": 3, "matched_regions": 3, "character_edits": 0}},
+        {"workers": 4, "pages": 4, "quality": {"reference_chars": 0, "character_edits": 0}},
+    ]}))
 (run_dir / "asr.json").write_text(json.dumps({
     "bench": "asr", "wer": 0.12, "latency_batch1_s": {"p50": 0.2, "p95": 0.4, "p99": 0.5, "mean": 0.25, "max": 0.6, "n": 50},
     "samples": [{"reference": "text from a research-only dataset", "hypothesis": "text"}]}))
@@ -75,6 +86,17 @@ with TestClient(main.app) as c:
     d = c.get("/api/runs/cdac-20260101-0900/detail").json()
     assert d["row"]["id"] == "cdac-20260101-0900" and d["baseline"] is None
     assert d["summary"]["lines"][0]["gpu_s_per_student_day"] == 15.0 and d["summary"]["machine_label"] == "C-DAC test box"
+    saved = json.loads((run_dir / "report.json").read_text())
+    ocr_line = next(l for l in d["summary"]["lines"] if l["line"].startswith("3. OCR"))
+    assert ocr_line["slo_met"] is False and ocr_line["gpu_s_per_student_day"] == 80.0
+    assert d["summary"]["total_usd_month_at_util"] == saved["total_usd_month_at_util"] == 1.5
+    assert "3. OCR (10 pages)" in d["summary"]["slo_missed"]
+    ocr = next(b for b in d["benchmarks"] if b["workload"] == "ocr")
+    measured = [lv for lv in ocr["levels"] if lv.get("quality") and "region_cer" in lv["quality"]]
+    absent = [lv for lv in ocr["levels"] if not lv.get("quality")]
+    assert measured[0]["quality"]["region_cer"] == 0 and measured[0]["quality"]["workers"] == 2
+    assert measured[0]["quality"]["reference_chars"] == 12 and measured[0]["quality"]["matched_regions"] == 3
+    assert absent and all("region_cer" not in (lv.get("quality") or {}) for lv in absent)
     assert d["summary"]["quality"]["asr_wer"]["value"] == 0.12
     assert d["report"]["units"][0]["gpu_s_per_unit"] == 1.5 and d["report"]["notes"] == ["a note"]
     asr = d["benchmarks"][0]
@@ -91,6 +113,31 @@ with TestClient(main.app) as c:
     m = c.get("/api/machine").json()
     assert {"host", "gpus", "gpu_count", "tier_label", "disk_free_gb", "steps"} <= m.keys(), m.keys()
     assert {s["key"] for s in m["steps"]} >= {"gpus", "disk", "hf", "models", "inputs"}
+    inputs_step = next(s for s in m["steps"] if s["key"] == "inputs")
+    assert inputs_step["ok"] is False
+    assert "ASR needs audio/manifest.tsv" in inputs_step["detail"]
+    assert "Chatbot needs" in inputs_step["detail"]
+    assert "OCR needs" not in inputs_step["detail"]
+    # The case from the review: recordings and ShareGPT are there, but pages/ has no image the OCR benchmark reads.
+    page = inputs / "pages" / "p1.png"
+    for stand_in in ("p1.txt", "p1.bmp"):
+        page.rename(inputs / "pages" / stand_in)
+        assert machine._has_page_image() is False
+        (inputs / "pages" / stand_in).rename(page)
+    assert machine._has_page_image() is True
+    assert machine._input_detail(True, False, True) == "OCR needs a page image in pages/"
+    assert machine._input_detail(True, True, True) == str(inputs)
+
+    from app import registry
+    snap = Path(os.environ["DATA_ROOT"]) / "hf" / "hub" / "models--org--tiny" / "snapshots" / "sha"
+    snap.mkdir(parents=True)
+    (snap / "tokenizer.json").write_text("{}")
+    (snap / "config.json").write_text("{}")
+    assert registry.have_weights("org/tiny") is False
+    (snap / "model.safetensors").write_bytes(b"x" * 1000)
+    assert registry.have_weights("org/tiny") is False
+    (snap / "model.safetensors").write_bytes(b"x" * 1_000_001)
+    assert registry.have_weights("org/tiny") is True
 
     meta = c.get("/api/meta").json()
     assert meta["this_machine"] == "cdac"
@@ -100,6 +147,8 @@ with TestClient(main.app) as c:
     r = c.put("/api/machines/cdac", json={"label": "Lab box", "usd_per_gpu_hour": "0.35"})
     assert r.status_code == 200, r.text
     assert r.json()["cdac"] == {**r.json()["cdac"], "label": "Lab box", "usd_per_gpu_hour": 0.35, "source": "set in the app"}
+    priced = c.get("/api/runs/cdac-20260101-0900/detail").json()["summary"]
+    assert priced["usd_per_gpu_hour"] == 0.2 and priced["total_usd_month_at_util"] == 1.5
 
     r = c.put("/api/machines/my box!", json={"usd_per_gpu_hour": 1.5})
     assert r.status_code == 200 and r.json()["my-box"]["label"] == "my-box", r.text
@@ -116,6 +165,10 @@ with TestClient(main.app) as c:
     assert [w["key"] for w in d["workloads"]] == ["asr", "tts", "ocr", "chatbot_sharegpt", "socratic"]
     soc = d["workloads"][-1]
     assert soc["available"] and soc["profiles"] and len(soc["samples"]) == 3, soc
+    tts = next(w for w in d["workloads"] if w["key"] == "tts")
+    assert tts["records"] == 12 and tts["defaults"] is True
+    assert tts["by"]["language"]["hi"] == 6 and tts["samples"][0]["speaker"] and tts["samples"][0]["text"]
+    assert "--texts" in tts["note"]
 
     assert c.get("/api/data/file", params={"path": "pages/p1.png"}).status_code == 200
     for bad in ("../../outside.png", "pages/../../../outside.png",str(tmp / "data" / "outside.png"), "pages/notes.txt", "pages/missing.png"):
