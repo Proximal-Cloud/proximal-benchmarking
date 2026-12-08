@@ -1,0 +1,75 @@
+# Model registry for the web app's run-plan grid (roadmap 1.6).
+#
+# One view of every model and which workloads it can serve, so the grid only
+# offers cells that make sense (an ASR model can't run the Socratic workload).
+#
+# The app treats every model the same way (name, repo, engine, GPUs, workloads, hosted
+# price): app/registry.py merges the two files below into one `models` list.
+#   - LLMs live in llm_targets.yaml, because scripts/serve_llm.sh and the bench scripts
+#     read their weights, port and GPUs from there, so they are not repeated here.
+#     An LLM serves `socratic` and `chatbot_sharegpt` unless its entry there has its own
+#     `workloads:` list, and can name its `engine:` (default vLLM; for example SGLang).
+#   - The speech / OCR models are listed here until the bench scripts read one shared file.
+
+workloads:
+  socratic:
+    label: Socratic tutor
+    kind: llm
+    script: bench/llm_sessions.py
+    minutes: {quick: 6, full: 45}          # per model, for the duration estimate
+  chatbot_sharegpt:                        # the public benchmark: `vllm bench serve` on ShareGPT
+    label: Chatbot (ShareGPT, vllm bench)
+    kind: llm
+    script: bench/standard_bench.py
+    minutes: {quick: 4, full: 20}
+  asr:
+    label: ASR
+    kind: speech
+    script: bench/asr_bench.py
+    minutes: {quick: 5, full: 5}
+  tts:
+    label: TTS
+    kind: speech
+    script: bench/tts_bench.py
+    minutes: {quick: 8, full: 30}          # one stream end to end + batched on vLLM
+  ocr:
+    label: OCR
+    kind: speech
+    script: bench/ocr_bench.py
+    minutes: {quick: 10, full: 40}
+  # Planned workloads: shown in the grid, greyed out until their benchmark exists.
+  chatbot_onyx:
+    label: Chatbot (via Onyx)
+    kind: llm
+    planned: true
+  grading:
+    label: Grading
+    kind: llm
+    planned: true
+
+llm_load_minutes: 6                         # model load + unload, once per LLM in the plan
+
+# Speech / OCR models, with the same fields an LLM has in llm_targets.yaml.
+models:
+  indic-transcribe:
+    name: Bodhan Indic-Transcribe-core
+    repo: bodhan-ai/indic-transcribe-core
+    engine: nemo / transformers
+    gpus: 1
+    workloads: [asr]
+    hosted_price: api_reference.bodhan_hosted.asr_inr_per_audio_minute
+  indic-speak:
+    name: Bodhan Indic-Speak
+    repo: bodhan-ai/indic-speak
+    required_repos: [hubertsiuzdak/snac_24khz]   # audio decoder; runs are offline, so it must be in the cache too
+    engine: transformers + vLLM
+    gpus: 1
+    workloads: [tts]
+    hosted_price: api_reference.bodhan_hosted.tts_inr_per_10k_chars
+  indic-ocr:
+    name: Bodhan IndicOCR
+    repo: bodhan-ai/indic-ocr
+    engine: transformers
+    gpus: 1
+    workloads: [ocr]
+    hosted_price: api_reference.bodhan_hosted.ocr_inr_per_image
