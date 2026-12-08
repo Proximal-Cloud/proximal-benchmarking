@@ -61,6 +61,7 @@ models:
   indic-speak:
     name: Bodhan Indic-Speak
     repo: bodhan-ai/indic-speak
+    required_repos: [hubertsiuzdak/snac_24khz]   # audio decoder; runs are offline, so it must be in the cache too
     engine: transformers + vLLM
     gpus: 1
     workloads: [tts]

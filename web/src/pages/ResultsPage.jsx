@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { cheapestLlm, inTotal, monthlyTotal, priceChoice, pureMonth } from "../cost.js";
+import { cheapestLlm, inTotal, monthlyTotal, priceChoice, pureMonth, targetVerdict } from "../cost.js";
 import { Badge, Card, ErrorNote, Loading, Notice, RunFlags, Stat, num, pct, useLoad, usd } from "../ui.jsx";
 
 // Picks a finished run; with no id in the URL, the latest one.
@@ -124,8 +124,10 @@ export default function ResultsPage() {
   const pure = pureMonth(s, p);
   const day = month == null || !dpm ? null : month / dpm;
   const pick = cheapestLlm(s.lines);
-  const onTarget = month == null || target == null ? null : month <= target;
-  const targetTone = onTarget == null ? undefined : onTarget ? "ok" : "bad";
+  // A total that leaves workloads out is not a pass, even when it is below the target.
+  const verdict = targetVerdict(month, target, s.missing);
+  const targetTone = verdict === "within" ? "ok" : verdict === "over" ? "bad" : undefined;
+  const verdictText = { within: "within the target", over: "over the target", incomplete: "incomplete workload costs" }[verdict] ?? "no saved total";
   const showingRecorded = p === s.usd_per_gpu_hour && u === s.utilization;
   const changed = util != null || price != null;
   const ocrRows = ocrQualityRows(benchmarks);
@@ -159,7 +161,7 @@ export default function ResultsPage() {
           <Stat label="Per student-month" value={usd(month)} sub={`at ${Math.round(u * 100)}% utilization · target ${usd(target)}`} tone={targetTone} />
           <Stat label="Per student-day" value={usd(day, 3)} sub={`at ${Math.round(u * 100)}% utilization`} />
           <Stat label="Per student-month, pure compute" value={usd(pure)} sub="100% utilization" />
-          <Stat label="vs target" value={onTarget == null ? "–" : `${num(month / target, 1)}×`} sub={onTarget == null ? "no saved total" : onTarget ? "within the target" : "over the target"} tone={targetTone} />
+          <Stat label="vs target" value={verdict === "within" || verdict === "over" ? `${num(month / target, 1)}×` : "–"} sub={verdictText} tone={targetTone} />
         </div>
         {!showingRecorded && (
           <p className="muted small">
@@ -184,7 +186,7 @@ export default function ResultsPage() {
                 const day = l.gpu_s_per_student_day == null ? null : (l.gpu_s_per_student_day * perGpuS) / u;
                 return (
                   <tr key={l.line} className={l.gpu_s_per_student_day == null ? "muted" : ""}>
-                    <td>{l.line}{l.gpu_s_per_student_day != null && !inTotal(l, pick) && <Badge title={l.kind === "llm" ? "The total uses the cheapest LLM line" : l.slo_met === false ? "Measured, but the latency target was missed, so the total leaves it out" : "Measured, but its latency target was not checked, so the total leaves it out"}>not in total</Badge>}</td>
+                    <td>{l.line}{l.gpu_s_per_student_day != null && !inTotal(l, pick, s.missing) && <Badge title={l.kind === "llm" ? "The total uses the cheapest LLM line" : l.slo_met === false ? "Measured, but the latency target was missed, so the total leaves it out" : "Measured, but its latency target was not checked, so the total leaves it out"}>not in total</Badge>}</td>
                     <td>{l.model}</td>
                     <td>{l.measured}</td>
                     <td>{l.throughput}</td>

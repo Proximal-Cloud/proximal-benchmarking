@@ -6,6 +6,7 @@ Results and Machine screens.
 """
 import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -138,6 +139,27 @@ with TestClient(main.app) as c:
     assert registry.have_weights("org/tiny") is False
     (snap / "model.safetensors").write_bytes(b"x" * 1_000_001)
     assert registry.have_weights("org/tiny") is True
+
+    # From the review: TTS also needs its audio decoder in the cache, because runs are offline.
+    hub = Path(os.environ["DATA_ROOT"]) / "hf" / "hub"
+
+    def add_weights(repo):
+        folder = hub / ("models--" + repo.replace("/", "--")) / "snapshots" / "sha"
+        folder.mkdir(parents=True)
+        (folder / "model.safetensors").write_bytes(b"x" * 1_000_001)
+
+    add_weights("bodhan-ai/indic-speak")
+    tts_model = registry.load_registry()["models"]["indic-speak"]
+    assert tts_model["downloaded"] is False
+    assert tts_model["missing_repos"] == ["hubertsiuzdak/snac_24khz"]
+    assert machine._weights_detail(tts_model) == "missing hubertsiuzdak/snac_24khz"
+    add_weights("hubertsiuzdak/snac_24khz")
+    tts_model = registry.load_registry()["models"]["indic-speak"]
+    assert tts_model["downloaded"] is True and tts_model["missing_repos"] == []
+    assert machine._weights_detail(tts_model) == "ok"
+    for repo in ("bodhan-ai/indic-speak", "hubertsiuzdak/snac_24khz"):
+        shutil.rmtree(hub / ("models--" + repo.replace("/", "--")))
+    assert machine._weights_detail(registry.load_registry()["models"]["indic-speak"]) == "missing"
 
     meta = c.get("/api/meta").json()
     assert meta["this_machine"] == "cdac"

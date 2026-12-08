@@ -170,6 +170,17 @@ def _gpu_label(gpu: dict) -> str:
     return f"{gpu['index']}: {gpu['name']}{memory}"
 
 
+def _weights_detail(model: dict) -> str:
+    """'ok', or 'missing' with the repo that is absent when it is not the model's own
+    (for example the TTS audio decoder)."""
+    if model["downloaded"]:
+        return "ok"
+    missing = model.get("missing_repos") or []
+    if not missing or model.get("repo") in missing:
+        return "missing"
+    return "missing " + ", ".join(missing)
+
+
 def _has_page_image() -> bool:
     """True when pages/ holds an image the OCR benchmark can read."""
     pages = config.INPUTS / "pages"
@@ -216,7 +227,7 @@ def check_machine() -> dict:
          "detail": "token found" if hf_login else "no token under $HF_HOME: gated models (Gemma, Bodhan) can't be downloaded"},
         {"key": "models", "label": "Model weights (setup step 2)",
          "ok": all(m["downloaded"] for m in reg["models"].values()),
-         "detail": ", ".join(f"{k}: {'ok' if m['downloaded'] else 'missing'}" for k, m in reg["models"].items()), "job": "download_models"},
+         "detail": ", ".join(f"{k}: {_weights_detail(m)}" for k, m in reg["models"].items()), "job": "download_models"},
         {"key": "bodhan", "label": "ASR / TTS / OCR environments (setup step 3)",
          "ok": all((config.VENVS / e / "bin" / "python").exists() for e in ("asr", "tts", "ocr")),
          "detail": str(config.VENVS), "job": "setup_bodhan"},

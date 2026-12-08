@@ -55,7 +55,12 @@ def load_registry() -> dict:
                         "hosted_price": prices.get(m.get("api_price")), "base_url": m.get("base_url")}
     for name, m in (reg.get("models") or {}).items():
         models[name] = {**m, "kind": "speech"}
+    # A model is ready only when its own weights and every repo it needs at run time are in
+    # the cache (`required_repos` in models.yaml, for example the TTS audio decoder). Benchmark
+    # runs are offline, so a missing one cannot be fetched during the run.
     for m in models.values():
-        m["downloaded"] = bool(m.get("repo")) and have_weights(m["repo"])
+        repos = ([m["repo"]] if m.get("repo") else []) + list(m.get("required_repos") or [])
+        m["missing_repos"] = [repo for repo in repos if not have_weights(repo)]
+        m["downloaded"] = bool(m.get("repo")) and not m["missing_repos"]
     return {"workloads": reg["workloads"], "models": models, "profiles": targets.get("profiles") or {},
             "llm_load_minutes": reg.get("llm_load_minutes", 6)}
