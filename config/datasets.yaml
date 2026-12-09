@@ -1,0 +1,246 @@
+# Frozen v1.1 benchmark dataset manifest specification & two-tier quality gates.
+# Data files stay OUT of git (under $INPUTS). Only this config, prep scripts,
+# and quality checkers are committed.
+#
+# Dual Hugging Face token support (never commit tokens):
+#   HF_TOKEN         - default token for public gated repos (Svarah, IndicVoices, MILU, Bodhan models)
+#   BODHAN_HF_TOKEN  - optional token for private Bodhan evaluation datasets
+#                      (bodhan-ai/asr-eval-500, bodhan-ai/indic-ocr-sample-data);
+#                      falls back to HF_TOKEN when unset.
+
+version: "1.1"
+seed: 42
+languages:
+  english: ["en"]
+  indic: ["hi", "kn", "ta", "te", "mr"]
+
+tokens:
+  default_env: HF_TOKEN
+  bodhan_private_env: BODHAN_HF_TOKEN
+  bodhan_private_repos:
+    - bodhan-ai/asr-eval-500
+    - bodhan-ai/indic-ocr-sample-data
+
+splits:
+  measure: 500
+  confirm: 200
+
+# Two-tier gating defaults:
+#   Tier 1 (overall): strict threshold across all items in the split.
+#   Tier 2 (per-language guard): prevents false failures from single-item noise on
+#   smaller Indic slices (~43 measure / ~17 confirm items per language) by combining
+#   a wider safety floor with a paired bootstrap 95% confidence interval on
+#   item-by-item (candidate - baseline) differences.
+gating:
+  bootstrap_resamples: 2000
+  confidence_level: 0.95
+  seed: 42
+  error_rate_modalities:            # OCR CER, ASR WER/CER, TTS round-trip CER (in percentage points)
+    overall_max_delta_pp: 0.5
+    per_language_floor_pp: 1.5      # fail immediately if any language degrades more than this
+    per_language_ci_threshold_pp: 0.5  # or if 95% paired CI lower bound exceeds this
+  retention_modalities:             # Chatbot win-rate/MCQ acc, Socratic turn score (relative to baseline)
+    overall_min_retention: 0.98
+    per_language_min_retention: 0.95
+    pooled_mcq_max_flip_rate: 0.02
+
+modalities:
+  ocr:
+    model: bodhan-ai/indic-ocr
+    total: 700
+    buckets:
+      metric: reference_chars
+      edges: [500, 2000]
+      labels: ["<500", "500-2000", ">2000"]
+    sources:
+      omnidocbench:
+        repo: opendatalab/OmniDocBench
+        licence: "Research use only"
+        data_sources: ["book", "colorful_textbook", "exam_paper", "note"]
+        counts: {en: 200}
+      iam:
+        licence: "Non-commercial research (free registration)"
+        manual_local: true
+        counts: {en: 50}
+      bodhan_iiith_hw:
+        repo: bodhan-ai/indic-ocr-sample-data
+        subset: iiith_hw
+        token_scope: bodhan_private
+        licence: "Public handwritten test set (IIIT-H; source prompt GT)"
+        counts: {en: 50, hi: 20, kn: 20, ta: 20, te: 20, mr: 20}
+      bodhan_indicpages:
+        repo: bodhan-ai/indic-ocr-sample-data
+        subset: indicpages
+        token_scope: bodhan_private
+        licence: "Bodhan internal benchmark"
+        counts: {hi: 20, kn: 20, ta: 20, te: 17, mr: 20}
+      drawedumath:
+        repo: Heffernan-WPI-Lab/DrawEduMath
+        licence: "CC BY-NC 4.0"
+        counts: {en: 50}
+      wikisource:
+        licence: "Scans mostly public domain; proofread text CC BY-SA"
+        min_quality: 3
+        counts: {hi: 10, kn: 10, ta: 10, te: 13, mr: 10}
+      own_photos:
+        licence: "Ours (adult volunteers; no student PII)"
+        manual_local: true
+        counts: {en: 50, hi: 10, kn: 10, ta: 10, te: 10, mr: 10}
+
+  asr:
+    model: bodhan-ai/indic-transcribe-core
+    total: 700
+    min_audio_s: 1.0
+    max_audio_s: 30.0
+    buckets:
+      metric: duration_s
+      edges: [5.0, 15.0]
+      labels: ["<5s", "5-15s", "15-30s"]
+      target_mix: {"<5s": 0.30, "5-15s": 0.50, "15-30s": 0.20}
+    long_form_side_track:
+      name: asr_long
+      repo: bodhan-ai/asr-eval-500
+      token_scope: bodhan_private
+      min_audio_s: 30.0
+      note: "183 clips > 30 s parked separately for chunked/VAD serving tests"
+    sources:
+      bodhan_asr_eval_500:
+        repo: bodhan-ai/asr-eval-500
+        token_scope: bodhan_private
+        licence: "Mixed CC BY 4.0 / MS Research Open Data (see LICENSES.md)"
+        max_audio_s: 30.0
+        counts: {en: 23, hi: 35, kn: 16, ta: 17, te: 11, mr: 2}
+      svarah:
+        repo: ai4bharat/Svarah
+        split: test
+        gated: true
+        dedupe_against: ["bodhan_asr_eval_500"]
+        licence: "CC BY 4.0 (gated)"
+        counts: {en: 277}
+      fleurs:
+        repo: google/fleurs
+        split: test
+        dedupe_against: ["bodhan_asr_eval_500"]
+        licence: "CC BY 4.0"
+        lang_map: {en: en_us, hi: hi_in, kn: kn_in, ta: ta_in, te: te_in, mr: mr_in}
+        counts: {en: 100, hi: 5, kn: 14, ta: 13, te: 14, mr: 13}
+      indicvoices:
+        repo: ai4bharat/IndicVoices
+        split: valid
+        gated: true
+        dedupe_against: ["bodhan_asr_eval_500"]
+        licence: "CC BY 4.0 (gated)"
+        counts: {hi: 10, kn: 30, ta: 30, te: 35, mr: 30}
+      readnet:
+        repo: PrathamOrgAI/ReadNet
+        licence: "CC BY-NC 4.0"
+        counts: {hi: 10, mr: 15}
+
+  tts:
+    model: bodhan-ai/indic-speak
+    total: 700
+    buckets:
+      metric: text_chars
+      edges: [80, 250]
+      labels: ["<80", "80-250", "250-600"]
+      target_mix: {"<80": 0.40, "80-250": 0.50, "250-600": 0.10}
+    # indic-speak requires a trained voice name in its <|speaker>...</speaker|> prompt.
+    # en/hi/kn match bench/tts_manifest.py; ta/te/mr are placeholders until verified against
+    # bodhan-ai/indic-speak's gated model card (or mapped from "default" at runtime).
+    default_speakers:
+      en: Kavya
+      hi: Amit
+      kn: Deepika
+      ta: Kavya
+      te: Deepika
+      mr: Amit
+    independent_asr_judge:
+      en: openai/whisper-large-v3
+      indic: ai4bharat/indic-conformer-600m-multilingual
+    sources:
+      mathdial_en:
+        repo: eth-nlped/mathdial
+        split: train
+        licence: "CC BY 4.0"
+        counts: {en: 200}
+      fleurs_non_asr:
+        repo: google/fleurs
+        split: test
+        disjoint_from: asr
+        licence: "CC BY 4.0"
+        counts: {en: 100, hi: 20, kn: 20, ta: 20, te: 20, mr: 20}
+      sarvam_tts:
+        repo: sarvamai/tts-general-benchmark
+        revision: c68a26f375d4b2ef310017310ef81405ca7695b0
+        licence: "Sarvam dataset terms (internal eval)"
+        counts: {hi: 15, kn: 15, ta: 15, te: 15, mr: 15}
+      mathdial_indic_translated:
+        licence: "CC BY 4.0 + ours (IndicTrans2 + native review)"
+        manual_local: true
+        counts: {hi: 15, kn: 15, ta: 15, te: 15, mr: 15}
+      hard_cases:
+        licence: "Ours (text + spoken forms)"
+        manual_local: true
+        counts: {en: 100, hi: 10, kn: 10, ta: 10, te: 10, mr: 10}
+
+  llm_short:
+    model: google/gemma-4-31B-it-qat-w4a16-ct
+    total: 700
+    max_prompt_tokens: 1024
+    buckets:
+      metric: prompt_tokens
+      edges: [128, 512]
+      labels: ["<128", "128-512", "512-1024"]
+    human_audit_fraction: 0.10
+    sources:
+      sharegpt:
+        local_path: "${INPUTS}/datasets/ShareGPT_V3_unfiltered_cleaned_split.json"
+        kind: open
+        licence: "ShareGPT V3 (internal benchmarking only)"
+        counts: {en: 150}
+      aya_test:
+        repo: CohereLabs/aya_dataset
+        split: test
+        kind: open
+        min_answer_words: 20
+        licence: "Apache 2.0"
+        note: "aya_dataset test split contains only en and te; hi/kn/ta/mr covered by MILU"
+        counts: {en: 150, te: 30}
+      milu:
+        repo: ai4bharat/MILU
+        split: test
+        gated: true
+        kind: mcq
+        licence: "CC BY 4.0 (gated)"
+        counts: {en: 100, hi: 60, kn: 60, ta: 60, te: 30, mr: 60}
+
+  socratic:
+    model: google/gemma-4-31B-it-qat-w4a16-ct
+    total: 700
+    stratify_by: ["language", "kind"]
+    buckets:
+      metric: history_tokens
+      edges: [1000, 4000]
+      labels: ["<1k", "1k-4k", ">4k"]
+    judge_calibration:
+      min_cohens_kappa: 0.50
+      required_dimensions: ["does_not_reveal_answer", "gives_guidance"]
+    sources:
+      socratic_bench:
+        repo: https://github.com/GiovanniGatti/socratic-bench
+        kind: session
+        licence: "MIT (repo); LibreTexts passages"
+        counts: {en: 350}
+      mrbench:
+        repo: https://github.com/kaushal0494/UnifyingAITutorEvaluation
+        kind: turn
+        licence: "CC BY 4.0 (verify in repo)"
+        counts: {en: 192}
+      mathdial_test:
+        repo: eth-nlped/mathdial
+        split: test
+        kind: turn
+        dedupe_against: ["mrbench"]
+        max_cuts_per_dialogue: 2
+        licence: "CC BY 4.0"
+        counts: {en: 158}
