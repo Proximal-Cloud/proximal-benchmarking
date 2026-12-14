@@ -1,0 +1,7 @@
+.git
+results/
+web/node_modules/
+web/dist/
+**/__pycache__/
+.venv/
+*.sqlite*

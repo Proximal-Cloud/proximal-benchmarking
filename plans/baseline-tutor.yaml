@@ -1,0 +1,14 @@
+# Baseline for the Token Factory (roadmap 2.2): the tutor workload only,
+# three repeats, middle result reported. Copy it and set `serving.prefix_cache: false`
+# for the cache-off run. Baselines are kept per model per machine.
+# Compaction is on for now (decided 2026-11-18); for a no-compaction copy set
+# `compaction: false` and `serving.max_model_len` to at least the session's length.
+name: baseline-tutor
+mode: full
+engine: vllm
+repeats: 3
+profile: socratic
+compaction: true
+cells:
+  socratic: [gemma31b-w4]
+serving: {prefix_cache: true, kv_fp8: false, max_seqs: 64}

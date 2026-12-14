@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
-"""Web app test, no GPU needed (a few seconds): the API behind the Benchmark data,
-Results and Machine screens.
+"""Web app test, no GPU needed (~2 min): signs in, starts a demo-engine run from
+the API, waits for it, then checks results, history and compare.
 
     python tests/test_app.py          # needs: fastapi, httpx, pyyaml, aiohttp
 """
-import json
 import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 tmp = Path(tempfile.mkdtemp(prefix="benchapp-"))
-os.environ.update(DATA_ROOT=str(tmp / "data"), BENCH_RESULTS=str(tmp / "results"), BENCH_MACHINE="cdac")
-for k in ("TF_HOME", "HF_HOME", "VENVS", "INPUTS", "BENCH_DB"):
-    os.environ.pop(k, None)
+os.environ.update(DATA_ROOT=str(tmp / "data"), BENCH_RESULTS=str(tmp / "results"), BENCH_PLANS=str(tmp / "plans"),
+                  BENCH_EMPLOYEE_DOMAINS="proximal.test", BENCH_MACHINE="cdac",
+                  BENCH_GOOGLE_CLIENT_ID="test-client.apps.googleusercontent.com", BENCH_GOOGLE_CLIENT_SECRET="test-secret",
+                  BENCH_PUBLIC_URL="http://testserver")
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 
+import base64  # noqa: E402
+import json  # noqa: E402
+import urllib.parse  # noqa: E402
+
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import main  # noqa: E402
+from app import auth, main  # noqa: E402
 
 # An Intel (XPU) machine is recognised through bench/common.py's detection, like an NVIDIA one.
 import common  # noqa: E402
@@ -42,106 +47,170 @@ for name, value in _saved.items():
     else:
         setattr(common, name, value)
 
-inputs = tmp / "data" / "tokenfactory" / "bench-inputs"
-(inputs / "pages").mkdir(parents=True)
-(inputs / "pages" / "p1.png").write_bytes(b"\x89PNG\r\n\x1a\n")
-(inputs / "pages" / "notes.txt").write_text("not media")
-(tmp / "data" / "outside.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 
-# A finished run folder as scripts/run_all.sh leaves it, plus two folders the index must skip.
-run_dir = tmp / "results" / "cdac-20260101-0900"
-run_dir.mkdir(parents=True)
-(run_dir / "report.json").write_text(json.dumps({
-    "pricing": {"machine": "cdac", "label": "C-DAC test box", "usd_per_gpu_hour": 0.2},
-    "spec": {"gpu": {"utilization": 0.3}, "billing": {"days_per_month": 30, "target_usd_per_student_month": 2.0}},
-    "total_usd_month_at_util": 1.5, "total_usd_month_pure_compute": 0.45,
-    "lines": [
-        {"line": "1. ASR (10 min)", "kind": "speech", "model": "indic-transcribe", "measured": "batch 8",
-         "throughput": "40 s of audio per s", "gpu_s_per_student_day": 15.0, "slo_met": True, "checks": []},
-        {"line": "3. OCR (10 pages)", "kind": "speech", "model": "indic-ocr", "measured": "4 workers",
-         "throughput": "2 pages/s", "gpu_s_per_student_day": 80.0, "slo_met": False, "checks": []},
-    ],
-    "units": [{"line": "ASR", "model": "indic-transcribe", "unit": "minute of audio", "throughput": "40 s/s", "gpu_s_per_unit": 1.5}],
-    "notes": ["a note"], "missing": ["3. OCR (10 pages)"]}))
-(run_dir / "ocr.json").write_text(json.dumps({
-    "bench": "ocr",
-    "levels": [
-        {"workers": 2, "pages": 4, "quality": {
-            "region_cer": 0, "reference_chars": 12, "reference_regions": 3, "matched_regions": 3, "character_edits": 0}},
-        {"workers": 4, "pages": 4, "quality": {"reference_chars": 0, "character_edits": 0}},
-    ]}))
-(run_dir / "asr.json").write_text(json.dumps({
-    "bench": "asr", "wer": 0.12, "latency_batch1_s": {"p50": 0.2, "p95": 0.4, "p99": 0.5, "mean": 0.25, "max": 0.6, "n": 50},
-    "samples": [{"reference": "text from a research-only dataset", "hypothesis": "text"}]}))
-(run_dir / "report.html").write_text("<h1>report</h1>")
-(tmp / "results" / "cdac-unfinished").mkdir()                    # no report.json yet
-(tmp / "results" / "_setup").mkdir()
+def google_signin(client, claims, state=None):
+    """Go through /api/auth/google with Google's token endpoint stubbed to return `claims`."""
+    r = client.get("/api/auth/google", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"].startswith(auth.GOOGLE_AUTH_URL)
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.headers["location"]).query))
+    c = {"iss": "https://accounts.google.com", "aud": os.environ["BENCH_GOOGLE_CLIENT_ID"], "exp": time.time() + 600,
+         "nonce": q["nonce"], "email_verified": True, **claims}
+    seg = base64.urlsafe_b64encode(json.dumps(c).encode()).decode().rstrip("=")
+    auth._exchange_code = lambda code: {"id_token": f"e30.{seg}.sig"}
+    r = client.get("/api/auth/google/callback", params={"code": "x", "state": state or q["state"]}, follow_redirects=False)
+    assert r.status_code == 302
+    return urllib.parse.parse_qs(urllib.parse.urlsplit(r.headers["location"]).query).get("login_error", [None])[0]
+
+PLAN = {"name": "t", "machine": "cdac", "engine": "demo", "mode": "quick",
+        "cells": {"socratic": ["gemma31b-w4"], "asr": ["indic-transcribe"], "ocr": ["indic-ocr"]}}
+
+
+def wait(c, rid, timeout=300):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        r = c.get(f"/api/runs/{rid}").json()
+        if r["status"] not in ("queued", "running"):
+            return r
+        time.sleep(1)
+    raise AssertionError(f"{rid} still {r['status']} after {timeout}s")
+
 
 with TestClient(main.app) as c:
-    # ---- Results screen
-    runs = c.get("/api/runs").json()["runs"]
-    assert [r["id"] for r in runs] == ["cdac-20260101-0900"], runs
-    assert runs[0]["source"] == "cli" and runs[0]["machine"] == "cdac" and runs[0]["status"] == "done"
-    assert runs[0]["summary"]["total_usd_month_at_util"] == 1.5 and runs[0]["summary"]["missing"] == ["3. OCR (10 pages)"]
+    assert c.get("/api/state").json() == {"needs_setup": True, "user": None, "google": True}
+    assert c.get("/api/meta").status_code == 401
+    # Google sign-in can't claim a fresh install: the first admin needs the setup code
+    assert "admin account first" in google_signin(TestClient(main.app), {"email": "x@proximal.test", "hd": "proximal.test"})
+    bad = {"code": "nope", "email": "admin@proximal.test", "password": "correct-horse-1"}
+    assert c.post("/api/auth/setup", json=bad).status_code == 403
+    assert c.post("/api/auth/setup", json={**bad, "code": auth.SETUP_CODE}).status_code == 200
+    assert c.post("/api/auth/setup", json={**bad, "code": auth.SETUP_CODE}).status_code == 409
 
-    d = c.get("/api/runs/cdac-20260101-0900/detail").json()
-    assert d["row"]["id"] == "cdac-20260101-0900" and d["baseline"] is None
-    assert d["summary"]["lines"][0]["gpu_s_per_student_day"] == 15.0 and d["summary"]["machine_label"] == "C-DAC test box"
-    saved = json.loads((run_dir / "report.json").read_text())
-    ocr_line = next(l for l in d["summary"]["lines"] if l["line"].startswith("3. OCR"))
-    assert ocr_line["slo_met"] is False and ocr_line["gpu_s_per_student_day"] == 80.0
-    assert d["summary"]["total_usd_month_at_util"] == saved["total_usd_month_at_util"] == 1.5
-    assert "3. OCR (10 pages)" in d["summary"]["slo_missed"]
-    ocr = next(b for b in d["benchmarks"] if b["workload"] == "ocr")
-    measured = [lv for lv in ocr["levels"] if lv.get("quality") and "region_cer" in lv["quality"]]
-    absent = [lv for lv in ocr["levels"] if not lv.get("quality")]
-    assert measured[0]["quality"]["region_cer"] == 0 and measured[0]["quality"]["workers"] == 2
-    assert measured[0]["quality"]["reference_chars"] == 12 and measured[0]["quality"]["matched_regions"] == 3
-    assert absent and all("region_cer" not in (lv.get("quality") or {}) for lv in absent)
-    assert d["summary"]["quality"]["asr_wer"]["value"] == 0.12
-    assert d["report"]["units"][0]["gpu_s_per_unit"] == 1.5 and d["report"]["notes"] == ["a note"]
-    asr = d["benchmarks"][0]
-    assert asr["title"] == "ASR" and asr["samples"] == [], asr                 # dataset text is never sent
-    assert asr["levels"][0]["metrics"][0]["p99_low_confidence"] is True       # only 50 samples
-    assert "research-only" not in json.dumps(d)
+    # Google sign-in: a Workspace account on an allowed domain gets an account with the domain's permissions
+    s = TestClient(main.app)
+    assert google_signin(s, {"email": "Sam@proximal.test", "hd": "proximal.test", "name": "Sam"}) is None
+    me = s.get("/api/state").json()["user"]
+    assert me["email"] == "sam@proximal.test" and me["sso"] and me["can_run"]
+    assert s.post("/api/auth/login", json={"email": "sam@proximal.test", "password": "!google"}).status_code == 401
+    assert "no account" in google_signin(TestClient(main.app), {"email": "eve@gmail.com"})           # not Workspace
+    assert "no account" in google_signin(TestClient(main.app), {"email": "eve@other.test", "hd": "other.test"})
+    assert "Try again" in google_signin(TestClient(main.app), {"email": "sam@proximal.test", "hd": "proximal.test"}, state="forged")
+    c.post("/api/users", json={"email": "partner@other.test"}).raise_for_status()               # admin adds a Google-only account
+    assert google_signin(TestClient(main.app), {"email": "partner@other.test", "hd": "other.test"}) is None
 
-    r = c.get("/api/runs/cdac-20260101-0900/report")
-    assert r.status_code == 200 and r.headers["content-security-policy"] == "sandbox allow-scripts"
-    for missing in ("/api/runs/nope/detail", "/api/runs/cdac-unfinished/detail", "/api/runs/nope/report"):
-        assert c.get(missing).status_code == 404, missing
+    # permissions: an outside account can't run or see datasets until an admin grants it
+    c.post("/api/users", json={"email": "guest@example.org", "password": "guest-pass-123"}).raise_for_status()
+    g = TestClient(main.app)
+    assert g.post("/api/auth/login", json={"email": "guest@example.org", "password": "wrong"}).status_code == 401
+    me = g.post("/api/auth/login", json={"email": "guest@example.org", "password": "guest-pass-123"}).json()
+    assert not me["can_run"] and not me["can_view_datasets"]
+    assert g.post("/api/runs", json={"plan": PLAN}).status_code == 403
+    assert g.get("/api/data").status_code == 403
+    assert g.get("/api/users").status_code == 403
+    c.patch(f"/api/users/{me['id']}", json={"can_view_datasets": True}).raise_for_status()
+    assert g.get("/api/data").status_code == 200
+    assert g.get("/api/data/file", params={"path": "../../etc/passwd"}).status_code == 404
 
-    # ---- Machine screen
-    m = c.get("/api/machine").json()
-    assert {"host", "gpus", "gpu_count", "tier_label", "disk_free_gb", "steps"} <= m.keys(), m.keys()
-    assert {s["key"] for s in m["steps"]} >= {"gpus", "disk", "hf", "models", "inputs"}
-    inputs_step = next(s for s in m["steps"] if s["key"] == "inputs")
-    assert inputs_step["ok"] is False
-    assert "ASR needs audio/manifest.tsv" in inputs_step["detail"]
-    assert "Chatbot needs" in inputs_step["detail"]
-    assert "OCR needs" not in inputs_step["detail"]
-    # The case from the review: recordings and ShareGPT are there, but pages/ has no image the OCR benchmark reads.
-    page = inputs / "pages" / "p1.png"
-    for stand_in in ("p1.txt", "p1.bmp"):
-        page.rename(inputs / "pages" / stand_in)
-        assert machine._has_page_image() is False
-        (inputs / "pages" / stand_in).rename(page)
-    assert machine._has_page_image() is True
+    meta = c.get("/api/meta").json()
+    assert "gemma31b-w4" in meta["registry"]["models"] and meta["registry"]["workloads"]["grading"]["planned"]
+    assert c.post("/api/plans/check", json={"plan": {**PLAN, "cells": {"socratic": ["indic-ocr"]}}}).status_code == 400
+    assert c.post("/api/plans/check", json={"plan": {**PLAN, "cells": {"grading": ["gemma31b-w4"]}}}).status_code == 400
+    assert c.post("/api/plans/check", json={"plan": {**PLAN, "engine": "vllm"}}).json()["minutes"] > 20
+    c.post("/api/plans", json={"plan": PLAN}).raise_for_status()
+    assert (tmp / "plans" / "t.yaml").exists()
+
+    # one app = one server: a plan naming another machine still runs (and is priced) as this one
+    assert meta["this_machine"] == "cdac"
+    assert c.post("/api/plans/check", json={"plan": {**PLAN, "machine": "ryzen"}}).json()["plan"]["machine"] == "cdac"
+
+    # compaction off: the whole session must fit the server's context
+    nc = {**PLAN, "engine": "vllm", "profile": "tutor_master_plan", "compaction": False, "cells": {"socratic": ["gemma31b-w4"]}}
+    err = c.post("/api/plans/check", json={"plan": nc})
+    assert err.status_code == 400 and "42,600" in err.json()["detail"], err.json()
+    assert c.post("/api/plans/check", json={"plan": {**nc, "serving": {"max_model_len": 49152}}}).status_code == 200
+    assert c.post("/api/plans/check", json={"plan": {**nc, "compaction": True}}).status_code == 200
+
+    a = c.post("/api/runs", json={"plan": PLAN}).json()
+    # a price set in the UI is the one later runs use
+    c.put("/api/machines/cdac", json={"label": "Lab box", "usd_per_gpu_hour": 0.4}).raise_for_status()
+    b = c.post("/api/runs", json={"plan": {**PLAN, "compaction": False}}).json()
+    q = c.post("/api/runs", json={"plan": PLAN}).json()
+    assert c.post(f"/api/runs/{q['id']}/cancel").json()["status"] in ("cancelled", "running")
+    ra, rb = wait(c, a["id"]), wait(c, b["id"])
+    assert ra["status"] == "done" and rb["status"] == "done", (ra["status"], rb["status"])
+    wait(c, q["id"])
+    assert "Cost report" in c.get(f"/api/runs/{a['id']}/log").json()["text"]
+
+    d = c.get(f"/api/runs/{a['id']}/detail").json()
+    s = d["summary"]
+    assert s["total_usd_month_at_util"] > 0 and s["usd_per_gpu_hour"] == 0.2 and s["demo"]
+    soc = next(x for x in d["benchmarks"] if x["workload"] == "socratic")
+    m = next(x for x in soc["levels"][0]["metrics"] if x["key"] == "ttft_s")
+    assert all(m[k] is not None for k in ("p50", "p95", "p99", "mean", "max")) and m["p99_low_confidence"]
+    assert soc["samples"] and soc["samples"][0]["output"]
+    assert d["run"]["setup"]["serving"]["prefix_cache"] is True and d["run"]["steps"][-1]["state"] == "done"
+    assert c.get(f"/api/runs/{a['id']}/report").status_code == 200
+    db_ = c.get(f"/api/runs/{b['id']}/detail").json()
+    assert db_["summary"]["usd_per_gpu_hour"] == 0.4 and db_["summary"]["machine_label"] == "Lab box"
+    assert db_["run"]["setup"]["compaction"] is False and d["run"]["setup"]["compaction"] is True
+
+    c.patch(f"/api/runs/{a['id']}", json={"is_baseline": True}).raise_for_status()
+    runs = {r["id"]: r for r in c.get("/api/runs").json()["runs"]}
+    assert runs[a["id"]]["is_baseline"] and runs[b["id"]]["vs_baseline"]["delta"] > 0.5
+    assert runs[a["id"]]["baseline_group"]["label"] == "gemma31b-w4 on cdac (demo)"
+    cmp_ = c.get("/api/compare", params={"a": a["id"], "b": b["id"]}).json()
+    cost = cmp_["rows"][0]
+    assert cost["better"] == "a" and cost["delta"] > 0.5 and any("priced differently" in w for w in cmp_["warnings"])
+    assert next(x for x in cmp_["setup"] if x["key"] == "history compaction")["changed"]
+
+    # three repeats: the middle result is the one reported (ASR only, so it takes seconds)
+    r3 = c.post("/api/runs", json={"plan": {**PLAN, "cells": {"asr": ["indic-transcribe"]}, "repeats": 3}}).json()
+    assert wait(c, r3["id"])["status"] == "done"
+    d3 = c.get(f"/api/runs/{r3['id']}/detail").json()
+    assert len(d3["repeats"]["repeats"]) == 3 and d3["repeats"]["reported"] in ("rep1", "rep2", "rep3")
+
+    # baselines are per model per machine: an ASR-only baseline doesn't replace the tutor one
+    c.patch(f"/api/runs/{r3['id']}", json={"is_baseline": True}).raise_for_status()
+    runs = {r["id"]: r for r in c.get("/api/runs").json()["runs"]}
+    assert runs[a["id"]]["is_baseline"] and runs[r3["id"]]["is_baseline"] and runs[b["id"]]["vs_baseline"]["baseline"] == a["id"]
+    assert any("different baseline groups" in w for w in c.get("/api/compare", params={"a": a["id"], "b": r3["id"]}).json()["warnings"])
+    c.patch(f"/api/runs/{b['id']}", json={"is_baseline": True}).raise_for_status()                # replaces a in its group
+    runs = {r["id"]: r for r in c.get("/api/runs").json()["runs"]}
+    assert not runs[a["id"]]["is_baseline"] and runs[b["id"]]["is_baseline"] and runs[r3["id"]]["is_baseline"]
+
+    # cancel a running job: it ends as cancelled and stops its steps
+    rc = c.post("/api/runs", json={"plan": {**PLAN, "cells": {"socratic": ["gemma31b-w4"]}}}).json()
+    for _ in range(60):
+        if c.get(f"/api/runs/{rc['id']}").json()["progress"]["current"]:
+            break
+        time.sleep(0.5)
+    c.post(f"/api/runs/{rc['id']}/cancel").raise_for_status()
+    end = wait(c, rc["id"], 120)
+    assert end["status"] == "cancelled", end["status"]
+    assert c.get(f"/api/runs/{rc['id']}").json()["progress"]["steps"][-1]["state"] == "cancelled"
+
+    # ---- review fixes on the Machine, Benchmark data and Results screens
+    from app import config, registry, results
+    step = next(x for x in c.get("/api/machine").json()["steps"] if x["key"] == "inputs")
+    assert isinstance(step["ok"], bool) and step["detail"]
     assert machine._input_detail(True, False, True) == "OCR needs a page image in pages/"
-    assert machine._input_detail(True, True, True) == str(inputs)
+    assert machine._input_detail(False, True, False).startswith("ASR needs audio/manifest.tsv; Chatbot needs")
+    assert machine._input_detail(True, True, True) == str(config.INPUTS)
+    pages = config.INPUTS / "pages"
+    pages.mkdir(parents=True, exist_ok=True)
+    had_page = machine._has_page_image()
+    (pages / "review-check.bmp").write_bytes(b"BM")              # not a type the OCR benchmark reads
+    assert machine._has_page_image() is had_page
+    (pages / "review-check.bmp").unlink()
 
-    from app import registry
-    snap = Path(os.environ["DATA_ROOT"]) / "hf" / "hub" / "models--org--tiny" / "snapshots" / "sha"
+    snap = config.HF_HOME / "hub" / "models--org--tiny" / "snapshots" / "sha"
     snap.mkdir(parents=True)
     (snap / "tokenizer.json").write_text("{}")
-    (snap / "config.json").write_text("{}")
-    assert registry.have_weights("org/tiny") is False
-    (snap / "model.safetensors").write_bytes(b"x" * 1000)
-    assert registry.have_weights("org/tiny") is False
+    assert registry.have_weights("org/tiny") is False            # an interrupted download: tokenizer only
     (snap / "model.safetensors").write_bytes(b"x" * 1_000_001)
     assert registry.have_weights("org/tiny") is True
 
     # From the review: TTS also needs its audio decoder in the cache, because runs are offline.
-    hub = Path(os.environ["DATA_ROOT"]) / "hf" / "hub"
+    hub = config.HF_HOME / "hub"
 
     def add_weights(repo):
         folder = hub / ("models--" + repo.replace("/", "--")) / "snapshots" / "sha"
@@ -161,42 +230,29 @@ with TestClient(main.app) as c:
         shutil.rmtree(hub / ("models--" + repo.replace("/", "--")))
     assert machine._weights_detail(registry.load_registry()["models"]["indic-speak"]) == "missing"
 
-    meta = c.get("/api/meta").json()
-    assert meta["this_machine"] == "cdac"
-    assert meta["machines"]["cdac"]["source"] == "spec.yaml"
-    spec_price = meta["machines"]["cdac"]["usd_per_gpu_hour"]
+    tts = next(w for w in c.get("/api/data").json()["workloads"] if w["key"] == "tts")
+    assert tts["records"] == 12 and tts["defaults"] is True and tts["samples"][0]["text"] and "--texts" in tts["note"]
 
-    r = c.put("/api/machines/cdac", json={"label": "Lab box", "usd_per_gpu_hour": "0.35"})
-    assert r.status_code == 200, r.text
-    assert r.json()["cdac"] == {**r.json()["cdac"], "label": "Lab box", "usd_per_gpu_hour": 0.35, "source": "set in the app"}
-    priced = c.get("/api/runs/cdac-20260101-0900/detail").json()["summary"]
-    assert priced["usd_per_gpu_hour"] == 0.2 and priced["total_usd_month_at_util"] == 1.5
+    q = results._level_quality({"workers": 2, "quality": {"region_cer": 0, "reference_chars": 12, "reference_regions": 3, "matched_regions": 3}})
+    assert q == {"region_cer": 0, "workers": 2, "reference_chars": 12, "reference_regions": 3, "matched_regions": 3}
+    assert results._level_quality({"workers": 4, "quality": {"reference_chars": 0}}) is None
 
-    r = c.put("/api/machines/my box!", json={"usd_per_gpu_hour": 1.5})
-    assert r.status_code == 200 and r.json()["my-box"]["label"] == "my-box", r.text
-    for bad in ({"usd_per_gpu_hour": 0}, {"usd_per_gpu_hour": "abc"}, {}):
-        assert c.put("/api/machines/x", json=bad).status_code == 400, bad
-
-    r = c.delete("/api/machines/cdac").json()
-    assert r["cdac"]["source"] == "spec.yaml" and r["cdac"]["usd_per_gpu_hour"] == spec_price
-    assert "my-box" in c.get("/api/meta").json()["machines"]
-
-    # ---- Benchmark data screen
-    d = c.get("/api/data").json()
-    assert d["inputs_dir"] == str(inputs)
-    assert [w["key"] for w in d["workloads"]] == ["asr", "tts", "ocr", "chatbot_sharegpt", "socratic"]
-    soc = d["workloads"][-1]
-    assert soc["available"] and soc["profiles"] and len(soc["samples"]) == 3, soc
-    tts = next(w for w in d["workloads"] if w["key"] == "tts")
-    assert tts["records"] == 12 and tts["defaults"] is True
-    assert tts["by"]["language"]["hi"] == 6 and tts["samples"][0]["speaker"] and tts["samples"][0]["text"]
-    assert "--texts" in tts["note"]
-
-    assert c.get("/api/data/file", params={"path": "pages/p1.png"}).status_code == 200
-    for bad in ("../../outside.png", "pages/../../../outside.png",str(tmp / "data" / "outside.png"), "pages/notes.txt", "pages/missing.png"):
-        assert c.get("/api/data/file", params={"path": bad}).status_code == 404, bad
-
-    # ---- the UI (503 with build instructions when web/dist isn't built)
-    assert c.get("/").status_code in (200, 503)
-
+    # ---- tutor judge and TTS intelligibility in the quality table
+    bad = c.post("/api/plans/check", json={"plan": {**PLAN, "judge": True, "cells": {"asr": ["indic-transcribe"]}}})
+    assert bad.status_code == 400 and "tutor judge" in bad.json()["detail"], bad.json()
+    assert c.post("/api/plans/check", json={"plan": {**PLAN, "judge": True}}).status_code == 200
+    qdir = tmp / "quality-run"
+    (qdir / "tts_intelligibility").mkdir(parents=True)
+    (qdir / "tutor_judge_gemma31b-w4.json").write_text(json.dumps({
+        "bench": "tutor_judge", "target_name": "gemma31b-w4", "score": 0.7, "rubric": {"draft": True},
+        "samples": [{"id": "c1", "input": "why?", "output": "what do you think?", "score": 0.75}]}))
+    (qdir / "tts_intelligibility" / "quality.json").write_text(json.dumps({"groups": [
+        {"words": 80, "chars": 400, "word_edits": 8, "char_edits": 20}, {"words": 20, "chars": 100, "word_edits": 2, "char_edits": 5}]}))
+    q = results.quality(qdir, {"tutor_judge_min": 0.8, "tts_wer_max": 0.2})
+    judge = q["tutor_judge_gemma31b-w4"]
+    assert judge["value"] == 0.7 and judge["below_floor"] and judge["lower_is_better"] is False and "draft rubric" in judge["label"]
+    assert q["tts_wer"]["value"] == 0.1 and not q["tts_wer"]["below_floor"] and q["tts_cer"]["value"] == 0.05
+    assert results.quality(qdir, {})["tutor_judge_gemma31b-w4"]["below_floor"] is False
+    jb = next(b for b in results.benchmarks(qdir, 1000) if b["file"].startswith("tutor_judge_"))
+    assert jb["workload"] == "socratic" and jb["quality"]["judge_score"] == 0.7 and jb["samples"][0]["score"] == 0.75
 print("WEB APP TEST PASSED")

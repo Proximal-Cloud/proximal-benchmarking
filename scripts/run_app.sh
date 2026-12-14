@@ -2,13 +2,20 @@
 # Start the benchmark web app (FastAPI + the React UI in web/).
 #
 #   export DATA_ROOT=/data && scripts/run_app.sh          # http://127.0.0.1:8000
+#   BENCH_HOST=0.0.0.0 BENCH_PORT=8000 scripts/run_app.sh  # reachable from other machines
 #
-# The app has no sign-in yet, so it listens on 127.0.0.1 only. From your laptop, reach it
-# through an SSH tunnel:  ssh -L 8000:127.0.0.1:8000 <server>,  then open http://127.0.0.1:8000
+# First start prints a setup code; open the app and use it to create the admin account.
 #
-# BENCH_PORT                    where to listen (default 8000)
+# BENCH_HOST / BENCH_PORT       where to listen (default 127.0.0.1:8000)
+# BENCH_EMPLOYEE_DOMAINS        comma list of email domains whose accounts may start runs and
+#                               see the datasets without an explicit grant, e.g. "example.com"
+# BENCH_COOKIE_SECURE=1         set when the app is served over HTTPS
 # BENCH_MACHINE                 this server's machine key in spec.yaml (default: matched by hostname)
-# BENCH_RESULTS / BENCH_DB      where the app keeps its SQLite file (default: results/bench.sqlite)
+# BENCH_GOOGLE_CLIENT_ID / BENCH_GOOGLE_CLIENT_SECRET / BENCH_PUBLIC_URL
+#                               optional Google sign-in (see README, "Google sign-in")
+# BENCH_GOOGLE_DOMAINS          Workspace domains that get an account on first Google sign-in
+#                               (default: BENCH_EMPLOYEE_DOMAINS)
+# BENCH_RESULTS / BENCH_PLANS   run folders and saved plans (default: results/ and plans/ here)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
@@ -37,5 +44,5 @@ if [ ! -f web/dist/index.html ] || [ -n "$(find web/src web/index.html web/packa
   fi
 fi
 
-echo "== benchmark web app on http://127.0.0.1:${BENCH_PORT:-8000}"
-exec "$APP_ENV/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port "${BENCH_PORT:-8000}"
+echo "== benchmark web app on http://${BENCH_HOST:-127.0.0.1}:${BENCH_PORT:-8000}"
+exec "$APP_ENV/bin/python" -m uvicorn app.main:app --host "${BENCH_HOST:-127.0.0.1}" --port "${BENCH_PORT:-8000}"

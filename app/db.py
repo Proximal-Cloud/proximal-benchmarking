@@ -1,4 +1,4 @@
-"""SQLite: the run index and machine prices set in the app.
+"""SQLite: the run index, users, sessions and machine prices set in the app.
 Results themselves stay in the run folders; this only indexes them. It is the app's own
 bookkeeping file: nothing outside the app reads it."""
 from __future__ import annotations
@@ -14,6 +14,22 @@ _lock = threading.RLock()
 _connection: sqlite3.Connection | None = None
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  name TEXT,
+  pw_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',          -- admin | user
+  can_run INTEGER,                            -- 1 / 0 = set by an admin; NULL = by email domain
+  can_view_datasets INTEGER,                  -- same
+  active INTEGER NOT NULL DEFAULT 1,
+  created TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  expires REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL DEFAULT 'benchmark',     -- benchmark | setup

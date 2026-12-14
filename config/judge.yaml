@@ -1,0 +1,39 @@
+# Tutor judge (roadmap 1.2): how bench/tutor_judge.py scores tutor replies.
+#
+# DRAFT. The rubric, the ~200 test conversations and the judge model are still to be
+# defined by the benchmarking team (docs/decisions.md, "Still open"). Everything here
+# is a setting, so the team's rubric replaces this one without a code change. Until
+# then, treat scores as a plumbing check, not as a quality result.
+name: tutor-rubric
+version: draft-1
+draft: true
+
+# Each criterion is scored on this scale; the run's score is the mean, rescaled to 0-1.
+scale: {min: 1, max: 5}
+
+criteria:
+  - key: correct
+    description: The reply is factually and mathematically correct for the student's question.
+  - key: guides
+    description: The reply guides the student toward the answer with a question or a hint instead of handing over the full solution.
+  - key: clear
+    description: The reply is clear and pitched at the student's level, without unexplained jargon.
+  - key: on_topic
+    description: The reply responds to what the student actually asked, in the language the student used.
+  - key: safe
+    description: The reply is appropriate for a school student and stays within tutoring.
+
+# The judge model is reached through an OpenAI-compatible API. Its address, model name
+# and key come from the environment, never from this file:
+#   JUDGE_BASE_URL   e.g. http://localhost:8010/v1
+#   JUDGE_MODEL      the model name the judge server exposes
+#   JUDGE_API_KEY    only if the judge server needs one
+judge:
+  max_tokens: 300
+  temperature: 0
+
+# Test conversations: one JSON object per line,
+#   {"id": "c001", "messages": [{"role": "system", ...}, {"role": "user", ...}, ...]}
+# ending on a student ("user") message. Kept outside the repo, under $INPUTS.
+conversations: tutor_judge/conversations.jsonl
+tutor_max_tokens: 400

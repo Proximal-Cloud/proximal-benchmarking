@@ -11,6 +11,10 @@ overstate cost several times. So each simulated student here:
   * appends the reply to its history
   * when the prompt would pass `compact_at_tokens`, replaces history with an
     (uncached) summary, as a real tutor app would
+  * or, with compaction off (--no-compaction, or `compaction: false` in the
+    profile), keeps the whole history until the session ends after
+    `turns_per_session` turns (default: turns_per_student_day), then starts a
+    new session; the server's context must hold the longest session
 
 N students run concurrently (closed loop: next turn starts when the reply ends,
 plus optional think time). The run sweeps N and reports, per level:
@@ -92,12 +96,19 @@ class Session:
         self.hist_tokens = 0
         self.turn = 0
         self.keep = prof.get("keep_history", True)
+        self.compact = prof.get("compaction", True)
+        self.session_turns = int(prof.get("turns_per_session") or prof.get("turns_per_student_day") or 1)
+        self.session_turn = 0          # turns into the current session (used without compaction)
         if preseed and self.keep:
-            # Start each student at a random point in its compaction cycle so the
+            # Start each student at a random point in its compaction cycle (or session) so the
             # measured window sees a steady-state mix of short and long histories.
             per_turn = prof["turn_new_input_tokens"] + prof["turn_output_tokens"]
-            room = prof["compact_at_tokens"] - system_tokens - prof["turn_new_input_tokens"]
-            k = rng.randrange(0, max(1, room // per_turn))
+            if self.compact:
+                room = prof["compact_at_tokens"] - system_tokens - prof["turn_new_input_tokens"]
+                k = rng.randrange(0, max(1, room // per_turn))
+            else:
+                k = rng.randrange(0, self.session_turns)
+                self.session_turn = k
             for i in range(k):
                 self.history.append({"role": "user", "content": tf.text(rng, prof["turn_new_input_tokens"], f"{sid}-pre{i}u")})
                 self.history.append({"role": "assistant", "content": tf.text(rng, prof["turn_output_tokens"], f"{sid}-pre{i}a")})
@@ -109,6 +120,10 @@ class Session:
         compacted = False
         if not self.keep:
             self.history, self.hist_tokens = [], 0
+        elif not self.compact:
+            if self.session_turn >= self.session_turns:      # session over: the next one starts empty
+                self.history, self.hist_tokens, self.session_turn = [], 0, 0
+            self.session_turn += 1
         elif self.system_tokens + self.hist_tokens + p["turn_new_input_tokens"] > p["compact_at_tokens"]:
             summary = self.tf.text(self.rng, p["summary_tokens"], f"{self.sid}-sum{self.turn}")
             self.history = [{"role": "user", "content": "Summary of our session so far: " + summary},
@@ -277,6 +292,7 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
         sessions = [Session(f"c{concurrency}s{i}", prof, tf, system_text, system_tokens,
                             random.Random(rng.random()), preseed=True) for i in range(concurrency)]
         records: list[dict] = []
+        samples: list[dict] = []
         turns_done = [0] * concurrency
         failure_streaks = [0] * concurrency
         endpoint_failed = asyncio.Event()
@@ -306,6 +322,10 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
                 rec.update(session=s.sid, attempt=attempt)
                 rec["compacted"] = compacted
                 reply = rec.pop("reply", "")
+                if rec["ok"] and st["t_warm"] is not None and len(samples) < 5:   # for the detailed-results page
+                    samples.append({"student": s.sid, "turn": s.turn, "input": msgs[-1]["content"][:600],
+                                    "output": reply[:1500], "ttft_s": rec.get("ttft_s"),
+                                    "prompt_tokens": rec.get("prompt_tokens"), "completion_tokens": rec.get("completion_tokens")})
                 records.append(rec)
                 if not rec["ok"]:
                     failure_streaks[i] += 1
@@ -432,6 +452,7 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
         "errors": errors,
         "error_samples": list({r["error"] for r in records if r["error"]})[:3],
         "gpu": gpu.window(t_warm, t_stop) if gpu else None,
+        "samples": samples,
     }
     return level
 
@@ -457,6 +478,16 @@ async def main_async(a):
         target["base_url"] = a.base_url
     if a.gpu_count is not None:
         target["gpus"] = a.gpu_count
+    if a.think_time is None:   # profiles may set the pause between turns (think_time_s)
+        a.think_time = float(prof.get("think_time_s", 0.0))
+    if a.compaction is not None:
+        prof["compaction"] = a.compaction
+    prof["compaction"] = bool(prof.get("compaction", True))
+    if not prof["compaction"]:
+        n = int(prof.get("turns_per_session") or prof.get("turns_per_student_day") or 1)
+        longest = (prof["system_prompt_tokens"] + (n - 1) * (prof["turn_new_input_tokens"] + prof["turn_output_tokens"])
+                   + prof["turn_new_input_tokens"] + prof["turn_output_tokens"])
+        print(f"[compaction] off: history kept for {n} turns per session; the last turn needs ~{longest:,} tokens of context")
     force_len = target.get("local", False) if a.force_len is None else a.force_len
     extra_body = json.loads(a.extra_body) if a.extra_body else {}
 
@@ -528,7 +559,7 @@ def main():
     ap.add_argument("--warmup", type=float, default=1200, help="max unmeasured seconds per level (safety cap)")
     ap.add_argument("--warmup-turns", type=int, default=2, help="turns every student completes before measuring")
     ap.add_argument("--grace", type=float, default=180, help="seconds to let in-flight turns finish")
-    ap.add_argument("--think-time", type=float, default=0.0, help="mean seconds a student pauses between turns")
+    ap.add_argument("--think-time", type=float, default=None, help="mean seconds a student pauses between turns (default: the profile's think_time_s, else 0)")
     ap.add_argument("--gpus", default=None, help="GPU indices to sample, e.g. 0 or 1,2")
     ap.add_argument("--base-url", default=None, help="override the target's base_url")
     ap.add_argument("--gpu-count", type=int, default=None, help="override how many GPUs the deployment uses (for cost)")
@@ -537,6 +568,8 @@ def main():
     ap.add_argument("--force-len", dest="force_len", action="store_true", default=None, help="force exact output length (vLLM only)")
     ap.add_argument("--no-force-len", dest="force_len", action="store_false")
     ap.add_argument("--stop-on-slo", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--compaction", action=argparse.BooleanOptionalAction, default=None,
+                    help="summarise history at compact_at_tokens (default: the profile's `compaction`, else on)")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--out", default=None)
     for k in ("system_prompt_tokens", "turn_new_input_tokens", "turn_output_tokens", "compact_at_tokens"):

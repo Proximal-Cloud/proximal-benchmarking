@@ -74,6 +74,8 @@ def bench_title(name: str, d: dict) -> tuple[str, str, str | None]:
     """(workload key, title, model name) for a result file."""
     if name.startswith("socratic_"):
         return "socratic", "Socratic tutor sessions", d.get("target_name")
+    if name.startswith("tutor_judge_"):
+        return "socratic", "Tutor reply quality (judge model)", d.get("target_name")
     if name.startswith("public_"):
         return "chatbot_sharegpt", f"Chatbot ({d.get('dataset', 'public')})", d.get("target_name")
     titles = {
@@ -128,21 +130,55 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
             for s in lv.get("samples") or []:
                 samples.append({**s, "level": next((fmt.format(lv[k]) for k, fmt in LEVEL_KEYS if k in lv), "")})
         quality = {k: d[k] for k in ("wer", "cer") if d.get(k) is not None}
+        if d.get("bench") == "tutor_judge" and d.get("score") is not None:
+            quality["judge_score"] = d["score"]
         out.append({"file": f.name, "workload": workload, "title": title, "model": model, "levels": levels,
                     "samples": samples, "quality": quality, "quality_by_lang": d.get("quality_by_lang"),
                     "demo_fixture": bool(d.get("demo_fixture")), "log": f.with_suffix(".log").name if f.with_suffix(".log").exists() else None})
     return out
 
 
+def _quality_entry(workload: str, label: str, value: float, floor, lower_is_better: bool) -> dict:
+    """One row of the quality table: a value, its floor from spec.yaml and which side of the floor it is on."""
+    wrong_side = floor is not None and (value > floor if lower_is_better else value < floor)
+    return {"workload": workload, "label": label, "value": value, "floor": floor, "lower_is_better": lower_is_better,
+            "below_floor": wrong_side}
+
+
+def _tts_intelligibility(R: Path) -> dict | None:
+    """Word and character error rate of an ASR transcript of the TTS audio, over every scored clip.
+
+    Read from <run>/tts_intelligibility/quality.json, which bench/tts_intelligibility.py writes."""
+    d = load_json(R / "tts_intelligibility" / "quality.json") or {}
+    groups = [g for g in d.get("groups") or [] if g.get("words")]
+    words, chars = sum(g["words"] for g in groups), sum(g.get("chars", 0) for g in groups)
+    if not words:
+        return None
+    return {"wer": sum(g.get("word_edits", 0) for g in groups) / words,
+            "cer": sum(g.get("char_edits", 0) for g in groups) / chars if chars else None}
+
+
 def quality(R: Path, floors: dict) -> dict:
-    """One quality number per workload where a measure exists, checked against its floor (roadmap 1.2)."""
+    """One quality number per workload where a measure exists, checked against its floor (roadmap 1.2):
+    ASR error rates, TTS intelligibility when it was scored, and the tutor judge score per model."""
+    floors = floors or {}
     asr = load_json(R / "asr.json") or {}
     q = {}
-    for key, floor_key, label in (("wer", "asr_wer_max", "ASR word error rate"), ("cer", "asr_cer_max", "ASR character error rate")):
+    for key, label in (("wer", "word error rate"), ("cer", "character error rate")):
         if asr.get(key) is not None:
-            floor = (floors or {}).get(floor_key)
-            q[f"asr_{key}"] = {"label": label, "value": asr[key], "floor": floor, "lower_is_better": True,
-                               "below_floor": floor is not None and asr[key] > floor}
+            q[f"asr_{key}"] = _quality_entry("ASR", f"ASR {label}", asr[key], floors.get(f"asr_{key}_max"), True)
+    tts = _tts_intelligibility(R) or {}
+    for key, label in (("wer", "word error rate"), ("cer", "character error rate")):
+        if tts.get(key) is not None:
+            q[f"tts_{key}"] = _quality_entry("TTS", f"TTS intelligibility: {label} of an ASR transcript of the audio",
+                                             tts[key], floors.get(f"tts_{key}_max"), True)
+    for f in sorted(R.glob("tutor_judge_*.json")):
+        d = load_json(f) or {}
+        if d.get("score") is None:
+            continue
+        draft = " (draft rubric)" if (d.get("rubric") or {}).get("draft") else ""
+        q[f.stem] = _quality_entry("Socratic tutor", f"Tutor reply quality, judge score{draft}: {d.get('target_name') or f.stem}",
+                                   d["score"], floors.get("tutor_judge_min"), False)
     return q
 
 
@@ -233,7 +269,8 @@ def compare(A: Path, B: Path) -> dict:
                 rows.append(_comparison_row("Speed", f"{name}: {label}", a.get(key), b.get(key), unit, lower, "pct" if key == "cache_hit_rate" else "num"))
     for key in list(sa["quality"]) + [k for k in sb["quality"] if k not in sa["quality"]]:
         qa, qb = sa["quality"].get(key) or {}, sb["quality"].get(key) or {}
-        rows.append(_comparison_row("Quality", qa.get("label") or qb.get("label"), qa.get("value"), qb.get("value"), "", True, "pct")
+        rows.append(_comparison_row("Quality", qa.get("label") or qb.get("label"), qa.get("value"), qb.get("value"), "",
+                                    (qa or qb).get("lower_is_better", True), "pct")
                     | {"below_floor": {"a": bool(qa.get("below_floor")), "b": bool(qb.get("below_floor"))},
                        "floor": qb.get("floor", qa.get("floor"))})
 
@@ -249,6 +286,7 @@ def compare(A: Path, B: Path) -> dict:
                 "GPUs": ", ".join(sorted({g["name"] for g in s.get("gpus") or []})) or None, "driver": s.get("driver"),
                 "mode": plan.get("mode"), "session profile": s.get("profile"), "repeats": plan.get("repeats"),
                 "history compaction": "on" if s.get("compaction", True) else "off",
+                "tutor judge": "on" if s.get("judge") else "off",
                 **{f"serving: {k}": v for k, v in (s.get("serving") or {}).items()}, **models}
     fa, fb = flat(ra, setup_a), flat(rb, setup_b)
     setup = [{"key": k, "a": fa.get(k), "b": fb.get(k), "changed": fa.get(k) != fb.get(k)} for k in list(fa) + [k for k in fb if k not in fa]]

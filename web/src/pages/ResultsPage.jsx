@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { cheapestLlm, inTotal, monthlyTotal, priceChoice, pureMonth, targetVerdict } from "../cost.js";
-import { Badge, Card, ErrorNote, Loading, Notice, RunFlags, Stat, num, pct, useLoad, usd } from "../ui.jsx";
+import { Badge, Card, ErrorNote, Loading, Notice, RunFlags, Stat, num, pct, signedPct, useLoad, usd } from "../ui.jsx";
 
 // Picks a finished run; with no id in the URL, the latest one.
 export function RunPicker({ id, base }) {
@@ -11,7 +11,7 @@ export function RunPicker({ id, base }) {
   useEffect(() => {
     if (!id && done.length) nav(`${base}/${done[0].id}`, { replace: true });
   }, [id, done.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (runs.data && !done.length) return <Notice>No finished runs yet. Run the benchmarks on the server (README, steps 10 to 12); finished runs show up here.</Notice>;
+  if (runs.data && !done.length) return <Notice>No finished runs yet. <Link to="/">Start one</Link>.</Notice>;
   return (
     <select value={id || ""} onChange={(e) => nav(`${base}/${e.target.value}`)}>
       {done.map((r) => (
@@ -110,8 +110,8 @@ export default function ResultsPage() {
   if (!id) return head;
   if (d.error) return <>{head}<ErrorNote error={d.error} /></>;
   if (!d.data) return <>{head}<Loading /></>;
-  const { summary: s, report, spec, benchmarks, row } = d.data;
-  if (!s) return <>{head}<Notice tone="warn">This run has no report (status: {row.status}).</Notice></>;
+  const { summary: s, report, spec, benchmarks, baseline, row } = d.data;
+  if (!s) return <>{head}<Notice tone="warn">This run has no report (status: {row.status}). <Link to={`/runs/${id}`}>See its log</Link>.</Notice></>;
 
   const u = util ?? s.utilization;
   const choice = priceChoice(s, meta.data?.machines, price);
@@ -156,12 +156,16 @@ export default function ResultsPage() {
           {changed && <button onClick={() => { setUtil(null); setPrice(null); }}>Reset</button>}
           <span className="spacer" />
           {d.data.has_report_html && <a className="button" href={`/api/runs/${encodeURIComponent(id)}/report`} target="_blank" rel="noreferrer">Full report (HTML)</a>}
+          <Link className="button" to={`/detail/${id}`}>Detailed results</Link>
         </div>
         <div className="stats">
           <Stat label="Per student-month" value={usd(month)} sub={`at ${Math.round(u * 100)}% utilization · target ${usd(target)}`} tone={targetTone} />
           <Stat label="Per student-day" value={usd(day, 3)} sub={`at ${Math.round(u * 100)}% utilization`} />
           <Stat label="Per student-month, pure compute" value={usd(pure)} sub="100% utilization" />
           <Stat label="vs target" value={verdict === "within" || verdict === "over" ? `${num(month / target, 1)}×` : "–"} sub={verdictText} tone={targetTone} />
+          {baseline?.total_usd_month_at_util && !changed && (
+            <Stat label="vs baseline" value={signedPct(s.total_usd_month_at_util / baseline.total_usd_month_at_util - 1)} sub={<Link to={`/compare/${baseline.id}/${id}`}>compare with {baseline.id}</Link>} />
+          )}
         </div>
         {!showingRecorded && (
           <p className="muted small">
@@ -230,8 +234,8 @@ export default function ResultsPage() {
           <tbody>
             {Object.entries(s.quality).map(([k, q]) => (
               <tr key={k}>
-                <td>ASR</td><td>{q.label}</td><td>{pct(q.value)}</td>
-                <td>{q.floor == null ? <span className="muted">not set</span> : `≤ ${pct(q.floor)}`}</td>
+                <td>{q.workload || "ASR"}</td><td>{q.label}</td><td>{pct(q.value)}</td>
+                <td>{q.floor == null ? <span className="muted">not set</span> : `${q.lower_is_better === false ? "≥" : "≤"} ${pct(q.floor)}`}</td>
                 <td>{q.floor == null ? null : <Badge tone={q.below_floor ? "bad" : "ok"}>{q.below_floor ? "below floor" : "ok"}</Badge>}</td>
               </tr>
             ))}
@@ -246,9 +250,10 @@ export default function ResultsPage() {
                 <td></td>
               </tr>
             ))}
-            {["TTS", "Chatbot", "Socratic tutor"].map((w) => (
-              <tr key={w} className="muted"><td>{w}</td><td colSpan={4}>No quality measure yet (roadmap 1.2)</td></tr>
+            {["TTS", "Socratic tutor"].filter((w) => !Object.values(s.quality).some((q) => q.workload === w)).map((w) => (
+              <tr key={w} className="muted"><td>{w}</td><td colSpan={4}>Not scored in this run{w === "TTS" ? " (bench/tts_intelligibility.py)" : " (tick \"Judge the tutor's replies\" on the Run page)"}</td></tr>
             ))}
+            <tr className="muted"><td>Chatbot</td><td colSpan={4}>No quality measure yet (roadmap 1.2)</td></tr>
           </tbody>
         </table>
         <p className="muted small">Floors come from <code>quality_floors</code> in config/spec.yaml; set them from the baseline run.</p>

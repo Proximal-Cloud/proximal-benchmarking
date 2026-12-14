@@ -162,6 +162,7 @@ def main():
         "warmup_page_id": pages[0].page_id,
         "levels": [],
         "measurements": [],
+        "samples": [],  # a few page outputs for the web app's detailed-results page
     }
     artifacts = Path(a.out).parent / (Path(a.out).stem + "-" + run["id"])
     artifacts.mkdir(parents=True, exist_ok=False)
@@ -191,6 +192,11 @@ def main():
             wall = end - start
             totals = save_requests(artifacts / f"workers-{w}", jobs, records, refs)
             ok = [r for r in records.values() if r["ok"]]
+            for i, row in sorted(records.items()):
+                page_path = jobs[i][1].path
+                if row["ok"] and len(report["samples"]) < 8 and page_path not in {x["page"] for x in report["samples"]}:
+                    text = (artifacts / f"workers-{w}" / f"{i}.md").read_text()[:3000]
+                    report["samples"].append({"page": page_path, "output": text, "latency_s": row["latency_s"]})
             latency = summarize(r["latency_s"] for r in ok)
             on_time = sum(r["latency_s"] <= limit for r in ok)
             unique = len({r["page_id"] for r in records.values()})
