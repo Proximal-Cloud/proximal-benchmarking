@@ -755,49 +755,53 @@ The dataset README checksum differed.
 
 ## 16 / Notes — Hardware and service limits
 
-**Peak rates did not establish sustained capacity**
+**Resets occurred at different compute loads**
 
-All four GPUs logged resets across the workloads.
-The results support specific configuration choices.
-They do not establish uninterrupted service.
-
-### What the completed measurements support
-
-For batch text generation, a single model split across four cards gave the highest throughput.
-Long prompts retained 96% of peak output with 8 GiB of cache per GPU and at least 43.15 GiB of host RAM available.
-
-For documents, the 512-token limit improved accuracy on unseen pages.
-For speech synthesis, GPU decoding reduced delay but did not eliminate stalls in live tests.
-For transcription, batch one passed more repeat tests than batch two.
+Compute reached 99.99% before two of four resets.
+GPU memory use was at most 55.9% in the last samples.
+In the long-prompt test on page 4, four GPUs averaged 99.62% compute and finished all 64 requests without a reset.
 
 ### Where the driver interrupted work
 
-| Workload | Card with reset | Completed / planned or issued | Min. host RAM (GiB) |
-| --- | ---: | ---: | ---: |
-| Gemma tutoring | 2 | 4/10 turns | 16.30 |
-| Document recognition | 0 | 117/1,050 images | 37.06 |
-| Transcription | 1 | 164/200 clips | 53.62 |
-| Extended transcription | 3 | 569/894 clips | 53.50 |
+| GPU | Workload | Done / total | GPU memory, GiB (%) | GPU busy | Compute | Host GiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | OCR | 117/1,050 | 5.82 (18.2%) | 99.99% | 99.99% | 37.06 |
+| 1 | ASR | 164/200 | 3.50 (11.0%) | 87.07% | 87.07% | 53.62 |
+| 2 | Gemma | 4/10 | 17.83 (55.9%) | 99.99% | 99.99% | 16.30 |
+| 3 | Extended ASR | 569/894 | 3.58 (11.2%) | 93.53% | 93.53% | 53.50 |
 
-These examples show one reset per GPU.
-The table reports the minimum available host RAM during each capture.
-The short transcription capture includes both GPU 1 trials.
-The OCR capture includes concurrent transcription.
+The last sample on each affected card came 0.40 to 0.75 s before the reset.
+GPU memory shows the amount and share used out of 31.89 GiB per card.
+Host GiB shows the minimum available system RAM during each capture.
+Totals count pages, clips or tutoring turns.
 
-Each compute engine timed out.
-The logs show no host memory kill in these captures.
-The counters cannot identify the cause.
-These results leave four-user tutoring reliability, full-collection OCR accuracy and sustained transcription capacity unverified.
+### Ten seconds before each reset and five seconds after
 
-### System configuration
+![Four separate resets. Before each event the overall and compute lines closely overlap. On every card the second sample after reset showed 99.99% overall GPU use and 0% compute.](figures/intel-windows.png)
 
-The workstation has four 32 GB B70 cards, a Xeon 658X and about 60 GiB of host RAM.
-Three cards use PCIe Gen5 ×16 and one uses ×8.
-The trials changed software, card placement and workload.
-They cannot establish a hardware ranking.
+Each heading gives the mean compute utilization over the ten samples before the reset.
+The lines overlap when the counters agree.
+Each panel shows a separate event.
+
+On every card, the second sample after the reset showed 99.99% GPU busy and 0% compute.
+The high reading can persist when work stops.
+The driver logged compute timeouts without a host memory kill.
+These samples do not establish that high utilization caused the resets.
+
+### How the measurements were collected
+
+```bash
+xpu-smi dump --device=-1 --metrics ALL --interval 1 --date --format=csv,nounits
+```
+
+XPU Manager recorded all four GPUs once per second.
+We matched each card to its Xe kernel event by PCI address and aligned the timestamps in UTC.
+GPU busy and compute come from utilization.gpu and utilization.compute.
+Memory use comes from memory.used and memory.total.
 
 **Evidence**
-Intel Arc Pro B70 · Linux 7.2.6 with the Xe driver and GuC 70.72.1.
+Intel Xeon 658X, 60 GiB RAM, four 32 GB B70s (PCIe Gen5, three ×16 and one ×8).
+Linux 7.2.6 with Xe and GuC 70.72.1.
 The [Intel run ledger](intel-runs.csv) contains trial results.
 The hardware plots use the [telemetry samples](intel-telemetry.csv).
 

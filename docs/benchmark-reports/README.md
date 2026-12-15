@@ -67,10 +67,51 @@ An empty field is not a zero.
 | [queue · page 4](intel-b70.pdf#page=4) | Start of the first load | Compute use across four cards stayed high while the number of waiting requests grew. The KV percentage measures the reserved cache pool. |
 | [gemma · page 6](intel-b70.pdf#page=6) | First device sample | Device memory rose during startup. Compare it with available host RAM and the reset marker. |
 | [reset · page 14](intel-b70.pdf#page=14) | First measured ASR request | After the reset, overall GPU utilization stayed near 100% while compute and memory traffic fell. |
+| [windows · page 16](intel-b70.pdf#page=16) | Ten seconds before each card’s reset | Subtract 10 from `seconds` to put each reset at zero as shown in the figure. The four panels show separate events. |
 
 The [OCR plot](intel-b70.pdf#page=8) uses pooled word edits and reference counts in the ledger.
 The [playback plot](intel-b70.pdf#page=11) compares p95 gaps with 341 ms of playable audio per chunk.
-The [conclusions](intel-b70.pdf#page=16) separate the measured gains from the open reliability questions.
+### How the Intel workstation recorded resets
+
+The monitor used UTC and a separate file prefix in `tag` for each workload.
+The following commands started the GPU sampler in the background.
+
+```bash
+export TZ=UTC
+date -u --iso-8601=seconds > "$tag.start"
+stdbuf -oL xpu-smi dump --device=-1 --metrics ALL --interval 1 --date --format=csv,nounits > "$tag.csv" 2>"$tag.smierr" &
+smi=$!
+```
+
+`--device=-1` selected all four cards.
+`--metrics ALL` included the utilization and memory counters.
+`--interval 1` requested a sample each second.
+`--date` included the date in the timestamp.
+`--format=csv,nounits` kept the values numeric, and `stdbuf -oL` flushed each line to disk.
+The separate long-prompt test on page 4 selected individual counters instead of `ALL`.
+
+While the workload ran, the monitor used these commands about every two seconds.
+
+```bash
+awk -v t="$(date +%s)" '/MemAvailable:/{m=$2}/SwapFree:/{print t,m,$2}' /proc/meminfo >> "$tag.mem"
+journalctl -k --utc -o short-iso-precise --since "$(cat "$tag.start")" --no-pager > "$tag.kernel"
+```
+
+The monitor stopped its own sampler with `kill "$smi"` on exit.
+For the Gemma server, a separate one-second poll of `/metrics` recorded running and waiting requests, KV cache use and preemptions.
+
+| Report field | Source and calculation |
+| --- | --- |
+| GPU busy and compute | `utilization.gpu` and `utilization.compute` on the affected card. The values can overlap. Do not add them. |
+| GPU memory | Divide `memory.used` in MiB by 1,024 for GiB. Divide by `memory.total` in MiB for the fraction used. Each card reported 32,656 MiB. |
+| Host GiB | Minimum `MemAvailable` in KiB over the capture divided by 1,048,576. This is available system RAM. |
+| Reset time | Match the PCI address in the Xe `Engine reset` message with `pci.bus_id` and align the event with the CSV `Timestamp` in UTC. |
+
+For each GPU in `windows`, the table uses the last device sample before the event.
+The chart heading averages `compute_pct` over the ten preceding samples.
+The four workloads each have ten samples before the event and five after it.
+The 64-client comparison uses the mean of the four-card compute trace in `queue` during the 190.80-second load step.
+The two workloads differ, so this comparison cannot isolate the cause of a reset.
 
 ## How to check a C-DAC result
 
