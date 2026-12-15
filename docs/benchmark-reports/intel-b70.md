@@ -2,9 +2,7 @@
 
 Proximal · 15 December 2026 · November – 11 December 2026
 
-[All reports](README.md) · [Standalone PDF](intel-b70.pdf) · [Combined PDF](benchmark-index.pdf)
-
-<a id="contents"></a>
+[Contents](#report-contents) · [Open PDF](intel-b70.pdf)
 
 ## Executive summary
 
@@ -22,6 +20,8 @@ Both repeats with larger batches failed.
 Total throughput covers all clients and GPUs in one run.
 Per-stream speed excludes the wait for the first token.
 The 95th percentile (p95) describes slower requests.
+
+<a id="report-contents"></a>
 
 ## Contents
 
@@ -97,7 +97,7 @@ That small gain needs independent repeats.
 Base folder results/intel-benchmark/ · gemma-four-b70-20261202/results.md and tp4/load-\*.json, gemma-tuning-IWGuns/results.md and all-gemma-stats.md.
 The layout comparison ran on Intel LLM Scaler.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-3"></a>
 
@@ -152,7 +152,7 @@ They do not qualify interactive use.
 Base folder results/intel-benchmark/ · all-gemma-stats.md, gemma-tp4-kv12-2048-UGK2EO/kv-comparison.csv, gemma-tp4-kv8-1024-9jVawO/step-summary.csv and gemma-context16-FariPj.
 A dash indicates no swap sample.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-4"></a>
 
@@ -208,7 +208,7 @@ Use the rows within each test to assess how additional clients affected response
 **Evidence**
 results/intel-benchmark · gemma-context-ydBzOn/4096/socratic-2.json, 4096-ramp/socratic-4.json, all-gemma-stats.md and qwen-step-load-1duV5X/combined-steps.csv.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-5"></a>
 
@@ -266,7 +266,7 @@ On the three changed Hindi pages alone, raising the limit from 128 to 512 cut un
 Base folder results/intel-benchmark/ · indic-ocr-WI4Y9n/DECODER-LAYOUT.md, paragraph-pilot/PARAGRAPH-BOUNDARIES.md in that folder and b70-media-overnight-20261202/results.md.
 The overnight incomplete trial issued 12 pages.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-6"></a>
 
@@ -319,7 +319,7 @@ results/intel-benchmark/bodhan-eval-Yqw7ii · report.md, scores.csv and ocr.json
 IndicOCR revision cd50d301d0e17e8e.
 Page dataset revision 8e0908e305650cb9.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-7"></a>
 
@@ -379,7 +379,7 @@ Add listening or transcription checks before claiming intelligibility.
 Base folder results/intel-benchmark/ · tts-tp4-waveform.md, indic-tts-tp4-load-8TMc1N/all-levels.csv, indic-tts-repeat-V8TPWn/comparison.csv and report.md.
 Earlier split-device trials appear in b70-media-overnight-20261202/results.md.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-8"></a>
 
@@ -432,7 +432,7 @@ In a separate conversational Hindi test, 753/753 clips completed with 759 word e
 **Evidence**
 Base folder results/intel-benchmark/ · b70-media-overnight-20261202/ASR/batch-one-repeats.md, results.md in its parent folder, served-asr-confirm-1ylo4c/ASR-MILESTONE.md and results/asr-quality-v1/ASR-QUALITY-RESULTS.md.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-9"></a>
 
@@ -492,7 +492,7 @@ results/intel-benchmark/bodhan-eval-Yqw7ii · report.md, scores.csv and asr.json
 Indic-Transcribe-Core revision e083ab7dfeeddcb5.
 Speech dataset revision 02bce42859841fd8.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-10"></a>
 
@@ -544,4 +544,4 @@ Use the highest load that repeatedly meets completion, latency and quality targe
 results/intel-benchmark · b70-media-overnight-20261202/device-faults.md, qwen-step-load-1duV5X/summary.md and all-gemma-stats.md.
 See also results/benchmark-context-20261203/appendices/December-3-evidence.md.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)

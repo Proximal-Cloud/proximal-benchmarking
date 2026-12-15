@@ -2,9 +2,7 @@
 
 Proximal · 15 December 2026 · 28 October – 15 December 2026   /   cn14
 
-[All reports](README.md) · [Standalone PDF](cdac-a100.pdf) · [Combined PDF](benchmark-index.pdf)
-
-<a id="contents"></a>
+[Contents](#report-contents) · [Open PDF](cdac-a100.pdf)
 
 ## Executive summary
 
@@ -21,6 +19,8 @@ At 20 clients, 40 of 200 requests exceeded the limit.
 Total throughput covers all clients and GPUs in one run.
 Per-stream speed excludes the wait for the first token.
 The 95th percentile (p95) describes slower requests.
+
+<a id="report-contents"></a>
 
 ## Contents
 
@@ -94,7 +94,7 @@ These short bursts do not measure steady service.
 [C-DAC run ledger](cdac-runs.csv) · 5 November public_gemma31b-w4_sharegpt and 15 December wide16, sustained16/32/64, pair32/64, g32/64/128, repeat32 and wide32/64/128/256.
 See the Gemma configuration table for profiles A–D.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-3"></a>
 
@@ -159,7 +159,7 @@ Before adopting shorter summaries, check how much of the earlier conversation th
 Rates count output in each timed window.
 Turn counts use requests started in the window, including those finished during drain.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-4"></a>
 
@@ -214,7 +214,7 @@ This small check cannot establish tutoring quality.
 The archive contains the November startup log.
 KV capacities come from runtime logs and can vary at launch.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-5"></a>
 
@@ -270,7 +270,7 @@ That run tested a different load.
 5 November ocr.
 The score uses bench/ocr_workload.py and the OmniDocBench annotations matched to the image hashes.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-6"></a>
 
@@ -324,7 +324,7 @@ native and lm16 from 15 December.
 The default prompts are in bench/tts_texts.py.
 The 1.2× speed target comes from config/spec.yaml.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-7"></a>
 
@@ -381,7 +381,7 @@ SNAC and Vocos ran on the same GPU.
 One pass includes 12 prompts.
 Times are relative to scheduled request starts and cover valid audio only.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-8"></a>
 
@@ -437,7 +437,7 @@ Validate with longer traffic and more Kannada speech before reserving capacity.
 The rows use 200 distinct clips each.
 The language breakdown uses the second 16-client trial.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-9"></a>
 
@@ -491,7 +491,7 @@ The two rates answer different questions.
 Input hashes matched the saved November utterances.
 The older test fixture rounded the recording duration.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-10"></a>
 
@@ -545,4 +545,4 @@ Code from 18fcab1, with a local summary length option.
 The archive uses the October results folder and cdac-20261105-1458.
 Revision prefixes identify the cached checkpoints.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)

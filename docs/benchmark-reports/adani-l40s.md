@@ -2,9 +2,7 @@
 
 Proximal · 15 December 2026 · Archived tests through 3 December 2026
 
-[All reports](README.md) · [Standalone PDF](adani-l40s.pdf) · [Combined PDF](benchmark-index.pdf)
-
-<a id="contents"></a>
+[Contents](#report-contents) · [Open PDF](adani-l40s.pdf)
 
 ## Executive summary
 
@@ -21,6 +19,8 @@ At 16 clients, 395 of 400 short requests met both limits, but none of 58 tutorin
 Total throughput covers all clients and GPUs in one run.
 Per-stream speed excludes the wait for the first token.
 The 95th percentile (p95) describes slower requests.
+
+<a id="report-contents"></a>
 
 ## Contents
 
@@ -92,7 +92,7 @@ The archive contains no sustained service or validated cost measurement.
 results/final-run-all-20261203/adani · socratic_gemma31b-w4.json, public_gemma31b-w4_sharegpt.json and serve_gemma31b-w4.log.
 The tuning comparison uses results/nvidia-l40s/tune-l40s-XFmk.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-3"></a>
 
@@ -149,7 +149,7 @@ Exclude that configuration error from speed comparisons.
 results/nvidia-l40s · tune-l40s-XFmk/\*/result.json, nvidia-optimizations.md, gemma-measurements.csv and session-context-\*/context.json.
 The 4K client error appears in session-context-4096-TCB2/client.log.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-4"></a>
 
@@ -207,7 +207,7 @@ Check missing paragraphs against the reference pages.
 results/nvidia-l40s · media-measurements.csv, comparison.md and nvidia-optimizations.md.
 Final trial · results/final-run-all-20261203/adani/ocr.json and trials.tsv.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-5"></a>
 
@@ -265,7 +265,7 @@ results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and compa
 The 3 December suite used results/final-run-all-20261203/adani/tts_hf.json.
 The extra FP16 and FP8 rows use the tts-ieee probe and two-user trials.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
 
 <a id="page-6"></a>
 
@@ -319,4 +319,4 @@ The two p95 results were only 0.08 s apart but fell on opposite sides of the tar
 results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and comparison.md.
 The 3 December suite used results/final-run-all-20261203/adani/asr.json.
 
-[Back to contents](#contents) · [All reports](README.md)
+[Back to contents](#report-contents)
