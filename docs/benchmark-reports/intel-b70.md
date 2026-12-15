@@ -4,7 +4,7 @@ Proximal  ·  15 December 2026  ·  November–11 December 2026
 
 ## 01   /   Progress and decisions — Transcription held up across three launches
 
-One B70 served two transcription clients at 24.44–25.47 times real time.
+One B70 transcribed audio at 24.44–25.47 times real time across two clients combined.
 All three launches finished 200 clips each with identical transcripts.
 The 95th percentile response time stayed below two seconds.
 This is the strongest candidate for a longer service test.
@@ -15,14 +15,15 @@ This is the strongest candidate for a longer service test.
 | --- | --- | --- |
 | Transcription | 3 runs of 200 clips, FP16 batch 1 | Faster batch 2 failed twice on repeat |
 | Tutoring | 2 users qualified, 12/12 turns | 4 users missed the timing limits |
-| Short text bursts | 697.7 output tokens/s on 4 cards | 132.69 s p95 to first token |
+| Short text bursts | 697.7 tok/s total on 4 cards | 132.69 s p95 to first token |
 | Page recognition | 20/20 pages twice with 1 worker | 47.48% region character error |
 | Speech synthesis | 165 valid outputs in 192 attempts | 0 met the playback target |
 
 Each row uses a different workload.
 A request can finish late or return poor output.
 At the 95th percentile (p95), about 5% of responses take longer.
-All throughput figures count work across the stated configuration.
+Total throughput combines all clients and GPUs in one run.
+Page 8 also shows the median speed of an individual tutoring stream.
 
 ### Host memory and output checks changed the recommendation
 
@@ -54,13 +55,13 @@ The following pages identify the individual runs.
 
 ## 02   /   Language generation — Four cards improved burst speed, with limits
 
-At 128 clients, splitting Gemma 4 31B across four cards produced 564.7 output tokens/s.
+At 128 clients, splitting Gemma 4 31B across four cards produced 564.7 output tokens/s in total.
 This was 46% above the faster two-card run.
 Doubling the load twice raised throughput another 24%, but p95 time to first token rose from 20.82 to 132.69 seconds.
 
 ### Four-way tensor parallelism led on the same 128 requests
 
-| Layout | Done | Output tokens/s | p95 first (s) | p95 total (s) |
+| Layout | Done | Total output tok/s | p95 first (s) | p95 total (s) |
 | --- | ---: | ---: | ---: | ---: |
 | Two cards, run 1 | 128 | 369.3 | 30.24 | 70.17 |
 | Two cards, run 2 | 128 | 386.2 | 27.71 | 69.25 |
@@ -75,7 +76,7 @@ Two-card runs reused one server.
 
 ### Higher rates came with a longer wait
 
-| Offered clients | Done | Output tokens/s | p95 first (s) | p95 total (s) |
+| Offered clients | Done | Total output tok/s | p95 first (s) | p95 total (s) |
 | ---: | ---: | ---: | ---: | ---: |
 | 128 | 128 | 564.7 | 20.82 | 47.62 |
 | 256 | 256 | 656.4 | 57.82 | 80.87 |
@@ -106,13 +107,13 @@ The layout comparison ran on Intel LLM Scaler.
 
 ## 03   /   Context and memory — 8 GiB per card preserved host memory
 
-For 64 long requests, 8 GiB of key-value (KV) cache per GPU delivered 85.87 output tokens/s.
+With 8 GiB of key-value (KV) cache per GPU, the four GPUs together delivered 85.87 output tokens/s across 64 long requests.
 Reserving 12 GiB raised the rate to 89.37, but peak swap use rose from 0.16 to 9.34 GiB.
 Use 8 GiB for the next run on this host.
 
 ### Available memory fell sharply above 8 GiB per GPU
 
-| KV GiB/card | Peak active | Tokens/s | p95 total (s) | Min. RAM (GiB) | Swap (GiB) |
+| KV GiB/card | Peak active | Total output tok/s | p95 total (s) | Min. RAM (GiB) | Swap (GiB) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 6 | 15 | 84.29 | 193.45 | 43.06 | — |
 | 8 | 20 | 85.87 | 189.95 | 43.15 | 0.16 |
@@ -129,7 +130,7 @@ Allocation tracing is needed to explain the host memory drop.
 
 ### With 8 GiB, extra clients mostly waited
 
-| Clients | Finished | Peak active | Peak KV use | Output tokens/s | p95 total (s) |
+| Clients | Finished | Peak active | Peak KV use | Total output tok/s | p95 total (s) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 16 | 16 | 16 | 77.83% | 82.57 | 49.59 |
 | 32 | 32 | 20 | 96.76% | 84.68 | 96.45 |
@@ -155,13 +156,13 @@ A dash indicates no swap sample.
 
 ## 04   /   Speech recognition — The fastest batch failed both repeats
 
-At two clients, FP16 batch two reached 40.82 audio seconds per wall second.
+Across both clients, FP16 batch two reached a total of 40.82 audio seconds per wall second.
 The next attempts stopped after 24 and 98 clips out of 200.
 Batch one finished the same set three times and kept p95 response time at or below 1.82 seconds.
 
 ### Repeated tests on one warm B70 worker
 
-| FP16 test | Batch | Done | Audio s/wall s | p95 (s) | Word error |
+| FP16 test | Batch | Done | Total audio s/s | p95 (s) | Word error |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Initial sweep | 1 | 200/200 | 24.44 | 1.82 | 12.48% |
 | Overnight | 1 | 200/200 | 25.47 | 1.77 | 12.48% |
@@ -274,7 +275,7 @@ These crops bypass page layout.
 
 ### One worker completed the page test twice
 
-| Workers | Crop batch | Completed | Pages/s | p95 page (s) | Region CER |
+| Workers | Crop batch | Completed | Total pages/s | p95 page (s) | Region CER |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 8 | 20/20 | 0.283 | 6.02 | 47.48% |
 | 1 | 8 | 20/20 | 0.290 | 5.92 | 47.48% |
@@ -315,7 +316,7 @@ Faster generation alone did not solve delivery.
 
 ### Repeated loads with the same 12 prompts per row
 
-| Mode | Users | Valid 1 / 2 | Onset 1 (s) | Onset 2 (s) | Rate 1 (×) | Rate 2 (×) |
+| Mode | Users | Valid 1 / 2 | Onset 1 (s) | Onset 2 (s) | Total audio 1 (×) | Total audio 2 (×) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Stream | 1 | 10 / 10 | 1.89 | 1.82 | 0.26 | 0.27 |
 | Stream | 2 | 10 / 10 | 9.20 | 2.14 | 0.39 | 0.44 |
@@ -328,7 +329,7 @@ Faster generation alone did not solve delivery.
 
 Columns 1 and 2 refer to the original run and repeat.
 Onset is p95 time to audible sound among valid waveforms.
-Rate is valid audio seconds per wall second, including time on failures.
+Each total divides valid audio seconds across all users by elapsed seconds, including time on failures.
 Each run issued 12 requests at each setting.
 
 At eight buffered users, one additional completion raised valid audio from 66.05 to 77.48 s.
@@ -345,7 +346,7 @@ Peak cache use stayed below 6.3% and host memory available stayed above 42 GiB.
 Neither capture recorded a GPU reset or a host memory kill.
 
 A separate two-client test put the waveform decoder on another GPU.
-It delivered 1.59 and 1.61 audio seconds per wall second.
+Together the clients received 1.59 and 1.61 audio seconds per wall second.
 Both runs completed 11/12 prompts and every valid stream stalled.
 The repeat logged a reset.
 
@@ -384,23 +385,35 @@ These attempts produced no complete rate.
 
 ### Qwen ran at most 17 requests at once
 
-| Clients | Done | Peak running | Peak KV use | Output tokens/s | p95 total (s) |
+| Clients | Done | Peak running | Peak KV use | Total output tok/s | p95 total (s) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 16 | 32 | 16 | 91.07% | 161.54 | 37.15 |
 | 24 | 40 | 17 | 96.79% | 160.82 | 53.12 |
 | 32 | 48 | 17 | 96.79% | 164.36 | 62.01 |
 
 Second run, Qwen3-4B BF16 on one B70.
+Total output covers all clients.
+At 32 clients, only 17 ran at once.
 Each request used 8,192 input and 256 output tokens.
 The cache had 147,776 slots.
 Seventeen requests require 143,616 slots before any reuse.
 Eighteen require 152,064.
 
-### Next test sequence
+### Gemma tutoring slowed per stream as total output rose
+
+| Users | Turns | Total tok/s | Median tok/s per stream | p95 first (s) | p95 total (s) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 12 | 28.7 | 19.5 | 2.62 | 8.68 |
+| 4 | 16 | 38.7 | 14.1 | 5.25 | 13.20 |
+
+Totals cover both GPUs and all users.
+Each stream rate counts output tokens per second after the first token arrives.
+The median covers completed turns.
+Gemma used a 4K limit, 128 output tokens per turn and BF16 cache.
+Only the two-user run met the 3 s first-token target.
 
 Start with three independent launches of the two-client transcription baseline.
 Then replay Gemma tutoring at two and four users with the same history.
-With a 4K limit, 128 output tokens per turn and two cards using BF16 cache, Gemma had 2.62 s p95 to first token at two users and 5.25 s at four, against a 3 s limit.
 
 Change one setting per trial.
 Save request timing, queue depth, host memory, GPU counters and driver events on the same clock.
@@ -408,4 +421,4 @@ Report each repeat separately.
 Use the highest load that repeatedly meets completion, latency and quality targets for planning.
 
 **Evidence**
-Base folder results/intel-benchmark/ · b70-media-overnight-20261202/device-faults.md, qwen-step-load-1duV5X/combined-steps.csv and summary.md, all-gemma-stats.md and results/benchmark-context-20261203/appendices/December-3-evidence.md.
+Base folder results/intel-benchmark/ · b70-media-overnight-20261202/device-faults.md, qwen-step-load-1duV5X/combined-steps.csv and summary.md, gemma-context-ydBzOn/4096 and 4096-ramp, all-gemma-stats.md and results/benchmark-context-20261203/appendices/December-3-evidence.md.

@@ -13,6 +13,28 @@ Use the comparisons within each report to select the next test.
 | [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
 | [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 11 December, including repeats | One GPU completed the same 200 clips in three launches with identical transcripts and p95 below 2 s. | Test transcription over a longer period and monitor resets. |
 
+## How to read throughput in all three reports
+
+**Total throughput combines all clients or workers across the GPUs used in one run.**
+For example, the two C-DAC A100s together generated 788.4 output tokens per second across 32 ShareGPT clients.
+That figure describes the whole deployment.
+
+| Report label | What it measures |
+| --- | --- |
+| Total output tok/s or total tok/s | Output tokens from all requests per second of the measurement window. |
+| Median tok/s per stream | For each completed tutoring turn, divide output tokens by the time from the first token to the end of the response. Take the median across turns. |
+| Total audio s/s | Seconds of input speech transcribed or valid output speech generated across all clients per elapsed second. Token-only tests label estimated audio separately. |
+| Total pages/s | Pages completed by all workers per elapsed second. |
+| p95 first or p95 total | The 95th percentile of individual request times to the first token or to completion. |
+
+**Use the stream column for the speed a user sees while text appears.**
+Read it with the first-token wait.
+Clients can spend time waiting in a queue or waiting for the first token.
+Dividing total throughput by the client count cannot recover the measured stream speed.
+
+The tutoring tables show both rates on [Adani page 1](adani-l40s.pdf#page=1), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 8](intel-b70.pdf#page=8).
+The workloads differ in prompt length, output length and history settings.
+
 ## How to check a C-DAC result
 
 The [C-DAC run ledger](cdac-runs.csv) contains 96 rows, one per measured load or quality sample.
@@ -24,7 +46,8 @@ The October dates come from the original measurement files, which predate the sa
 
 - Match the Gemma profile to the server settings on page 9.
   The GPU column gives the physical card IDs on cn14.
-  A rate for two GPUs covers both cards together.
+- Read `rate` with `rate_unit` and `rate_scope`.
+  The tutoring column `median_output_tok_s_per_stream` and speech column `p5_stream_speed` describe individual streams.
 - Use `within_target` for the number of requests that met the workload test.
   The ShareGPT client lacked complete timing records.
   Its separate `timing_pass_estimate` uses the first-token time and subsequent token intervals.

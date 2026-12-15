@@ -13,16 +13,17 @@ This is the clearest result to take into a longer service trial.
 
 | Workload | Load | Measured result | Limit or qualification |
 | --- | --- | --- | --- |
-| Transcription | 16 clients | 176× real time | p95 of 1.53 and 1.58 s |
-| Gemma short text | 16 clients | 450–453 tokens/s | 396/400 in time per trial¹ |
+| Transcription | 16 clients | 176× real time total | p95 of 1.53 and 1.58 s |
+| Gemma short text | 16 clients | 450–453 tok/s total | 396/400 in time per trial¹ |
 | Gemma tutoring | 2 users | 24/24 turns in time | Two short-history tests |
 | Speech playback | 4 clients | 22/24 usable | Two hit the token limit |
 | Page recognition | 1 worker | 0.224–0.242 pages/s | 49.1% character error |
 
 ¹ Short-request timing is an estimate.
 The 95th percentile (p95) describes slower requests.
-Audio speed is audio seconds divided by elapsed seconds.
-Text rates count generated tokens only.
+Total throughput combines all clients, workers and GPUs in a run.
+It counts output tokens, audio seconds or pages per elapsed second.
+Page 3 also shows individual stream speeds.
 Separate tests shared the same host.
 Do not add the rates or treat them as a count of students.
 
@@ -33,7 +34,7 @@ Start a longer test at 16 clients.
 Report error rates by language.
 Kannada had the highest word error rate and the fewest examples.
 
-Two GPUs generated 788.4 tokens/s at 32 clients on short requests.
+Two GPUs generated a total of 788.4 tokens/s across 32 clients on short requests.
 At 64 clients, they reached 969.8 tokens/s but missed the timing target.
 Both two-user trials used a short synthetic summary on every measured turn.
 Check what the tutor remembers before adopting that policy.
@@ -59,12 +60,12 @@ Each rate describes its own workload.
 
 ## 02   /   Short requests — Two A100s reached 970 output tokens per second
 
-At 32 clients, two GPUs generated 788.4 output tokens/s and an estimated 393 of 400 requests met both timing limits.
+Across 32 clients, two GPUs generated 788.4 output tokens/s in total and an estimated 393 of 400 requests met both timing limits.
 At 64 clients, throughput reached 969.8 but the p95 wait for the first token rose from 0.73 to 3.63 seconds.
 
 ### Fixed workload, different numbers of clients
 
-| Profile | Clients | Done | Output tokens/s | p95 first (s) | p95/token (ms) | In time¹ |
+| Profile | Clients | Done | Total output tok/s | p95 first (s) | p95/token (ms) | In time¹ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Nov | 16 | 400 | 453.3 | 0.62 | 42.4 | — |
 | B | 16 | 400 | 450.2 | 0.62 | 41.9 | 396 |
@@ -88,7 +89,7 @@ November lacks per-request timing.
 
 ### Higher burst rates came with longer waits
 
-| Server | Clients | Done | Output tokens/s | p95 first (s) | p95 total (s) |
+| Server | Clients | Done | Total output tok/s | p95 first (s) | p95 total (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | A | 32 | 32 | 317.7 | 3.82 | 23.10 |
 | B | 32 | 32 | 316.3 | 3.44 | 23.15 |
@@ -100,7 +101,7 @@ November lacks per-request timing.
 
 One request per client after warmup.
 Larger bursts add prompts.
-A second 32-client burst on A reached 335.5 tokens/s.
+A second 32-client burst on A reached 335.5 tokens/s in total.
 Repeated prompts may reuse cached prefixes.
 These short bursts do not measure steady service.
 
@@ -116,15 +117,17 @@ That fell short of the 95% requirement.
 
 ### The two limits must hold on the same turn
 
-| Server | Users | In time / sent | Output tok/s | First (s) | Per token (ms) | Total (s) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| B | 2 | 12/12 | 70.8 | 2.80 | 26.5 | 28.07 |
-| B | 4 | 5/20 | 116.8 | 5.44 | 32.1 | 33.76 |
-| C | 2 | 12/12 | 71.5 | 2.79 | 26.4 | 27.84 |
-| C | 4 | 9/20 | 118.6 | 4.73 | 32.1 | 33.59 |
-| D | 4 | 24/28 | 168.4 | 3.27 | 22.7 | 23.94 |
-| D | 8 | 20/45 | 264.7 | 3.53 | 29.5 | 30.87 |
+| Profile | Users | In time / sent | Total tok/s | Median tok/s per stream | First (s) | ms/token | End-to-end (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 2 | 12/12 | 70.8 | 38.7 | 2.80 | 26.5 | 28.07 |
+| B | 4 | 5/20 | 116.8 | 33.9 | 5.44 | 32.1 | 33.76 |
+| C | 2 | 12/12 | 71.5 | 38.9 | 2.79 | 26.4 | 27.84 |
+| C | 4 | 9/20 | 118.6 | 33.4 | 4.73 | 32.1 | 33.59 |
+| D | 4 | 24/28 | 168.4 | 46.6 | 3.27 | 22.7 | 23.94 |
+| D | 8 | 20/45 | 264.7 | 36.6 | 3.53 | 29.5 | 30.87 |
 
+Total output covers all users on the listed GPUs.
+The stream column shows the median output tokens per second across completed turns, excluding the wait for the first token.
 Latency columns show p95.
 The target requires at least 95% of turns to meet both 3 s to first token and 60 ms per output token, with fewer than 1% errors.
 B and C used one card.
@@ -133,12 +136,12 @@ All December turns completed without request errors.
 
 ### History length changes the work per turn
 
-| 5 November | Turns | Mean input tokens | Output tok/s | p95 first (s) | p95 total (s) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 2 users | 18 | 22,428 | 61.7 | 5.40 | 39.84 |
-| 4 users | 10 | 24,590 | 40.1 | 39.86 | 109.39 |
-| 8 users | 14 | 22,554 | 47.7 | 104.11 | 194.49 |
-| 16 users | 5 | 20,531 | 44.4 | 269.49 | 368.19 |
+| 5 November | Turns | Mean input tokens | Total tok/s | Median tok/s per stream | p95 first (s) | p95 total (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 users | 18 | 22,428 | 61.7 | 34.4 | 5.40 | 39.84 |
+| 4 users | 10 | 24,590 | 40.1 | 14.4 | 39.86 | 109.39 |
+| 8 users | 14 | 22,554 | 47.7 | 11.9 | 104.11 | 194.49 |
+| 16 users | 5 | 20,531 | 44.4 | 10.2 | 269.49 | 368.19 |
 
 Both versions generated synthetic classroom text with a common 12,000-token instruction.
 Each turn added about 1,000 input tokens and forced 1,000 output tokens.
@@ -171,7 +174,7 @@ At 20 clients, one clip in five took longer.
 
 ### At four clients, BF16 processed more audio than FP16
 
-| Weights | Batch cap | Clients | Audio s/wall s | p95 (s) | Late | Word error |
+| Weights | Batch cap | Clients | Total audio s/s | p95 (s) | Late | Word error |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | BF16 | 1 | 2 | 38.4 | 1.36 | 0 | 12.43% |
 | FP16 | 4 | 4 | 68.5 | 1.32 | 0 | 12.50% |
@@ -204,7 +207,7 @@ Of 300 original recordings, 298 qualified as labeled mono 16 kHz PCM16 clips up 
 A shuffle with seed 0 selected 137 ReadNet and 63 FLEURS clips.
 Both 16-client runs had the same edit counts.
 
-At eight clients, the rate varied from 151 to 177 audio seconds per second.
+Across eight clients, the total rate varied from 151 to 177 audio seconds per second.
 Use 16 as a tested limit for this short workload.
 Validate with longer traffic and more Kannada speech before reserving capacity.
 
@@ -221,7 +224,7 @@ The reported word error changed when the client changed which 30 utterances it s
 
 ### Batch one on the same 406 joined utterances
 
-| Trial | GPU | Audio (s) | Wall (s) | Audio s/wall s | p95 sample (s) |
+| Trial | GPU | Audio (s) | Wall (s) | Single stream (audio s/s) | p95 sample (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 28 Oct | 2 | 8,835 | 169.9 | 52.00 | 1.15 |
 | 5 Nov | 2 | 8,835 | 173.7 | 50.87 | 1.19 |
@@ -269,7 +272,7 @@ The character error rate remained high at 49.10%.
 
 ### One pass over the same 20 pages
 
-| GPU | Decoder | Workers | Limit | Pages/s | p95 (s) | In 15 s | Char. error |
+| GPU | Decoder | Workers | Limit | Total pages/s | p95 (s) | In 15 s | Char. error |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2 | Processor | 1 | 2,048 | 0.099 | 33.45 | 16 | 124.69% |
 | 2 | Checkpoint | 1 | 2,048 | 0.097 | 34.17 | 16 | 124.69% |
@@ -313,13 +316,13 @@ The score uses bench/ocr_workload.py and the OmniDocBench annotations matched to
 
 ## 07   /   Speech generation — Token throughput overstates playback capacity
 
-The speech model produced enough tokens for 22.11 seconds of estimated audio per second at 16 clients.
+Across 16 clients, the speech model produced enough tokens for 22.11 seconds of estimated audio per second in total.
 The test stopped before waveform decoding.
 The next page measures sound delivery and stalls.
 
 ### One complete waveform at a time
 
-| Trial | GPU | Items | Audio (s) | Wall (s) | Speed | p95 total (s) |
+| Trial | GPU | Items | Audio (s) | Wall (s) | Single-stream speed | p95 total (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 28 Oct | 2 | 36 | 391.3 | 368.2 | 1.063× | 29.20 |
 | 5 Nov | 2 | 36 | 391.3 | 366.7 | 1.067× | 28.90 |
@@ -331,7 +334,7 @@ The complete pipeline used Indic-Speak, SNAC and Vocos to produce 24 kHz audio.
 
 ### Parallel generation without waveform decoding
 
-| Trial | Clients | Requests | Est. audio s/s | p5 stream speed | Hit length cap |
+| Trial | Clients | Requests | Est. total audio s/s | p5 per stream | Hit length cap |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 5 Nov | 1 | 25 | 1.78 | 1.77× | 12.00% |
 | 5 Nov | 4 | 83 | 6.33 | 1.57× | 12.05% |
@@ -342,7 +345,8 @@ The complete pipeline used Indic-Speak, SNAC and Vocos to produce 24 kHz audio.
 | 15 Dec | 16 | 295 | 22.11 | 1.36× | 11.53% |
 
 The client divided token counts by 82.03 tokens per second of audio.
-The fifth percentile describes slower streams.
+The total combines every client.
+The fifth percentile (p5) describes individual streams at the slow end of the distribution.
 In November it fell below 1.2× at 32 clients.
 At 64 clients even the high aggregate rate hid streams slower than playback.
 
@@ -367,7 +371,7 @@ This test did not score pronunciation.
 
 ### How often could a listener start on time?
 
-| Flush / buffer | Clients | Sent | Valid | Usable | Stalls | p95 start (s) | Audio s/s |
+| Flush / buffer | Clients | Sent | Valid | Usable | Stalls | p95 start (s) | Total audio s/s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Full | 4 | 12 | 10 | 0 | 0 | 5.11 | 2.66 |
 | 4 / 0.25 s | 1 | 12 | 11 | 11 | 0 | 0.69 | 1.12 |
@@ -381,7 +385,7 @@ This test did not score pronunciation.
 
 Usable means valid audio, an audible start within 1.5 s and no playback stalls.
 The client detected sound at the first 20 ms frame at or above −40 dBFS.
-Audio s/s includes every valid waveform.
+Total audio s/s counts valid audio from all clients per elapsed second.
 The bottom two rows used a fresh server.
 
 ### A precision check found an error that speed alone missed
