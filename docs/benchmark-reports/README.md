@@ -10,7 +10,7 @@ Use the footer to switch between LLM, OCR, TTS and ASR or return to the contents
 | --- | --- | --- | --- |
 | [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December 2026 | On one L40S, graph execution raised aggregate Gemma throughput from 103.3 to 237.4 output tokens/s on 32 short requests. | At two clients, batching increased transcription throughput by 56% while word error held at 14.81%. |
 | [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
-| [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 11 December, including repeats | One GPU completed the same 200 clips in three launches with identical transcripts and p95 below 2 s. | Test transcription over a longer period and monitor resets. |
+| [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 15 December 2026 | Two of three isolated transcription launches passed. The longer trial stopped after 569 of 894 planned requests. | All four GPUs logged resets across workloads. The results do not establish sustained capacity. |
 
 ## How to read throughput in all three reports
 
@@ -33,6 +33,39 @@ Dividing total throughput by the client count cannot recover the measured stream
 
 The tutoring tables show both rates on [Adani page 2](adani-l40s.pdf#page=2), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 4](intel-b70.pdf#page=4).
 The workloads differ in prompt length, output length and history settings.
+
+## How to check an Intel result
+
+The [Intel run ledger](intel-runs.csv) contains 48 rows for the December checks and their comparison runs.
+The 15 December sources are relative to `intel-close-20261215-r1`.
+The other sources identify earlier result directories.
+The ledger contains aggregate measurements only.
+
+- Read `planned` as the number targeted for fixed workloads and the number issued for timed tutoring runs.
+  An interrupted trial can include work that never started.
+  Blank cells indicate unavailable or inapplicable measurements.
+- Compare `total_rate` within a workload and unit.
+  The tutoring stream column measures the median rate after the first token.
+  For TTS, `p95_first_s` measures the delay until speech was audible.
+  Decoder rows measure calls on re-encoded recordings and exclude generation.
+- The OCR comparisons reuse the same ten pages per language.
+  The TTS scoring rows summarize recordings from the playback rows.
+  Do not add the counts across these comparisons.
+
+The [telemetry samples](intel-telemetry.csv) use the same elapsed time axes as the hardware plots.
+Each row represents a device sample, a server or host sample, or a marked event.
+The samplers ran independently.
+An empty field is not a zero.
+
+| Plot | Time origin | What to look for |
+| --- | --- | --- |
+| [queue · page 5](intel-b70.pdf#page=5) | Start of the first load | Compute use across four cards stayed high while the number of waiting requests grew. The KV percentage measures the reserved cache pool. |
+| [gemma · page 6](intel-b70.pdf#page=6) | First device sample | Device memory rose during startup. Compare it with available host RAM and the reset marker. |
+| [reset · page 15](intel-b70.pdf#page=15) | First measured ASR request | After the reset, overall GPU utilization stayed near 100% while compute and memory traffic fell. |
+
+The [OCR plot](intel-b70.pdf#page=8) uses pooled word edits and reference counts in the ledger.
+The [playback plot](intel-b70.pdf#page=11) compares p95 gaps with 341 ms of playable audio per chunk.
+The [conclusions](intel-b70.pdf#page=19) separate the measured gains from the open reliability questions.
 
 ## How to check a C-DAC result
 
