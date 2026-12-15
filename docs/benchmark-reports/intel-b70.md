@@ -1,21 +1,21 @@
 # Intel / Arc Pro B70 — inference benchmarks
 
-Proximal · 15 December 2026 · November – 15 December 2026
+Proximal · 15 December 2026 · 4 × 32 GB GPUs   /   Intel Xeon 658X
 
 [Contents](#report-contents) · [Open PDF](intel-b70.pdf)
 
 ## Executive summary
 
-Two of three short transcription trials passed in isolation.
-The longer test stopped after 569 of 894 planned clips.
-All four GPUs logged resets, so these tests cannot establish reliable service capacity.
+Splitting Gemma across four GPUs raised throughput by 46% on the same 128 requests.
+Allowing more text per crop reduced OCR errors in Hindi and Kannada.
+GPU resets limited sustained service.
 
-| Workload | Measured result | What the test established |
+| Workload | Measured result | Service implications |
 | --- | --- | --- |
-| [LLM](#page-4) | Gemma finished 4 of 10 turns in the two-user replay. Two met both timing limits. | The earlier two-user result did not repeat. Four users missed both limits in November. |
-| [OCR](#page-8) | A 512-token crop limit cut word error by 10.16 points in Hindi and 16.14 in Kannada. | Splitting paragraphs did not improve word error at that limit on the 20 new pages. |
-| [TTS](#page-11) | None of 192 requests met both playback limits. Two prompts caused all 27 incomplete outputs. | All 82 valid streams stalled, even with a 500 ms playback buffer. |
-| [ASR](#page-14) | Two isolated launches completed 200/200 clips at 23.92 and 24.13 audio s/s in total. | The failed trial returned 164/200 transcripts. All 564 transcripts matched earlier outputs. |
+| [LLM](#page-2) | Gemma 4 31B peaked at 697.7 output tokens/s in total across four GPUs. | At 512 clients, p95 time to first token was 132.69 s. This rate suits batch work. |
+| [OCR](#page-8) | A 512-token limit cut word error by 10.16 percentage points in Hindi and 16.14 in Kannada. | The test used 20 unseen pages. Splitting paragraphs added no further gain. |
+| [TTS](#page-10) | Buffered speech peaked at 2.47 audio seconds per second across eight users. | At that rate, p95 onset was 17.35 s. No request met both playback targets. |
+| [ASR](#page-13) | Two clients reached 25.47 audio seconds per second at batch one, with 12.48% word error. | Five of six 200-clip trials passed without OCR. A longer run stopped at 569 of 894 clips. |
 
 Total throughput covers all clients and GPUs in one run.
 Per-stream speed excludes the wait for the first token.
@@ -27,10 +27,10 @@ The 95th percentile (p95) describes slower requests.
 
 | Page | Section | Topic |
 | ---: | --- | --- |
-| [02](#page-2) | LLM · Large language models | [Short requests and peak throughput](#page-2) |
+| [02](#page-2) | LLM · Large language models | [Batch throughput and response time](#page-2) |
 | [03](#page-3) | LLM · Large language models | [Context length and memory](#page-3) |
-| [04](#page-4) | LLM · Large language models | [Tutoring and request queues](#page-4) |
-| [05](#page-5) | LLM · Large language models | [GPU activity and scheduling](#page-5) |
+| [04](#page-4) | LLM · Large language models | [GPU activity and scheduling](#page-4) |
+| [05](#page-5) | LLM · Large language models | [Interactive tutoring](#page-5) |
 | [06](#page-6) | LLM · Large language models | [GPU memory during tutoring](#page-6) |
 | [07](#page-7) | OCR · Optical character recognition | [Decoding and page layout](#page-7) |
 | [08](#page-8) | OCR · Optical character recognition | [Unseen pages and reading order](#page-8) |
@@ -38,44 +38,26 @@ The 95th percentile (p95) describes slower requests.
 | [10](#page-10) | TTS · Text to speech | [Streaming and buffered playback](#page-10) |
 | [11](#page-11) | TTS · Text to speech | [Playback gaps and speech content](#page-11) |
 | [12](#page-12) | TTS · Text to speech | [Decoder placement and queue time](#page-12) |
-| [13](#page-13) | ASR · Automatic speech recognition | [Batching and service latency](#page-13) |
-| [14](#page-14) | ASR · Automatic speech recognition | [Service reliability under repeat load](#page-14) |
-| [15](#page-15) | ASR · Automatic speech recognition | [What GPU utilization can hide](#page-15) |
-| [16](#page-16) | ASR · Automatic speech recognition | [Multilingual speech quality](#page-16) |
-| [17](#page-17) | ASR · Automatic speech recognition | [Error patterns by language](#page-17) |
-| [18](#page-18) | Notes · Technical notes | [Hardware and reliability](#page-18) |
-| [19](#page-19) | Notes · Technical notes | [Conclusions and remaining evidence](#page-19) |
+| [13](#page-13) | ASR · Automatic speech recognition | [Transcription speed and reliability](#page-13) |
+| [14](#page-14) | ASR · Automatic speech recognition | [What GPU utilization can hide](#page-14) |
+| [15](#page-15) | ASR · Automatic speech recognition | [Multilingual speech quality](#page-15) |
+| [16](#page-16) | Notes · Technical notes | [Hardware and service limits](#page-16) |
 
-The workstation has four 32 GB GPUs.
-Tests used different card counts.
-See the reliability notes for resets.
+Peak rates use completed workloads.
+Interrupted trials count toward reliability.
+See page 16 for service limits.
 
 <a id="page-2"></a>
 
-## 02 / LLM — Short requests and peak throughput
+## 02 / LLM — Batch throughput and response time
 
-**Four GPUs reached 698 tokens/s at 512 clients**
+**Four GPUs raised throughput by 46% over two**
 
-At 128 clients, splitting Gemma 4 31B across four cards produced 564.7 output tokens/s in total.
-This was 46% above the faster two-card run.
-Doubling the load twice raised throughput another 24%, but p95 time to first token rose from 20.82 to 132.69 seconds.
+Gemma 4 31B produced 564.7 output tokens/s on four GPUs and 386.2 on two with the same 128 requests.
+The highest total rate was 697.7 tokens/s at 512 clients.
+The wait for the first token rose more than sixfold.
 
-### Four-way tensor parallelism led on the same 128 requests
-
-| Layout | Done | Total output tok/s | p95 first (s) | p95 total (s) |
-| --- | ---: | ---: | ---: | ---: |
-| Two cards, run 1 | 128 | 369.3 | 30.24 | 70.17 |
-| Two cards, run 2 | 128 | 386.2 | 27.71 | 69.25 |
-| Two pipeline stages | 128 | 261.3 | 39.89 | 100.13 |
-| Two model copies | 128 | 372.6 | 52.46 | 64.39 |
-| Four cards, one model | 128 | 564.7 | 20.82 | 47.62 |
-
-The last three rows use four GPUs.
-All rows used INT4 weights, FP16 activations and cache, a 4,096-token limit and decode graphs.
-Total cache was 24 GiB except for the two copies, which shared a 12 GiB budget.
-Two-card runs reused one server.
-
-### Higher rates came with a longer wait
+### One model across four cards completed every load
 
 | Offered clients | Done | Total output tok/s | p95 first (s) | p95 total (s) |
 | ---: | ---: | ---: | ---: | ---: |
@@ -83,30 +65,39 @@ Two-card runs reused one server.
 | 256 | 256 | 656.4 | 57.82 | 80.87 |
 | 512 | 512 | 697.7 | 132.69 | 155.05 |
 
-Each load ran once after warmup.
-Larger bursts added prompts.
-At 256 clients the pipeline finished 186/256.
-At 512, two model copies finished 124/512.
-The four-way split finished all requests.
-At the highest load, 26 of 512 answers contained only whitespace or were empty.
+ShareGPT, one request per client, 16 warmups, seed 0 and temperature 0.
+The test fixed the output length for each request.
+Each load ran once.
+Larger loads added prompts.
+At 512 clients, 26 responses were empty or contained only spaces or line breaks.
 
-### A separate check exposed the limits of forced output
+### The layout of the model mattered at 128 clients
 
-The burst fixed response lengths and disabled normal stopping.
-A separate chat test used normal stopping and returned 128/128 correct sums.
-Addition is a narrow check.
-The tutoring replay stopped before the planned check of explanations with normal stopping.
-The addition score cannot establish tutoring quality.
+| Model layout | GPUs | Total output tok/s | p95 first (s) | p95 total (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Tensor parallel | 2 | 386.2 | 27.71 | 69.25 |
+| Two pipeline stages | 4 | 261.3 | 39.89 | 100.13 |
+| Two copies | 4 | 372.6 | 52.46 | 64.39 |
+| Tensor parallel | 4 | 564.7 | 20.82 | 47.62 |
 
-On two cards, FP16 cache delivered 369.3 and 386.2 tokens/s versus 55.3 and 57.3 with FP8 cache at 128 clients.
-Both passed the addition check.
-Selective decode graphs averaged 2.7% above eager FP16 across two trials each.
-Each pair shared a server.
-The 2.7% difference lacks independent launches.
+Tensor parallelism splits each layer across the cards.
+The four-card layout also reduced the p95 first-token wait by 6.89 s.
+The comparison uses the faster of two complete two-card runs on the same server.
+
+Each layout used 24 GiB of total cache except the two copies, which shared 12 GiB.
+At higher loads the pipeline finished 186 of 256 requests and two copies finished 124 of 512.
+These partial runs have no reported rate.
+
+### What the peak measures
+
+The burst counts generated tokens.
+A separate chat check allowed normal stopping and returned 128 correct sums in 128 attempts.
+That check covers arithmetic only.
+Long prompts and interactive conversations put different demands on the same GPUs.
 
 **Evidence**
-Base folder results/intel-benchmark/ · gemma-four-b70-20261202/results.md and tp4/load-\*.json, gemma-tuning-IWGuns/results.md and all-gemma-stats.md.
-The layout comparison ran on Intel LLM Scaler.
+Intel LLM Scaler 1.5 · Gemma 4 31B · INT4 weights, FP16 activations and cache, 4,096-token context, 64 sequences and 2,048 scheduler tokens.
+Prefix caching and decode graphs enabled.
 
 [Back to contents](#report-contents)
 
@@ -156,85 +147,20 @@ Each setting ran once.
 
 ### A context limit is different from an actual request length
 
-In earlier two-card FP8 cache tests, all 16 full-length requests decoded concurrently at both 16,384 and 32,768 tokens.
+With FP8 cache on two cards, all 16 full-length requests decoded concurrently at both 16,384 and 32,768 tokens.
 The respective p95 first-token waits were 50.3 minutes and 3.07 hours.
 These runs establish that the sequences fit.
 They do not qualify interactive use.
 
 **Evidence**
-Intel results · gemma-tp4-kv12-2048-UGK2EO/kv-comparison.csv and host-memory.csv aligned with stages.csv for kv8-1024-9jVawO, kv10-1024-1hWzSM and kv12-1024-wmKYx6.
-Swap from host-pressure.csv.
-Long contexts from gemma-context16-FariPj.
+Gemma 4 31B · ShareGPT token sequences · Four-card memory and latency measurements include the queue drain.
+Host RAM and swap come from separate operating system counters.
 
 [Back to contents](#report-contents)
 
 <a id="page-4"></a>
 
-## 04 / LLM — Tutoring and request queues
-
-**A two-user pass did not repeat**
-
-In November, two users met both timing limits.
-At four users, no turn met both.
-In December, a two-user replay ended after a GPU reset.
-The November rates below describe completed tests.
-
-### November · Gemma 4 31B with conversation history
-
-| Users | Turns | Total tok/s | Median tok/s per stream | p95 first (s) | p95 total (s) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 12 | 28.7 | 19.5 | 2.62 | 8.68 |
-| 4 | 16 | 38.7 | 14.1 | 5.25 | 13.20 |
-
-Totals cover both GPUs and all users.
-Each stream rate counts output tokens per second after the first token arrives.
-The median covers completed turns.
-Gemma used a 4K limit, 128 output tokens per turn and BF16 cache.
-Only the two-user run met the 3 s first-token target.
-
-At least 95% of turns had to start within 3 s and average at most 60 ms per subsequent token.
-At two users, 12/12 turns passed and p95 time per output token was 57.4 ms.
-At four, 0/16 passed and p95 reached 82.8 ms.
-
-### 15 December · Two users on GPUs 2 and 3
-
-The server failed 27.8 s into the 60 s window.
-Four of ten turns finished.
-Only two of ten met both timing limits.
-The client reported lost connections after the reset on GPU 2.
-The four-user replay did not start.
-No throughput is reported for this partial run.
-
-Both dates used the Socratic client, seed 7, 2,560 system tokens, 192 new input tokens per turn and history compaction at 3,328 tokens.
-The replay used INT4 weights, BF16 activations and cache, 6 GiB of cache per card and eager execution.
-The earlier pair used GPUs 0 and 2.
-At most two requests ran and one waited in the replay.
-Sampled cache use peaked at 21.3%.
-
-### Qwen ran at most 17 requests at once
-
-| Clients | Done | Peak running | Peak KV use | Total output tok/s | p95 total (s) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 16 | 32 | 16 | 91.07% | 161.54 | 37.15 |
-| 24 | 40 | 17 | 96.79% | 160.82 | 53.12 |
-| 32 | 48 | 17 | 96.79% | 164.36 | 62.01 |
-
-Second run, Qwen3-4B BF16 on one B70.
-Total output covers all clients.
-At 32 clients, only 17 ran at once.
-Each request used 8,192 input and 256 output tokens.
-The cache had 147,776 slots.
-Seventeen requests require 143,616 slots before any reuse.
-Eighteen require 152,064.
-
-**Evidence**
-gemma-context-ydBzOn/4096/socratic-2.json and 4096-ramp/socratic-4.json · intel-close-20261215-r1/tutor3/2.json and tutor3.kernel · qwen-step-load-1duV5X/combined-steps.csv.
-
-[Back to contents](#report-contents)
-
-<a id="page-5"></a>
-
-## 05 / LLM — GPU activity and scheduling
+## 04 / LLM — GPU activity and scheduling
 
 **At 64 clients, only 20 requests ran at once**
 
@@ -264,8 +190,65 @@ It does not measure all device memory.
 The scheduler reported zero preemptions.
 
 **Evidence**
-10 December · gemma-tp4-kv8-1024-9jVawO · xpu.csv, stages.csv and vllm-metrics.csv.
-Gemma 4 31B, four B70s, 8 GiB of cache per card, 8,192 input and 256 output tokens per request.
+Gemma 4 31B · Four B70s with 8 GiB of cache per card.
+Each request used 8,192 input and 256 output tokens.
+The chart aligns XPU Manager and vLLM samples with each load step.
+
+[Back to contents](#report-contents)
+
+<a id="page-5"></a>
+
+## 05 / LLM — Interactive tutoring
+
+**Two users saw faster responses than four**
+
+At two users, Gemma 4 31B delivered a median of 19.5 tokens/s per stream.
+Four users raised the total output rate but reduced the median stream rate to 14.1 tokens/s and doubled the first-token wait.
+
+### Gemma 4 31B on two cards with conversation history
+
+| Users | Turns | Total tok/s | Median tok/s per stream | p95 first (s) | p95 total (s) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 12 | 28.7 | 19.5 | 2.62 | 8.68 |
+| 4 | 16 | 38.7 | 14.1 | 5.25 | 13.20 |
+
+Total output includes both GPUs and all clients.
+Each stream rate measures generation after the first token arrives.
+The median covers completed turns.
+The 60-second trials used a 4,096-token context and 128 output tokens per turn.
+
+### Only the two-user configuration met both timing limits
+
+The target required at least 95% of turns to start within 3 seconds and average at most 60 ms per subsequent token.
+All 12 turns passed with two users.
+None of the 16 passed with four.
+The respective p95 times per output token were 57.4 and 82.8 ms.
+
+The two-user result did not repeat on a different GPU pair.
+A reset stopped the server 27.8 s into the measurement.
+Four of ten turns finished and two met both limits.
+The table excludes this partial run.
+
+The completed tests used cards 0 and 2.
+The interrupted test used cards 2 and 3.
+Both pairs used the same Socratic workload with seed 7, 2,560 system tokens, 192 new input tokens per turn and history compaction at 3,328 tokens.
+
+### A smaller model also reached a queue limit
+
+| Clients | Done | Peak running | Peak KV use | Total output tok/s | p95 total (s) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 32 | 16 | 91.07% | 161.54 | 37.15 |
+| 24 | 40 | 17 | 96.79% | 160.82 | 53.12 |
+| 32 | 48 | 17 | 96.79% | 164.36 | 62.01 |
+
+Qwen3-4B BF16 on one B70, 8,192 input and 256 output tokens.
+Its 147,776 cache slots held 17 simultaneous requests.
+Moving from 16 to 32 clients added less than 2% throughput and raised p95 completion time by 67%.
+
+**Evidence**
+Gemma 4 31B · INT4 weights, BF16 activations and cache, 6 GiB of cache per card and eager execution.
+Qwen used longer inputs and a different GPU count.
+Compare rows within each table.
 
 [Back to contents](#report-contents)
 
@@ -279,7 +262,7 @@ The two GPUs reserved memory as the server started.
 Compute activity rose during warmup and tutoring.
 Near the end of the trace, the driver reset GPU 2 and the service disconnected.
 
-### 15 December · Startup through shutdown
+### Two-user tutoring from startup through shutdown
 
 ![On the two B70 cards, memory rose before sustained compute. GPU 2 reset about 167 seconds after capture began. Host memory fell and recovered on shutdown.](figures/intel-gemma.png)
 
@@ -294,14 +277,15 @@ GPU memory use peaked at 17.83 GiB on card 2 and 17.63 GiB on card 3.
 It includes model weights, the reserved token cache and other allocations.
 The server used at most 21.3% of its KV pool.
 
-Available host memory stayed above 16 GiB.
-These measurements do not explain the reset.
-The hardware log records a timed-out compute job at 08:27:02 UTC.
+The server used at most two active request slots and one waiting slot.
+Available host RAM stayed above 16 GiB.
+The compute job timed out about 167 seconds into the capture.
+These counters do not identify the cause.
 
 **Evidence**
-[Intel run ledger](intel-runs.csv) · 15 December · intel-close-20261215-r1/tutor3.csv, tutor3.mem, tutor3.metrics and tutor3.kernel.
-XPU Manager sampled the Intel GPUs about once per second.
-Host samples were about two seconds apart.
+XPU Manager sampled device memory and compute activity about once per second.
+The operating system reported available host RAM about every two seconds.
+The vertical line marks the driver event.
 
 [Back to contents](#report-contents)
 
@@ -309,7 +293,7 @@ Host samples were about two seconds apart.
 
 ## 07 / OCR — Decoding and page layout
 
-**The decoder changed accuracy at equal speed**
+**The checkpoint decoder restored word boundaries**
 
 Converting the same generated tokens with the checkpoint decoder cut Hindi word error from 99.46% to 7.55% on isolated blocks.
 On full pages, both decoders ran at 0.283 pages/s with one worker.
@@ -327,39 +311,37 @@ Both decoders received identical token IDs, with 512 tokens allowed per crop.
 The checkpoint decoder restored word boundaries and byte sequences.
 These crops bypass page layout.
 
-### One worker completed the page test twice
+### Two workers increased throughput and doubled the wait
 
-| Workers | Crop batch | Completed | Total pages/s | p95 page (s) | Region CER |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8 | 20/20 | 0.283 | 6.02 | 47.48% |
-| 1 | 8 | 20/20 | 0.290 | 5.92 | 47.48% |
+| Workers | Crops per batch | Completed | Total pages/s | p95 page (s) | Region CER |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 8 | 40/40 | 0.283–0.290 | 5.92–6.02 | 47.48% |
 | 2 | 4 | 20/20 | 0.364 | 11.69 | 47.51% |
 | 2 | 8 | 11/20 | — | — | — |
 
-Nayana Natural, ten Hindi and ten Kannada pages, checkpoint decoder, 128 tokens per crop.
-The last run stopped after a GPU reset.
-Region CER counts characters in missed reference regions as deletions.
+Each run used the same 20 Nayana Natural pages, half Hindi and half Kannada, with the checkpoint decoder and a limit of 128 tokens per crop.
+The one-worker row covers two complete runs.
+A GPU reset interrupted the last configuration.
 
 The detector matched 42 of 87 Hindi paragraphs and 33 of 56 Kannada paragraphs.
 When the recognizer received the reference boxes directly, CER was 12.06% and 14.12%.
 This control isolates recognition.
 It excludes detection and reading order.
 
-### Splitting large boxes helped mainly on Hindi pages
+### Why recognizing a crop is easier than reading a page
 
-| Language | Changed pages | Original page WER | Split page WER | Change in points |
-| --- | ---: | ---: | ---: | ---: |
-| Hindi | 3/10 | 59.32% | 50.55% | −8.77 |
-| Kannada | 2/10 | 55.66% | 55.11% | −0.55 |
+A page reader must find each paragraph, recognize its text and put the paragraphs in order.
+An isolated crop tests only recognition.
+The page test counts missed reference characters as deletions in the region score.
 
-The pilot split boxes at large gaps in the text.
-The same pages helped define the rule.
-The next test used different documents and the same split rule.
-On the three changed Hindi pages alone, raising the limit from 128 to 512 cut unsplit word error from 71.17% to 26.02%.
+Two changes can help with large paragraphs.
+The recognizer can generate more tokens per crop, or the detector can split a box into smaller pieces.
+The comparison on unseen documents tests both changes.
 
 **Evidence**
-Base folder results/intel-benchmark/ · indic-ocr-WI4Y9n/DECODER-LAYOUT.md, paragraph-pilot/PARAGRAPH-BOUNDARIES.md in that folder and b70-media-overnight-20261202/results.md.
-The overnight incomplete trial issued 12 pages.
+IndicOCR · Sarvam text blocks and Nayana Natural pages.
+The decoder comparison uses the same token IDs.
+Page timing includes the detector, the recognizer and the conversion to text.
 
 [Back to contents](#report-contents)
 
@@ -367,7 +349,7 @@ The overnight incomplete trial issued 12 pages.
 
 ## 08 / OCR — Unseen pages and reading order
 
-**Longer crops helped more than splitting boxes**
+**A higher token limit reduced page errors**
 
 Raising the limit from 128 to 512 tokens per crop reduced word error by 10.16 percentage points in Hindi and 16.14 in Kannada on unseen pages.
 Splitting boxes gave no further reduction at 512.
@@ -409,7 +391,9 @@ Splitting left 1 reversal in 38 Kannada pairs.
 Counts exclude unmatched paragraphs and missing or tied order labels.
 
 **Evidence**
-[Intel run ledger](intel-runs.csv) · 15 December · intel-close-20261215-r1/nay/scores.json · NayanaOCRBench Natural 2684870a · IndicOCR cd50d301 · scores use the original paragraph rule and the checkpoint decoder.
+NayanaOCRBench Natural 2684870a · IndicOCR cd50d301.
+The test used 20 unseen documents and four settings per page.
+The split rule uses gaps in the image and does not use the reference text.
 
 [Back to contents](#report-contents)
 
@@ -417,55 +401,50 @@ Counts exclude unmatched paragraphs and missing or tied order labels.
 
 ## 09 / OCR — Multilingual page quality
 
-**The expanded test stopped after 117 pages**
+**The multilingual sample covered 199 distinct pages**
 
-The original pilot covered 99 images.
-The larger test added 100 distinct printed pages before GPU 0 reset.
-The combined evidence covers 199 unique images across both tests.
+IndicOCR returned text on 198 of 199 images.
+Word error was 44.16% on printed pages and 26.48% on handwriting.
+The two sets contain different documents and languages, so the rates describe each sample separately.
 
-### The OCR pilot sampled three images per language
+### Full-page scores count each image once
 
-| Page set | Scored | Languages | Word edits | Word error | Char. error |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Handwriting | 33/550 | 11 | 335 | 26.48% | 9.41% |
-| Print | 66/500 | 22 | 6,670 | 47.81% | 42.36% |
+| Page type | Coverage | Languages | Words | Word edits | Word error | Char. error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Print | 166/500 | 22 | 35,159 | 15,527 | 44.16% | 39.91% |
+| Handwriting | 33/550 | 11 | 1,265 | 335 | 26.48% | 9.41% |
 
-All 99 pages produced text.
-The pilot used the three lowest path hashes in each language and subset.
-It excluded 44 PDFs compiled from the printed pages.
-Full-page scoring counts formatting, punctuation and reading order.
-Handwriting references are the text writers were asked to copy.
+Word and character error rates divide total edits by total reference length.
+The printed references contained 219,092 characters and required 87,434 edits.
+The handwriting references contained 8,886 characters and required 836 edits.
 
-### 15 December · Coverage of the expanded test
+### How the samples fit together
 
-| Subset | Scored | Words | Word edits | Word error | Char. error |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Pilot pages revisited | 17 | 3,155 | 2,103 | 66.66% | 63.17% |
-| Additional print pages | 100 | 21,207 | 8,857 | 41.76% | 38.28% |
+The test selected three images per language in each set using the lowest file path hashes.
+That gave 66 printed pages and 33 handwritten pages.
+A wider test covered 117 printed pages, including 17 already scored.
+The table keeps the original score for each repeated page and adds the 100 distinct pages.
 
-The test started with print.
-One of the 100 new pages produced no text.
-The three workers recorded 40, 37 and 40 pages before the test stopped.
-None reached handwriting.
-These early rows do not represent the full dataset.
+A GPU reset interrupted the wider test before it reached handwriting.
+One printed image produced no text and remains in the score.
+The sample covers 33.2% of the printed pages and 6% of the handwritten pages.
+It cannot establish accuracy on the full collection.
 
-The cumulative coverage is 166 of 500 printed pages and 33 of 550 handwritten pages.
-The 17 repeated pages count once.
-No full-set rate is available.
-
-### What the scores include
+### What the page score measures
 
 IndicOCR used the checkpoint tokenizer, BF16 recognition, eight crops per batch and 128 new tokens per crop.
 The scorer compared full-page Markdown with the supplied reference after Unicode and whitespace normalization.
 Punctuation, formatting and page order affect the score.
 
-The pilot used GPU 2 while ASR ran on GPU 0.
-The expanded test divided the 1,050 images among GPUs 0, 2 and 3 with one worker per card.
-ASR ran on GPU 1.
+Handwriting references contain the text the writers were asked to copy.
+The scorer excluded 44 PDFs compiled from the printed images.
+The 512-token improvement measured on Nayana pages is specific to that dataset.
 
 **Evidence**
-Bodhan indic-ocr-sample-data 8e0908e305650cb9 · IndicOCR cd50d301d0e17e8e · bodhan-eval-Yqw7ii/ocr.jsonl and intel-close-20261215-r1/ocr0–2.jsonl.
-The split uses dataset-relative image paths.
+Bodhan Indic OCR sample data 8e0908e3 · IndicOCR cd50d301.
+The three-image sample used GPU 2.
+The wider test used one worker per card on GPUs 0, 2 and 3.
+Speech recognition ran on a separate card.
 
 [Back to contents](#report-contents)
 
@@ -473,37 +452,42 @@ The split uses dataset-relative image paths.
 
 ## 10 / TTS — Streaming and buffered playback
 
-**No request met both playback targets**
+**Buffered speech reached 2.47 audio seconds per second**
 
-Two four-card trials produced 165 valid waveforms in 192 attempts.
-All 82 valid streams stalled.
-The 83 buffered outputs played without stalls, but every one started after the 1.5-second limit.
-Faster generation alone did not solve delivery.
+At eight users, the fastest test produced 77.48 seconds of valid speech in 31.33 seconds.
+Playback started too late for a live conversation.
+Streaming started sooner, but every valid stream stalled.
 
-### Repeated loads with the same 12 prompts per row
+### Best total rate at each load and quality across both trials
 
-| Mode | Users | Valid 1 / 2 | Onset 1 (s) | Onset 2 (s) | Total audio 1 (×) | Total audio 2 (×) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Stream | 1 | 10 / 10 | 1.89 | 1.82 | 0.26 | 0.27 |
-| Stream | 2 | 10 / 10 | 9.20 | 2.14 | 0.39 | 0.44 |
-| Stream | 4 | 10 / 10 | 2.41 | 2.33 | 0.50 | 0.53 |
-| Stream | 8 | 11 / 11 | 2.66 | 2.69 | 0.91 | 0.92 |
-| Buffered | 1 | 10 / 10 | 13.11 | 12.41 | 0.29 | 0.30 |
-| Buffered | 2 | 10 / 10 | 12.80 | 12.18 | 0.50 | 0.53 |
-| Buffered | 4 | 10 / 10 | 12.83 | 12.92 | 0.78 | 0.85 |
-| Buffered | 8 | 11 / 12 | 15.37 | 17.35 | 1.06 | 2.47 |
+| Mode | Users | Valid / issued | Peak total audio s/s | p95 onset at peak (s) | Stalled |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stream | 1 | 20/24 | 0.27 | 1.82 | 20/20 |
+| Stream | 2 | 20/24 | 0.44 | 2.14 | 20/20 |
+| Stream | 4 | 20/24 | 0.53 | 2.33 | 20/20 |
+| Stream | 8 | 22/24 | 0.92 | 2.69 | 22/22 |
+| Buffered | 1 | 20/24 | 0.30 | 12.41 | 0/20 |
+| Buffered | 2 | 20/24 | 0.53 | 12.18 | 0/20 |
+| Buffered | 4 | 20/24 | 0.85 | 12.92 | 0/20 |
+| Buffered | 8 | 23/24 | 2.47 | 17.35 | 0/23 |
 
-Columns 1 and 2 refer to the original run and repeat.
-Onset is p95 time to audible sound among valid waveforms.
-Each total divides valid audio seconds across all users by elapsed seconds, including time on failures.
-Each run issued 12 requests at each setting.
+Peak rate and p95 audible onset come from the same trial.
+Each trial used 12 prompts.
+The total rate divides valid audio seconds across all users by elapsed time, including failed attempts.
+Only valid outputs contribute to onset and stall counts.
 
-At eight buffered users, one additional completion raised valid audio from 66.05 to 77.48 s.
-Elapsed time fell from 62.02 to 31.33 s.
-This explains why the rate more than doubled while p95 onset worsened.
-Across both trials, 27 requests hit the generation limit.
+### Why the fastest rate did not meet the playback target
 
-### The service missed its target with memory available
+Live playback required audible speech within 1.5 s and no stalls.
+None of 192 attempts met both conditions.
+Of 165 valid outputs, all 83 buffered recordings started late.
+All 82 streams stalled, even when the simulated buffer doubled from 250 to 500 ms.
+
+The fastest buffered test finished 12 of 12 prompts.
+Its paired test finished 11 and delivered 1.06 audio seconds per second.
+This variation limits what the peak can predict.
+
+### What the hardware counters show
 
 Indic-Speak ran across four B70s with FP16 and vLLM 0.35.0+xpu.
 One CPU decoder generated 24 kHz audio.
@@ -511,18 +495,10 @@ The playback buffer held 250 ms.
 Peak cache use stayed below 6.3% and host memory available stayed above 42 GiB.
 Neither capture recorded a GPU reset or a host memory kill.
 
-A separate two-client test put the waveform decoder on another GPU.
-Together the clients received 1.59 and 1.61 audio seconds per wall second.
-Both runs completed 11/12 prompts and every valid stream stalled.
-The repeat logged a reset.
-
-### How the buffer affected playback
-
-Replaying the recorded arrival times with a 500 ms buffer still left all 82 valid streams with stalls.
-
 **Evidence**
-Base folder results/intel-benchmark/ · tts-tp4-waveform.md, indic-tts-tp4-load-8TMc1N/all-levels.csv, indic-tts-repeat-V8TPWn/comparison.csv and report.md.
-Earlier split-device trials appear in b70-media-overnight-20261202/results.md.
+Indic-Speak 76e0814 · Four B70s with one CPU waveform decoder.
+Each load used six Hindi prompts, five English prompts and one Kannada prompt.
+The same prompts and seeds were used in both modes.
 
 [Back to contents](#report-contents)
 
@@ -567,9 +543,9 @@ Incomplete recordings count as failures and have no transcription score.
 There was no human listening panel.
 
 **Evidence**
-Indic-Speak 76e0814 · indic-tts-tp4-CkVucl and indic-tts-tp4-load-8TMc1N with repeat V8TPWn.
-Timing from requests.jsonl.
-Transcription scores from intel-close-20261215-r1/archived/quality.json.
+Indic-Speak · The playback calculation uses sample counts and chunk arrival times.
+Indic-Transcribe-Core scored all 165 valid recordings against their input text.
+The generation limit was 2,520 tokens.
 
 [Back to contents](#report-contents)
 
@@ -579,25 +555,22 @@ Transcription scores from intel-close-20261215-r1/archived/quality.json.
 
 **GPU placement cut waveform decoding time**
 
-Two clients replayed the same sequence of decoder calls on the CPU and GPU.
-The GPU finished the first pass in 1.97 s and the second in 0.90 s.
-The four-thread CPU needed more than 15 s in both passes.
+One GPU completed 154 decoder calls from two clients in as little as 0.90 s.
+The fastest four-thread CPU pass took 15.38 s.
+The test isolates a source of delay in the delivery path.
 
 ### One decoder worker · 154 calls per pass
 
-| Placement | Run | Calls | Elapsed (s) | p95 queue (ms) | p95 decode (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| CPU · one thread | 1 | 154 | 57.01 | 619 | 654 |
-| CPU · one thread | 2 | 154 | 55.92 | 546 | 620 |
-| CPU · four threads | 1 | 154 | 15.38 | 148 | 173 |
-| CPU · four threads | 2 | 154 | 15.70 | 153 | 181 |
-| GPU 3 | 1 | 154 | 1.97 | 11 | 74 |
-| GPU 3 | 2 | 154 | 0.90 | 8 | 10 |
+| Decoder | Calls per pass | Elapsed (s) | p95 queue (ms) | p95 decode (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| CPU · one thread | 154 | 55.92–57.01 | 546–619 | 620–654 |
+| CPU · four threads | 154 | 15.38–15.70 | 148–153 | 173–181 |
+| GPU 3 | 154 | 0.90–1.97 | 8–11 | 10–74 |
 
-The CPU benefited from four threads.
-The GPU cut both queue time and decode time further.
-Its first pass was more than twice as long as its second, even after a one-clip warmup.
-Both timings matter for a short workload.
+Each range covers two passes.
+The GPU cut both queue and decode time, even in its slower pass.
+Both measurements exclude language model generation.
+The client submitted the next call as soon as the decoder returned the previous result.
 
 ### How the test held decoder input constant
 
@@ -613,136 +586,78 @@ SNAC and Vocos used FP32.
 
 ### What this changes for playback
 
-The queue measured time from submission until the worker started.
-Decode time included the return of samples to host memory.
-The control excluded token generation, network transfer and playback.
-It isolates decoder cost.
-It cannot establish an audible start time or a stall-free service.
+The queue measured time until a worker started.
+Decode time included the return of audio to host memory.
+A separate live test used a dedicated GPU decoder with two users.
+It reached 1.61 audio seconds per second, but every valid stream stalled.
+Faster decoding alone did not ensure uninterrupted speech.
 
 **Evidence**
-[Intel run ledger](intel-runs.csv) · 15 December · intel-close-20261215-r1/codec1.jsonl, codec4.jsonl, codecxpu.jsonl and decoder.kernel.
-Input audio from indic-tts-tp4-load-8TMc1N/stream, two clients.
-Queue and decode p95 use nearest rank.
+SNAC and Vocos · FP32.
+The control used 10 valid recordings from the two-user streaming trial.
+The separate live test completed 11 of 12 prompts in each trial and logged one GPU reset.
 
 [Back to contents](#report-contents)
 
 <a id="page-13"></a>
 
-## 13 / ASR — Batching and service latency
+## 13 / ASR — Transcription speed and reliability
 
-**The fastest batch failed both repeats**
+**Batch one met the target in five of six trials**
 
-Across both clients, FP16 batch two reached a total of 40.82 audio seconds per wall second.
-The next attempts stopped after 24 and 98 clips out of 200.
-Batch one finished the same set three times and kept p95 response time at or below 1.82 seconds.
+One B70 transcribed 23.92 to 25.47 seconds of speech per second across two clients in five complete FP16 trials.
+Processing two clips at once raised the peak to 40.82, but both repeat attempts failed.
 
-### Repeated tests on one warm B70 worker
+### Two clients on one card with the same 200 clips
 
-| FP16 test | Batch | Done | Total audio s/s | p95 (s) | Word error |
+| Precision | Batch | Passed / tried | Best total audio s/s | p95 at best (s) | Word error |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Initial sweep | 1 | 200/200 | 24.44 | 1.82 | 12.48% |
-| Overnight | 1 | 200/200 | 25.47 | 1.77 | 12.48% |
-| Confirmation | 1 | 200/200 | 25.41 | 1.81 | 12.48% |
-| Overnight | 2 | 200/200 | 40.82 | 1.14 | 12.50% |
-| Confirmation 1 | 2 | 24/200 | — | — | — |
-| Confirmation 2 | 2 | 98/200 | — | — | — |
+| FP16 | 1 | 5/6 | 25.47 | 1.77 | 12.48% |
+| FP16 | 2 | 1/3 | 40.82 | 1.14 | 12.50% |
+| BF16 | 2 | 1/1 | 38.67 | 1.21 | 12.52% |
+| FP32 | 2 | 1/1 | 32.64 | 1.45 | 12.48% |
 
-Indic-Transcribe-Core, PyTorch 2.15.0+xpu, two clients.
-Batch one produced identical transcripts for all 200 clips across launches.
-A dash excludes a partial run from speed and quality comparisons.
-Both failed confirmations logged driver resets.
+A pass required 200 responses and a p95 completion time of at most 2 s.
+Rate, latency and error in each row come from the same completed trial.
+The comparison excludes the separate test with concurrent OCR.
+Single trials cannot establish repeatability.
 
-Single batch-two runs with BF16 and FP32 finished at 38.67 and 32.64 audio seconds per wall second.
-FP16 and FP32 batch four stopped at 132 and 164 clips.
-The fastest complete run overstates repeatable capacity.
+The five complete batch-one runs returned identical transcripts.
+The failed run returned 164 of 200.
+At batch two, the two failed FP16 attempts stopped at 24 and 98 clips.
+The table counts interrupted trials in the denominator and excludes them from peak rates.
 
-### The service queue explains part of the delay
+### How queue time affected the two-second target
 
-| FP32 batch 1 | Clients | p95 queue (s) | p95 service (s) | p95 total (s) | Over 2 s |
+| FP16 batch one | Completed | p95 queue (s) | p95 service (s) | p95 total (s) | Late |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Initial | 1 | <0.001 | 1.23 | 1.23 | 0/200 |
-| Repeat | 1 | <0.001 | 1.23 | 1.23 | 0/200 |
-| Initial | 2 | 1.27 | 1.27 | 2.28 | 18/200 |
-| Repeat | 2 | 1.24 | 1.24 | 2.32 | 17/200 |
+| GPU 1 | 200/200 | 1.048 | 1.050 | 1.883 | 6 |
+| GPU 2 | 200/200 | 1.061 | 1.062 | 1.935 | 8 |
+| GPU 1 with OCR | 200/200 | 1.080 | 1.082 | 2.006 | 11 |
 
-Separate loopback service test.
-The client timed each upload through receipt of the transcript.
-Percentiles of queue and service times do not add to the percentile of total time.
+These three complete runs recorded separate queue and service timing.
+The OCR workload ran on other cards.
+The latency percentiles do not add.
+Late counts responses over two seconds.
 
-For FP16 batch one, 57 of 72 labeled Hindi entities were correct.
-Only 32 of 41 clips had every required entity correct.
-These labels await review.
-In a separate conversational Hindi test, 753/753 clips completed with 759 word edits in 13,641 reference words under the Monsoon scoring rules.
+### Sustained load exposed a reliability limit
+
+A longer batch-one trial covered all 298 clips once.
+The worker returned 271 identical repeats before GPU 3 reset.
+Of 569 saved responses, 20 were late.
+The remaining 325 of 894 planned requests have no recorded result.
 
 **Evidence**
-Base folder results/intel-benchmark/ · b70-media-overnight-20261202/ASR/batch-one-repeats.md, results.md in its parent folder, served-asr-confirm-1ylo4c/ASR-MILESTONE.md and results/asr-quality-v1/ASR-QUALITY-RESULTS.md.
+Indic-Transcribe-Core e083ab7d · PyTorch 2.15.0+xpu · Hindi, Marathi and Kannada.
+Seed 0 shuffled 298 clips.
+Short tests used the first 200.
+Local HTTP timing included upload, queue, inference and response.
 
 [Back to contents](#report-contents)
 
 <a id="page-14"></a>
 
-## 14 / ASR — Service reliability under repeat load
-
-**Two of three isolated launches passed**
-
-The same 200 clips produced identical transcripts in both completed trials.
-A GPU reset interrupted the other trial.
-A separate run alongside OCR finished all requests but missed the latency limit.
-
-### A pass requires all requests and p95 at or below 2 seconds
-
-| Test | GPU | Done | Total audio s/s | p95 (s) | Late | Failed |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Isolated 1 | 1 | 200/200 | 24.13 | 1.883 | 6 | 0 |
-| Isolated 2 | 1 | 164/200 | — | — | 7 | 36 |
-| Isolated 3 | 2 | 200/200 | 23.92 | 1.935 | 8 | 0 |
-| Alongside OCR | 1 | 200/200 | 23.37 | 2.006 | 11 | 0 |
-
-Late counts successful responses over 2 s.
-The failed launch had 34 HTTP 429 responses and two timeouts.
-Its 1.989 s p95 excluded these failures.
-Reporting that percentile alone would imply a pass.
-
-Across the three isolated launches, 564 of 600 requests succeeded and 543 finished within 2 s.
-All 564 transcripts matched the earlier output for the same clip.
-Each completed 200-clip set had 560 word edits in 4,488 words and 936 character edits in 18,806 characters.
-
-### The queue took about as long as transcription
-
-| Completed trial | p95 queue (s) | p95 service (s) | Elapsed (s) |
-| --- | ---: | ---: | ---: |
-| Isolated 1 | 1.048 | 1.050 | 117.86 |
-| Isolated 3 | 1.061 | 1.062 | 118.88 |
-| Alongside OCR | 1.080 | 1.082 | 121.67 |
-
-Two clients uploaded clips over local HTTP to a warm FP16 worker, one clip per batch.
-Queue and service percentiles do not add to the total percentile.
-The concurrent OCR job used separate cards.
-A single observation cannot establish its effect.
-
-### Longer run · GPU 3 reset on the second pass
-
-The plan was three passes over 298 clips.
-The worker completed 298 on the first pass and 271 on the second.
-All 271 repeats matched.
-Of 569 saved responses, 20 took over 2 s.
-The reset ended the trial.
-The 325 remaining slots have no recorded result.
-
-Indic-Transcribe-Core e083ab7d, PyTorch 2.15.0+xpu.
-Seed 0 shuffled the same 298 Hindi, Marathi and Kannada clips.
-The shorter trials used the first 200.
-Each launch checked a warmup against direct inference.
-
-**Evidence**
-[Intel run ledger](intel-runs.csv) · 15 December · intel-close-20261215-r1/asr1–asr5 and the media, solo, third and long kernel logs.
-Transcript comparison with b70-media-overnight-20261202/ASR/trial-1/run.
-
-[Back to contents](#report-contents)
-
-<a id="page-15"></a>
-
-## 15 / ASR — What GPU utilization can hide
+## 14 / ASR — What GPU utilization can hide
 
 **A busy GPU stopped returning transcripts**
 
@@ -750,7 +665,7 @@ GPU 1 reported almost 100% overall utilization after the reset.
 Compute activity and memory bandwidth fell close to zero.
 The client received 164 transcripts, 34 HTTP 429 errors and two timeouts.
 
-### GPU 1 · Isolated run 2 · FP16, batch one, two clients
+### GPU 1 · Two clients, FP16 and one clip per batch
 
 ![Overall utilization averaged 99.96% after the reset, while compute utilization fell to 1.17% and memory bandwidth utilization to 0.10%.](figures/intel-reset.png)
 
@@ -769,20 +684,21 @@ The compute counter, memory traffic and failed requests tell a different story.
 The application must return a transcript for the request to count as successful.
 
 **Evidence**
-[Intel run ledger](intel-runs.csv) · 15 December · intel-close-20261215-r1/solo.csv, solo.kernel and asr3/summary.json.
-The plot uses the exact timing window from the second isolated launch and the two XPU Manager utilization counters.
+XPU Manager and Xe driver events · Samples cover the 200-request test that returned 164 transcripts.
+Time starts with the first measured request.
+The vertical line marks the compute engine reset.
 
 [Back to contents](#report-contents)
 
-<a id="page-16"></a>
+<a id="page-15"></a>
 
-## 16 / ASR — Multilingual speech quality
+## 15 / ASR — Multilingual speech quality
 
-**Speech errors varied widely by source**
+**Speech recognition returned all 500 transcripts**
 
-The 11 December Bodhan test returned a transcript for all 500 clips across 23 language codes.
-Word error ranged from 10.43% on Svarah to 35.01% on MUCS.
-The pooled rate of 16.68% hides that difference.
+Indic-Transcribe-Core achieved 16.68% word error across 23 language codes in the Bodhan evaluation.
+Error rates ranged from 10.43% on Svarah to 35.01% on MUCS.
+The pooled score depends on the mix of recordings.
 
 ### Five speech sources, weighted by reference words
 
@@ -800,13 +716,13 @@ The speech scorer normalized Unicode, case, punctuation and whitespace.
 Character counts retained spaces.
 Lower error is better.
 
-Indic-Transcribe-Core used FP16 and the supplied language for each clip.
-The test included mixed-language speech.
-DiarBench contributed 4,828 of 8,526 word edits.
-The language breakdown on the next page explains where the errors occurred.
-Sample size and language mix differ.
+DiarBench accounted for 56.63% of all word edits.
+Gujarati and Punjabi contributed 1,922 of its 4,828 edits.
+MUCS had the highest rate.
+Within MUCS, Bengali had 58.14% word error and Hindi had 28.70%.
+Hindi contributed more edits because it contained more words.
 
-### Three languages in the transcription tests
+### Three languages shared with the latency workload
 
 | Language | Clips | Words | Word edits | Word error | Char. error |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -814,182 +730,72 @@ Sample size and language mix differ.
 | Marathi | 16 | 2,383 | 349 | 14.65% | 4.20% |
 | Kannada | 16 | 350 | 105 | 30.00% | 8.92% |
 
-These rows are subsets of the 500 clips and overlap the sources above.
+These language rows are subsets of the 500 recordings.
+The timing tests used a different collection.
 The smaller Marathi and Kannada samples limit comparisons across languages.
 
-The 11 December test used GPU 0, FP16 and the supplied language.
-The decoder split long clips at pauses.
-GPU 2 ran OCR at the same time.
-The manifest and audio checksums matched.
+### How recognition quality was measured
+
+The model received the reference language for each clip, including mixed-language recordings.
+The decoder split long audio at pauses.
+Scoring normalized Unicode, case, punctuation and whitespace.
+The evaluation did not test automatic language selection.
+
+**Evidence**
+Bodhan ASR evaluation 02bce428 · Indic-Transcribe-Core e083ab7d, FP16 on GPU 0 with OCR on GPU 2.
+Audio and manifest checksums matched.
 The dataset README checksum differed.
 
-**Evidence**
-results/intel-benchmark/bodhan-eval-Yqw7ii · report.md, scores.csv and asr.jsonl.
-Indic-Transcribe-Core revision e083ab7dfeeddcb5.
-Speech dataset revision 02bce42859841fd8.
-
 [Back to contents](#report-contents)
 
-<a id="page-17"></a>
+<a id="page-16"></a>
 
-## 17 / ASR — Error patterns by language
+## 16 / Notes — Hardware and service limits
 
-**Bengali had the highest MUCS error rate**
+**Peak rates did not establish sustained capacity**
 
-The language with the higher error rate was different from the one with the most errors.
-Hindi contributed 769 edits on MUCS because the reference contained more Hindi words.
+All four GPUs logged resets across the workloads.
+The results support specific configuration choices.
+They do not establish uninterrupted service.
 
-### Which recordings account for the errors?
+### What the completed measurements support
 
-| Source and language | Clips | Words | Word edits | Word error |
-| --- | ---: | ---: | ---: | ---: |
-| DiarBench · Gujarati | 23 | 7,946 | 1,014 | 12.76% |
-| DiarBench · Punjabi | 13 | 5,085 | 908 | 17.86% |
-| MUCS · Hindi | 10 | 2,679 | 769 | 28.70% |
-| MUCS · Bengali | 22 | 731 | 425 | 58.14% |
+For batch text generation, a single model split across four cards gave the highest throughput.
+Long prompts retained 96% of peak output with 8 GiB of cache per GPU and at least 43.15 GiB of host RAM available.
 
-Bengali had the higher MUCS error rate.
-Hindi contributed more edits because it supplied 79% of the words.
-DiarBench Gujarati and Punjabi together accounted for 40% of that source’s word edits.
-The sample mixes languages and recording conditions.
+For documents, the 512-token limit improved accuracy on unseen pages.
+For speech synthesis, GPU decoding reduced delay but did not eliminate stalls in live tests.
+For transcription, batch one passed more repeat tests than batch two.
 
-### How the denominator changes the interpretation
+### Where the driver interrupted work
 
-On DiarBench, Gujarati accounted for 21% of word edits and Punjabi for another 19%.
-The Gujarati error rate was below the pooled DiarBench rate.
-The larger number of reference words accounts for the high edit count.
-
-| Source | Reference words | Word edits | Share of all edits |
+| Workload | Card with reset | Completed / planned or issued | Min. host RAM (GiB) |
 | --- | ---: | ---: | ---: |
-| DiarBench | 27,930 | 4,828 | 56.63% |
-| MUCS | 3,410 | 1,194 | 14.00% |
-| Other three sources | 19,762 | 2,504 | 29.37% |
+| Gemma tutoring | 2 | 4/10 turns | 16.30 |
+| Document recognition | 0 | 117/1,050 images | 37.06 |
+| Transcription | 1 | 164/200 clips | 53.62 |
+| Extended transcription | 3 | 569/894 clips | 53.50 |
 
-### What the source labels can explain
+These examples show one reset per GPU.
+The table reports the minimum available host RAM during each capture.
+The short transcription capture includes both GPU 1 trials.
+The OCR capture includes concurrent transcription.
 
-The 500 clips cover 23 language codes, including mixed-language speech.
-The evaluation supplied the language for each clip and mapped Konkani from gom to kok.
-It did not measure automatic language selection.
+Each compute engine timed out.
+The logs show no host memory kill in these captures.
+The counters cannot identify the cause.
+These results leave four-user tutoring reliability, full-collection OCR accuracy and sustained transcription capacity unverified.
 
-The same normalized sources and edit counts underlie both tables.
-Each word error rate divides pooled edits by pooled reference words.
-The share of all edits uses 8,526 edits as the denominator.
-
-**Evidence**
-results/intel-benchmark/bodhan-eval-Yqw7ii · report.md, scores.csv and asr.jsonl.
-Indic-Transcribe-Core revision e083ab7dfeeddcb5.
-Speech dataset revision 02bce42859841fd8.
-
-[Back to contents](#report-contents)
-
-<a id="page-18"></a>
-
-## 18 / Notes — Hardware and reliability
-
-**Every GPU logged a reset on 15 December**
-
-All four B70 cards logged a compute-engine timeout on 15 December.
-The resets occurred during OCR, two transcription tests and Gemma tutoring.
-The available logs do not identify the root cause.
-
-### Resets affected several workloads on 2 December
-
-| GPU | Selected affected trial | Completed / planned |
-| ---: | --- | ---: |
-| 0 | Gemma, two replicas at 512 clients | 124/512 |
-| 0 | Transcription, FP16 batch two confirmation | 24/200 |
-| 1 | Transcription, FP16 batch two confirmation | 98/200 |
-| 2 | OCR, two workers with eight crops per batch | 11/20 |
-| 3 | Speech synthesis, split devices with FP8 cache | 11/12 |
-
-On 3 December, an initial Gemma launch failed to allocate memory.
-A smaller allocation started, then lost the device during tutoring.
-After the OMIX 0.5 change, a launch stalled and native synthesis reset.
-These attempts produced no complete rate.
-
-### Hardware and operating limits
+### System configuration
 
 The workstation has four 32 GB B70 cards, a Xeon 658X and about 60 GiB of host RAM.
 Three cards use PCIe Gen5 ×16 and one uses ×8.
 The trials changed software, card placement and workload.
 They cannot establish a hardware ranking.
 
-With long Gemma requests, an 8 GiB cache per card left at least 43.15 GiB of available host memory.
-At 12 GiB, throughput rose only 4.1% and available memory fell as low as 0.23 GiB.
-
-### 15 December · Driver events aligned with the workload
-
-| UTC | GPU | Workload | Recorded outcome | Min. RAM (GiB) |
-| --- | ---: | --- | --- | ---: |
-| 08:11:30 | 0 | Bodhan OCR | 117/1,050 images | 37.06 |
-| 08:17:13 | 1 | FP16 transcription | 164/200 clips | 53.62 |
-| 08:27:02 | 2 | Two-user Gemma | 4/10 turns | 16.30 |
-| 08:43:50 | 3 | Extended ASR | 569/894 planned | 53.50 |
-
-Available host memory is the minimum in each monitoring window.
-The first includes concurrent ASR.
-The second covers both GPU 1 trials.
-GPU 3 reported memory CAT errors during Gemma shutdown.
-No host memory kill was logged in these windows.
-
-Linux 7.2.6, Xe driver and GuC 70.72.1.
-All four reset records contained IPEHR 0x61050001.
-A common register value cannot identify a defective card or software component.
-
 **Evidence**
-b70-media-overnight-20261202/device-faults.md · intel-close-20261215-r1 · media, solo, long and tutor3 kernel logs, host memory and GPU samples.
-The run ledger records incomplete tests separately.
-
-[Back to contents](#report-contents)
-
-<a id="page-19"></a>
-
-## 19 / Notes — Conclusions and remaining evidence
-
-**What the benchmarks establish**
-
-The measurements support specific configuration choices.
-The resets prevent a reliable capacity estimate for sustained service on this workstation.
-
-### LLM · Peak batch output and tutoring are separate results
-
-Four GPUs completed 512 fixed-length requests at 697.7 output tokens/s in total, with a 132.69 s p95 first-token wait.
-The two-user tutoring result did not repeat.
-A four-user replay and a review of normal-length tutoring answers remain unverified.
-
-The earlier 2.7% graph difference came from repeated bursts on shared servers.
-Fresh server comparisons remain open.
-Host memory pressure began before the long-request load.
-Its allocation source remains unknown.
-
-### OCR · The output limit mattered more than paragraph splitting
-
-The 512-token limit reduced pooled word error across 20 unseen pages.
-At that setting, missed paragraph matches accounted for 97% of region character edits.
-Coverage across the two Bodhan trials reached 199 distinct images of 1,050.
-Full-set accuracy remains unknown.
-
-### TTS · Decoder speed improved, but playback still failed
-
-The GPU processed the same 154 decoder calls faster than the CPU.
-That control excluded language-model generation.
-The four-card service missed the playback target on all 192 attempts.
-The transcription check covered every valid waveform.
-It cannot measure listener preference.
-
-### ASR · Short tests overstated sustained reliability
-
-The two passing trials completed 400 clips at a combined client rate of 23.92 to 24.13 audio s/s per run.
-The longer trial failed.
-A successful repeat requires all 894 responses, p95 at or below 2 s and no reset.
-
-The 15 December session ended after the fourth card reset.
-The report excludes interrupted runs from throughput comparisons.
-The results apply to the tested software, workload and host configuration.
-
-**Evidence**
-15 December · The [Intel run ledger](intel-runs.csv) lists scored samples and failed attempts.
+Intel Arc Pro B70 · Linux 7.2.6 with the Xe driver and GuC 70.72.1.
+The [Intel run ledger](intel-runs.csv) contains trial results.
 The hardware plots use the [telemetry samples](intel-telemetry.csv).
-No model, firmware or driver fix was tested.
 
 [Back to contents](#report-contents)

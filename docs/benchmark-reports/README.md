@@ -10,7 +10,7 @@ Use the footer to switch between LLM, OCR, TTS and ASR or return to the contents
 | --- | --- | --- | --- |
 | [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December 2026 | On one L40S, graph execution raised aggregate Gemma throughput from 103.3 to 237.4 output tokens/s on 32 short requests. | At two clients, batching increased transcription throughput by 56% while word error held at 14.81%. |
 | [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
-| [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 15 December 2026 | Two of three isolated transcription launches passed. The longer trial stopped after 569 of 894 planned requests. | All four GPUs logged resets across workloads. The results do not establish sustained capacity. |
+| [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 15 December 2026 | Four GPUs raised Gemma throughput by 46% over two at 128 clients. The peak was 697.7 output tokens/s at 512 clients. | At peak throughput, p95 time to first token reached 132.69 s. Resets on all four cards limited sustained service. |
 
 ## How to read throughput in all three reports
 
@@ -31,15 +31,15 @@ Read it with the first-token wait.
 Clients can spend time waiting in a queue or waiting for the first token.
 Dividing total throughput by the client count cannot recover the measured stream speed.
 
-The tutoring tables show both rates on [Adani page 2](adani-l40s.pdf#page=2), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 4](intel-b70.pdf#page=4).
+The tutoring tables show both rates on [Adani page 2](adani-l40s.pdf#page=2), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 5](intel-b70.pdf#page=5).
 The workloads differ in prompt length, output length and history settings.
 
 ## How to check an Intel result
 
-The [Intel run ledger](intel-runs.csv) contains 48 rows for the December checks and their comparison runs.
+The [Intel run ledger](intel-runs.csv) contains 63 rows grouped by workload.
+Use `measurement_date` and `source` to identify a run.
 The 15 December sources are relative to `intel-close-20261215-r1`.
-The other sources identify earlier result directories.
-The ledger contains aggregate measurements only.
+The speech quality check used saved recordings, so its date refers to scoring.
 
 - Read `planned` as the number targeted for fixed workloads and the number issued for timed tutoring runs.
   An interrupted trial can include work that never started.
@@ -49,8 +49,13 @@ The ledger contains aggregate measurements only.
   For TTS, `p95_first_s` measures the delay until speech was audible.
   Decoder rows measure calls on re-encoded recordings and exclude generation.
 - The OCR comparisons reuse the same ten pages per language.
+  The Bodhan print score combines the 66 sampled pages with 100 distinct additional pages.
+  It excludes the 17 repeated scores.
   The TTS scoring rows summarize recordings from the playback rows.
   Do not add the counts across these comparisons.
+- The two-client FP16 batch-one comparison includes all six 200-clip trials without concurrent OCR.
+  Five passed.
+  The separate mixed workload and the 894-clip trial have different conditions.
 
 The [telemetry samples](intel-telemetry.csv) use the same elapsed time axes as the hardware plots.
 Each row represents a device sample, a server or host sample, or a marked event.
@@ -59,13 +64,13 @@ An empty field is not a zero.
 
 | Plot | Time origin | What to look for |
 | --- | --- | --- |
-| [queue · page 5](intel-b70.pdf#page=5) | Start of the first load | Compute use across four cards stayed high while the number of waiting requests grew. The KV percentage measures the reserved cache pool. |
+| [queue · page 4](intel-b70.pdf#page=4) | Start of the first load | Compute use across four cards stayed high while the number of waiting requests grew. The KV percentage measures the reserved cache pool. |
 | [gemma · page 6](intel-b70.pdf#page=6) | First device sample | Device memory rose during startup. Compare it with available host RAM and the reset marker. |
-| [reset · page 15](intel-b70.pdf#page=15) | First measured ASR request | After the reset, overall GPU utilization stayed near 100% while compute and memory traffic fell. |
+| [reset · page 14](intel-b70.pdf#page=14) | First measured ASR request | After the reset, overall GPU utilization stayed near 100% while compute and memory traffic fell. |
 
 The [OCR plot](intel-b70.pdf#page=8) uses pooled word edits and reference counts in the ledger.
 The [playback plot](intel-b70.pdf#page=11) compares p95 gaps with 341 ms of playable audio per chunk.
-The [conclusions](intel-b70.pdf#page=19) separate the measured gains from the open reliability questions.
+The [conclusions](intel-b70.pdf#page=16) separate the measured gains from the open reliability questions.
 
 ## How to check a C-DAC result
 
