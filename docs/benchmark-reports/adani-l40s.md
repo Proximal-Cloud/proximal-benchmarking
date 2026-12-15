@@ -1,8 +1,46 @@
-# Adani   /   NVIDIA L40S — inference benchmark report
+# Adani / NVIDIA L40S — inference benchmarks
 
-Proximal  ·  15 December 2026  ·  Archived results through 3 December 2026
+Proximal · 15 December 2026 · Archived tests through 3 December 2026
 
-## 01   /   Serving progress — One L40S met the target for two tutoring users
+[All reports](README.md) · [Standalone PDF](adani-l40s.pdf) · [Combined PDF](benchmark-index.pdf)
+
+<a id="contents"></a>
+
+## Executive summary
+
+One L40S met both timing limits for two tutoring users.
+At 16 clients, 395 of 400 short requests met both limits, but none of 58 tutoring turns did.
+
+| Workload | Measured result | Recommended action |
+| --- | --- | --- |
+| [LLM](#page-2) | At two users, 16 of 16 tutoring turns met both limits. At four users, 21 of 28 did. | Use two users as the reference. Check answer quality when access returns. |
+| [OCR](#page-4) | Two workers processed 0.340 pages/s on Nayana. Region character error was 47.51%. | Check missing text and repeat on mixed pages before using this rate. |
+| [TTS](#page-5) | All 24 valid BF16 streams stalled. Buffered speech started too late. | Defer live playback. Measure the time between chunks of audio. |
+| [ASR](#page-6) | Batch two raised total throughput by 56%. The repeat missed the 2 s target by 0.04 s. | Repeat with two clients and track how many clips finish on time. |
+
+Total throughput covers all clients and GPUs in one run.
+Per-stream speed excludes the wait for the first token.
+The 95th percentile (p95) describes slower requests.
+
+## Contents
+
+| Page | Section | Topic |
+| ---: | --- | --- |
+| [02](#page-2) | LLM · Large language models | [Tutoring and short requests](#page-2) |
+| [03](#page-3) | LLM · Large language models | [GPU tuning and context length](#page-3) |
+| [04](#page-4) | OCR · Optical character recognition | [Page speed and text accuracy](#page-4) |
+| [05](#page-5) | TTS · Text to speech | [Streaming and buffered playback](#page-5) |
+| [06](#page-6) | ASR · Automatic speech recognition | [Batching and latency](#page-6) |
+
+Archive only.
+Hardware access ended before this review.
+No new measurements were possible.
+
+<a id="page-2"></a>
+
+## 02 / LLM — Tutoring and short requests
+
+**One L40S met the target for two tutoring users**
 
 Gemma 4 31B completed all 142 tutoring turns on one 48 GB GPU.
 Only the two-user test met the response targets.
@@ -42,7 +80,7 @@ At 16 clients, 365.8 output tokens/s was the total for all 16 together.
 All 800 ShareGPT requests completed.
 The run did not establish maximum capacity.
 
-### What to retain
+### What to test when access returns
 
 Use the two-client result as a reference for this tutoring profile.
 Keep graph execution as the first tuning option.
@@ -54,7 +92,13 @@ The archive contains no sustained service or validated cost measurement.
 results/final-run-all-20261203/adani · socratic_gemma31b-w4.json, public_gemma31b-w4_sharegpt.json and serve_gemma31b-w4.log.
 The tuning comparison uses results/nvidia-l40s/tune-l40s-XFmk.
 
-## 02   /   Language model tuning — Graph execution more than doubled output
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-3"></a>
+
+## 03 / LLM — GPU tuning and context length
+
+**Graph execution more than doubled throughput**
 
 With the same 32 ShareGPT requests, graph execution raised the mean aggregate rate from 103.3 to 237.4 output tokens/s.
 The average of the two run-level p95 completion times fell from 69.66 to 30.75 seconds.
@@ -105,58 +149,13 @@ Exclude that configuration error from speed comparisons.
 results/nvidia-l40s · tune-l40s-XFmk/\*/result.json, nvidia-optimizations.md, gemma-measurements.csv and session-context-\*/context.json.
 The 4K client error appears in session-context-4096-TCB2/client.log.
 
-## 03   /   Speech — Batching sped up transcription by 56%
+[Back to contents](#contents) · [All reports](README.md)
 
-Across both clients, pairing clips raised total transcription throughput from 15.70 to 24.43 audio seconds per wall second.
-Word errors held steady.
-With two clips per batch, p95 was 1.96 s in the first run and 2.04 s in the repeat.
-Only the first met the two-second target.
+<a id="page-4"></a>
 
-### Four clients added delay with little gain
+## 04 / OCR — Page speed and text accuracy
 
-| Clients | Batch | Clips | Total audio s/s | p95 total (s) | On-time tasks |
-| ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | 1 | 200 | 15.75 | 1.82 | 31/41 |
-| 2 | 1 | 200 | 15.70 | 3.18 | 23/41 |
-| 2 | 2 | 200 | 24.43 | 1.96 | 30/41 |
-| 2 | 2 repeat | 200 | 25.09 | 2.04 | — |
-| 4 | 2 | 200 | 24.92 | 3.58 | 13/41 |
-
-Indic-Transcribe-Core, FP32.
-Both tables divide audio seconds across all clients by elapsed seconds.
-Every row completed the same 200 Hindi, Marathi and Kannada clips.
-Word error was 14.81% and character error was 7.62%.
-On-time tasks require correct entities within 2 s on a provisional 41-clip Hindi subset.
-A dash means unreported.
-
-At two clients, batch one with FP16 or BF16 also missed the target at 3.01 and 3.00 s p95.
-The later Hugging Face fallback processed 406 joined utterances at 16.98 audio s/wall s.
-Its 30-utterance sample had 2.08 s p95 and 13.96% word error.
-The two tests used different inputs.
-
-### A complete audio file can still stall during playback
-
-| Indic-Speak mode | Clients | Valid | Total audio s/s | p95 first audio (s) | Stalled |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| BF16 stream | 1 | 12/12 | 0.57 | 2.54 | 12 |
-| BF16 stream | 2 | 12/12 | 1.11 | 1.89 | 12 |
-| FP16 buffered | 1 | 11/12 | 0.41 | 13.64 | 0 |
-| FP8 buffered | 1 | 11/12 | 0.30 | 17.71 | 0 |
-
-Disabling TF32 in the BF16 waveform client allowed all 12 prompts to complete at two clients.
-Every stream stalled.
-Buffering avoided stalls but delayed the first sound.
-None of these requests met the 1.5 s onset and zero-stall rule.
-
-The final native run generated 315.6 seconds of audio in 693.8 seconds across 36 outputs from 12 prompts.
-This single stream ran at 0.455 times real time, below the 1.2 target.
-Measure playback gaps and time to audible output before expanding the test.
-
-**Evidence**
-results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and comparison.md.
-The 3 December suite used results/final-run-all-20261203/adani/asr.json and tts_hf.json.
-
-## 04   /   Document processing and next tests — OCR speed depended on the page set
+**OCR speed depended on the page set**
 
 Together, two workers processed 0.340 Nayana pages per second with 9.51 s p95 latency.
 The final mixed-page test took 82.70 s at p95 with two workers.
@@ -198,13 +197,126 @@ At two workers, 20 of 50 requests took longer than 15 s.
 The operator stopped the four-worker stage.
 Eight workers and batched synthesis were never measured in this suite.
 
-### Priorities if access returns
+### How to validate document processing
 
-Repeat the two-user tutoring test with scored answers and fresh server starts.
-Recheck transcription at batch two.
-For OCR, keep the page list fixed and record layout and recognition time per page.
-Preserve failed requests and report on-time completions alongside raw speed.
+Keep the page list fixed and record layout and recognition time separately.
+Report pages that finish within 15 seconds alongside total throughput.
+Check missing paragraphs against the reference pages.
 
 **Evidence**
 results/nvidia-l40s · media-measurements.csv, comparison.md and nvidia-optimizations.md.
 Final trial · results/final-run-all-20261203/adani/ocr.json and trials.tsv.
+
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-5"></a>
+
+## 05 / TTS — Streaming and buffered playback
+
+**Every valid BF16 speech stream stalled**
+
+Indic-Speak returned 12 valid waveforms at each of two loads.
+None played without interruption.
+Waiting for a complete file avoided stalls, but the first sound arrived too late for a live session.
+
+### Playback requires sound within 1.5 seconds and no stalls
+
+| Indic-Speak mode | Clients | Valid | Total audio s/s | p95 first audio (s) | Stalled |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BF16 stream | 1 | 12/12 | 0.57 | 2.54 | 12 |
+| BF16 stream | 2 | 12/12 | 1.11 | 1.89 | 12 |
+| FP16 buffered | 1 | 11/12 | 0.41 | 13.64 | 0 |
+| FP8 buffered | 1 | 11/12 | 0.30 | 17.71 | 0 |
+
+Total audio s/s divides valid audio seconds across all clients by elapsed seconds.
+The first-audio measurement records the first audio chunk.
+A listener may hear speech later.
+Each row used 12 prompts.
+
+Disabling TF32 in the BF16 waveform client allowed all 12 prompts to complete at two clients.
+Every stream stalled.
+Buffering avoided stalls but delayed the first sound.
+None of these requests met the 1.5 s onset and zero-stall rule.
+
+### Other precision settings also produced stalls
+
+| Stream mode | Clients | Issued / planned | Valid | p95 first audio (s) | Stalled |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FP16 | 1 | 12/12 | 11 | 2.23 | 11 |
+| FP16 | 2 | 6/12 | 5 | 1.73 | 5 |
+| FP8 | 1 | 12/12 | 11 | 2.61 | 11 |
+| FP8 | 2 | 10/12 | 8 | 3.12 | 8 |
+
+Both two-client trials stopped before issuing every request.
+Neither precision setting produced a usable stream.
+The first-audio values cover valid outputs only.
+
+### Single-stream generation also fell short
+
+The final native run generated 315.6 seconds of audio in 693.8 seconds across 36 outputs from 12 prompts.
+This single stream ran at 0.455 times real time, below the 1.2 target.
+Measure playback gaps and time to audible output before expanding the test.
+
+For the next test, keep the same prompts and log when each chunk reaches the playback buffer.
+Count both late starts and interruptions before increasing the client count.
+
+**Evidence**
+results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and comparison.md.
+The 3 December suite used results/final-run-all-20261203/adani/tts_hf.json.
+The extra FP16 and FP8 rows use the tts-ieee probe and two-user trials.
+
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-6"></a>
+
+## 06 / ASR — Batching and latency
+
+**Batching sped up transcription by 56%**
+
+Across both clients, pairing clips raised total transcription throughput from 15.70 to 24.43 audio seconds per wall second.
+Word errors held steady.
+With two clips per batch, p95 was 1.96 s in the first run and 2.04 s in the repeat.
+Only the first met the two-second target.
+
+### Four clients added delay with little gain
+
+| Clients | Batch | Clips | Total audio s/s | p95 total (s) | On-time tasks |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | 1 | 200 | 15.75 | 1.82 | 31/41 |
+| 2 | 1 | 200 | 15.70 | 3.18 | 23/41 |
+| 2 | 2 | 200 | 24.43 | 1.96 | 30/41 |
+| 2 | 2 repeat | 200 | 25.09 | 2.04 | — |
+| 4 | 2 | 200 | 24.92 | 3.58 | 13/41 |
+
+Indic-Transcribe-Core, FP32.
+Total audio s/s divides audio seconds across all clients by elapsed seconds.
+Every row completed the same 200 Hindi, Marathi and Kannada clips.
+Word error was 14.81% and character error was 7.62%.
+On-time tasks require correct entities within 2 s on a provisional 41-clip Hindi subset.
+A dash means unreported.
+
+### At batch one, lower precision did not meet the two-client target
+
+| Weights | Clients | Clips | Total audio s/s | p95 (s) | Word error | On-time tasks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FP32 | 2 | 200 | 15.70 | 3.18 | 14.81% | 23/41 |
+| FP16 | 2 | 200 | 16.33 | 3.01 | 14.81% | 24/41 |
+| BF16 | 2 | 200 | 16.83 | 3.00 | 14.79% | 23/41 |
+
+The same 200 clips and 41-clip task subset allow a comparison across precisions.
+The FP32 row repeats the baseline above.
+
+### A separate replay used longer recordings
+
+The later Hugging Face test processed 406 joined utterances at 16.98 audio seconds per elapsed second.
+Its 30-utterance sample had a p95 latency of 2.08 s and a 13.96% word error rate.
+Joining clips changes the input lengths and the work per request.
+
+Repeat batch two on the original 200 clips with a fresh server.
+The two p95 results were only 0.08 s apart but fell on opposite sides of the target.
+
+**Evidence**
+results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and comparison.md.
+The 3 December suite used results/final-run-all-20261203/adani/asr.json.
+
+[Back to contents](#contents) · [All reports](README.md)

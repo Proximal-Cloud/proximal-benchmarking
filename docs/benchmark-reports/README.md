@@ -2,16 +2,36 @@
 
 15 December 2026
 
-Use the PDF for review and the Markdown for edits.
-Each report covers one system.
-The workloads, software and number of active GPUs differ across systems.
-Use the comparisons within each report to select the next test.
+[Open the combined report and page index](benchmark-index.pdf)
+
+Use the first page to jump to any result across all three systems.
+Each standalone report opens with a linked executive summary and contents.
+Use the footer to switch sections.
 
 | System | Evidence | Most useful result | Next decision |
 | --- | --- | --- | --- |
 | [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December, archived | At 16 clients, 395/400 short requests and 0/58 tutoring turns met both timing limits. | Keep two tutoring users as the tested reference until access returns. |
 | [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
 | [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 11 December, including repeats | One GPU completed the same 200 clips in three launches with identical transcripts and p95 below 2 s. | Test transcription over a longer period and monitor resets. |
+
+## Page index
+
+Each link opens a page in the standalone PDF.
+If your viewer ignores page numbers, open the PDF and select a row on its contents page.
+
+| Section | Adani L40S | C-DAC A100 | Intel B70 |
+| --- | --- | --- | --- |
+| Summary | [01 Overview](adani-l40s.pdf) | [01 Overview](cdac-a100.pdf) | [01 Overview](intel-b70.pdf) |
+| LLM | [02 Tutoring and short requests](adani-l40s.pdf#page=2) | [02 Short requests and peak throughput](cdac-a100.pdf#page=2) | [02 Short requests and peak throughput](intel-b70.pdf#page=2) |
+| LLM | [03 GPU tuning and context length](adani-l40s.pdf#page=3) | [03 Tutoring and conversation history](cdac-a100.pdf#page=3) | [03 Context length and memory](intel-b70.pdf#page=3) |
+| LLM | — | [04 Gemma configuration](cdac-a100.pdf#page=4) | [04 Tutoring and request queues](intel-b70.pdf#page=4) |
+| OCR | [04 Page speed and text accuracy](adani-l40s.pdf#page=4) | [05 Page speed and text accuracy](cdac-a100.pdf#page=5) | [05 Decoding and page layout](intel-b70.pdf#page=5) |
+| OCR | — | — | [06 Multilingual page quality](intel-b70.pdf#page=6) |
+| TTS | [05 Streaming and buffered playback](adani-l40s.pdf#page=5) | [06 Generation and stream speed](cdac-a100.pdf#page=6) | [07 Streaming and buffered playback](intel-b70.pdf#page=7) |
+| TTS | — | [07 Playback and reliability](cdac-a100.pdf#page=7) | — |
+| ASR | [06 Batching and latency](adani-l40s.pdf#page=6) | [08 Concurrent transcription](cdac-a100.pdf#page=8) | [08 Batching and service latency](intel-b70.pdf#page=8) |
+| ASR | — | [09 Historical replay and scoring](cdac-a100.pdf#page=9) | [09 Multilingual speech quality](intel-b70.pdf#page=9) |
+| Notes | — | [10 Hardware and reproducibility](cdac-a100.pdf#page=10) | [10 Hardware and reliability](intel-b70.pdf#page=10) |
 
 ## How to read throughput in all three reports
 
@@ -32,7 +52,7 @@ Read it with the first-token wait.
 Clients can spend time waiting in a queue or waiting for the first token.
 Dividing total throughput by the client count cannot recover the measured stream speed.
 
-The tutoring tables show both rates on [Adani page 1](adani-l40s.pdf#page=1), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 8](intel-b70.pdf#page=8).
+The tutoring tables show both rates on [Adani page 2](adani-l40s.pdf#page=2), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 4](intel-b70.pdf#page=4).
 The workloads differ in prompt length, output length and history settings.
 
 ## How to check a C-DAC result
@@ -44,7 +64,7 @@ The December run directory is `cdac-20261215-r1`.
 The November directory is `cdac-20261105-1458`.
 The October dates come from the original measurement files, which predate the saved report.
 
-- Match the Gemma profile to the server settings on page 9.
+- Match the Gemma profile to the server settings on page 4.
   The GPU column gives the physical card IDs on cn14.
 - Read `rate` with `rate_unit` and `rate_scope`.
   The tutoring column `median_output_tok_s_per_stream` and speech column `p5_stream_speed` describe individual streams.
@@ -102,9 +122,9 @@ These changes were limited to the benchmark jobs.
 | Workload | Speed | Service check | Quality check |
 | --- | --- | --- | --- |
 | Tutoring | Output tokens/s and on-time turns/min | At least 95% of turns meet both 3 s to first token and 60 ms per output token, with fewer than 1% errors. | Score answers with normal stopping. |
-| Transcription | Input audio seconds per wall second | Check p95 against 2 s and count late clips. | Pool word and character edits and count correct entities by language. |
-| Speech synthesis | Valid output audio seconds per wall second | Measure the share audible within 1.5 s with zero stalls. | Check waveforms and score intelligibility. |
 | OCR | Complete pages/s | Require all pages to finish and check p95 against 15 s. | Score regions and whole pages separately, including missing regions. |
+| Speech synthesis | Valid output audio seconds per wall second | Measure the share audible within 1.5 s with zero stalls. | Check waveforms and score intelligibility. |
+| Transcription | Input audio seconds per wall second | Check p95 against 2 s and count late clips. | Pool word and character edits and count correct entities by language. |
 
 The [project targets](../../config/spec.yaml) and [speech playback method](../../TTS-BENCHMARK.md) define different checks for synthesis speed and listening experience.
 A historical summary can support only the checks for which it retains measurements.

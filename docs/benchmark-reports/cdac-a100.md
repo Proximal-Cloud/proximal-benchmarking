@@ -1,64 +1,49 @@
-# C-DAC Airawat   /   NVIDIA A100 — inference benchmark report
+# C-DAC Airawat / NVIDIA A100 — inference benchmarks
 
-Proximal  ·  15 December 2026  ·  28 October – 15 December 2026
+Proximal · 15 December 2026 · 28 October – 15 December 2026   /   cn14
 
-## 01   /   Results and decisions — One A100 served 16 transcription clients
+[All reports](README.md) · [Standalone PDF](cdac-a100.pdf) · [Combined PDF](benchmark-index.pdf)
 
-In two trials, all 400 requests finished inside two seconds.
-Each trial used the same 200 clips.
+<a id="contents"></a>
+
+## Executive summary
+
+One A100 transcribed every clip within two seconds at 16 clients in two trials.
 At 20 clients, 40 of 200 requests exceeded the limit.
-This is the clearest result to take into a longer service trial.
 
-### What one GPU delivered on 15 December
+| Workload | Measured result | Recommended action |
+| --- | --- | --- |
+| [LLM](#page-3) | Two users met both limits on all 24 tutoring turns across two single-GPU trials. | Check what the tutor remembers after it replaces the history with a summary. |
+| [OCR](#page-5) | Both 128-token runs finished all 20 pages in time. Character error remained at 49.10%. | Inspect long paragraphs for missing text before using the shorter limit. |
+| [TTS](#page-7) | At four clients, 22 of 24 prompts met the playback target across two servers. | Investigate the two generation failures before increasing the load. |
+| [ASR](#page-8) | At 16 clients, one GPU processed speech at 176× real time in total. The p95 was 1.53–1.58 s. | Run a longer trial with BF16 weights, batches of eight and more Kannada clips. |
 
-| Workload | Load | Measured result | Limit or qualification |
-| --- | --- | --- | --- |
-| Transcription | 16 clients | 176× real time total | p95 of 1.53 and 1.58 s |
-| Gemma short text | 16 clients | 450–453 tok/s total | 396/400 in time per trial¹ |
-| Gemma tutoring | 2 users | 24/24 turns in time | Two short-history tests |
-| Speech playback | 4 clients | 22/24 usable | Two hit the token limit |
-| Page recognition | 1 worker | 0.224–0.242 pages/s | 49.1% character error |
-
-¹ Short-request timing is an estimate.
+Total throughput covers all clients and GPUs in one run.
+Per-stream speed excludes the wait for the first token.
 The 95th percentile (p95) describes slower requests.
-Total throughput combines all clients, workers and GPUs in a run.
-It counts output tokens, audio seconds or pages per elapsed second.
-Page 3 also shows individual stream speeds.
-Separate tests shared the same host.
-Do not add the rates or treat them as a count of students.
 
-### Which results can the team use?
+## Contents
 
-For transcription, use BF16 weights and a maximum batch of eight.
-Start a longer test at 16 clients.
-Report error rates by language.
-Kannada had the highest word error rate and the fewest examples.
+| Page | Section | Topic |
+| ---: | --- | --- |
+| [02](#page-2) | LLM · Large language models | [Short requests and peak throughput](#page-2) |
+| [03](#page-3) | LLM · Large language models | [Tutoring and conversation history](#page-3) |
+| [04](#page-4) | LLM · Large language models | [Gemma configuration](#page-4) |
+| [05](#page-5) | OCR · Optical character recognition | [Page speed and text accuracy](#page-5) |
+| [06](#page-6) | TTS · Text to speech | [Generation and stream speed](#page-6) |
+| [07](#page-7) | TTS · Text to speech | [Playback and reliability](#page-7) |
+| [08](#page-8) | ASR · Automatic speech recognition | [Concurrent transcription](#page-8) |
+| [09](#page-9) | ASR · Automatic speech recognition | [Historical replay and scoring](#page-9) |
+| [10](#page-10) | Notes · Technical notes | [Hardware and reproducibility](#page-10) |
 
-Two GPUs generated a total of 788.4 tokens/s across 32 clients on short requests.
-At 64 clients, they reached 969.8 tokens/s but missed the timing target.
-Both two-user trials used a short synthetic summary on every measured turn.
-Check what the tutor remembers before adopting that policy.
+The [run ledger](cdac-runs.csv) covers 96 measured loads and quality samples.
+Tests on separate GPUs shared the same host.
 
-For speech, investigate the length failures before increasing load.
-For documents, keep the 128-token setting as a speed test.
-Check omitted text and long paragraphs before using it for student work.
+<a id="page-2"></a>
 
-### Where to find the evidence
+## 02 / LLM — Short requests and peak throughput
 
-Pages 2–3 compare Gemma loads.
-Pages 4–5 cover transcription.
-Page 6 covers documents.
-Pages 7–8 separate speech generation from playback.
-Pages 9–10 identify settings and inputs.
-The accompanying CSV lists each measured load, including missed targets.
-
-**Evidence**
-[C-DAC run ledger](cdac-runs.csv) · Fresh tests on cn14 on 15 December.
-Historical measurements from 28 October and 5 November.
-Project thresholds come from config/spec.yaml and the playback client.
-Each rate describes its own workload.
-
-## 02   /   Short requests — Two A100s reached 970 output tokens per second
+**Two GPUs reached 970 tokens/s with longer waits**
 
 Across 32 clients, two GPUs generated 788.4 output tokens/s in total and an estimated 393 of 400 requests met both timing limits.
 At 64 clients, throughput reached 969.8 but the p95 wait for the first token rose from 0.73 to 3.63 seconds.
@@ -107,9 +92,15 @@ These short bursts do not measure steady service.
 
 **Evidence**
 [C-DAC run ledger](cdac-runs.csv) · 5 November public_gemma31b-w4_sharegpt and 15 December wide16, sustained16/32/64, pair32/64, g32/64/128, repeat32 and wide32/64/128/256.
-See page 9 for profiles A–D.
+See the Gemma configuration table for profiles A–D.
 
-## 03   /   Tutoring sessions — Two tutoring users met the target on one GPU
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-3"></a>
+
+## 03 / LLM — Tutoring and conversation history
+
+**Two tutoring users met the target on one GPU**
 
 Two users met both timing targets on all 24 turns across two single-card runs.
 At four users, two cards improved the result to 24 of 28 turns, or 86%.
@@ -161,110 +152,75 @@ December used 180 s after two warmup turns per user.
 The initial client returned “unrecognized arguments: --summary-tokens 800”.
 The run copy enabled the existing summary setting as a command option.
 
+Before adopting shorter summaries, check how much of the earlier conversation the tutor retains.
+
 **Evidence**
 [C-DAC run ledger](cdac-runs.csv) · 5 November socratic_gemma31b-w4 and 15 December wide-tutor, short-tutor, dual-tutor.
 Rates count output in each timed window.
 Turn counts use requests started in the window, including those finished during drain.
 
-## 04   /   Transcription service — Sixteen clients met the two-second limit twice
+[Back to contents](#contents) · [All reports](README.md)
 
-At batch size eight, one A100 processed 2,844 seconds of speech in about 16 seconds.
-At 16 clients, the slowest clip in each run took less than two seconds.
-At 20 clients, one clip in five took longer.
+<a id="page-4"></a>
 
-### At four clients, BF16 processed more audio than FP16
+## 04 / LLM — Gemma configuration
 
-| Weights | Batch cap | Clients | Total audio s/s | p95 (s) | Late | Word error |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| BF16 | 1 | 2 | 38.4 | 1.36 | 0 | 12.43% |
-| FP16 | 4 | 4 | 68.5 | 1.32 | 0 | 12.50% |
-| BF16 | 4 | 4 | 108.9 | 0.90 | 0 | 12.54% |
-| BF16 | 4 | 4 | 105.8 | 0.95 | 0 | 12.54% |
-| BF16 | 8 | 8 | 151.3 | 1.07 | 0 | 12.52% |
-| BF16 | 8 | 8 | 177.0 | 0.94 | 0 | 12.52% |
-| BF16 | 8 | 12 | 143.8 | 1.47 | 0 | 12.54% |
-| BF16 | 8 | 16 | 176.4 | 1.58 | 0 | 12.52% |
-| BF16 | 8 | 16 | 176.1 | 1.53 | 0 | 12.52% |
-| BF16 | 8 | 20 | 164.3 | 2.16 | 40 | 12.52% |
-| BF16 | 8 | 24 | 123.5 | 4.17 | 176 | 12.54% |
+**How the four Gemma profiles differ**
 
-A warm Hugging Face server on GPU 1 waited up to 5 ms to form each batch.
-The client measured upload, queue, inference and response on the same host.
-All requests completed.
-We applied the single-clip 2 s target to each request at load.
+The December tests used the text component of Gemma 4 31B IT with the same model revision and tokenizer.
+Match the profile letter in each results table to the settings below.
 
-### Word error ranged from 10% to 18% by language
+### vLLM 0.23.0 server profiles
 
-| Language | Clips | Word edits | Words | Word error | Character error |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Hindi | 102 | 292 | 2,862 | 10.20% | 4.47% |
-| Marathi | 65 | 183 | 1,155 | 15.84% | 6.04% |
-| Kannada | 33 | 87 | 471 | 18.47% | 4.84% |
-| Pooled | 200 | 562 | 4,488 | 12.52% | 4.96% |
+| Profile | GPU IDs | TP | Context | Scheduler tokens | KV tokens | Test |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Nov | 0 | 1 | 40,960 | 2,496 | 117,762 | Archive |
+| A | 0 | 1 | 16,384 | 1,024 | 84,256 | Burst |
+| B | 0 | 1 | 40,960 | 2,496 | 101,979 | Replay and bursts |
+| C | 2 | 1 | 16,384 | 1,024 | 97,865 | Single GPU |
+| D | 0 + 1 | 2 | 16,384 | 1,024 | 300,590 | Two GPUs |
 
-The manifest combined ReadNet and FLEURS.
-Of 300 original recordings, 298 qualified as labeled mono 16 kHz PCM16 clips up to 30 s.
-A shuffle with seed 0 selected 137 ReadNet and 63 FLEURS clips.
-Both 16-client runs had the same edit counts.
+TP is the number of tensor-parallel ranks.
+Context is the per-sequence token limit.
+The scheduler limits tokens processed in one step.
+KV tokens describe engine cache capacity.
+The November server and B used the same main limits, with different cache allocations.
 
-Across eight clients, the total rate varied from 151 to 177 audio seconds per second.
-Use 16 as a tested limit for this short workload.
-Validate with longer traffic and more Kannada speech before reserving capacity.
+Gemma used quantization-aware training with symmetric INT4 weights in groups of 32 and BF16 activations.
+The Marlin kernel read compressed tensors.
+The automatic key and value cache used BF16.
+The text model had 60 layers, width 5,376, 32 attention heads, 16 key and value heads and a 1,024-token sliding window.
 
-**Evidence**
-[C-DAC run ledger](cdac-runs.csv) · 15 December served-bfloat16, served-float16, confirm4, confirm8, extra8 and boundary.
-The rows use 200 distinct clips each.
-The language breakdown uses the second 16-client trial.
+The December servers used 64 sequences, 92% GPU memory, prefix caching, chunked prefill and CUDA graphs.
+D spanned two CPU sockets.
+The first run stalled in warmup with zero tokens.
+The log reported “No available shared memory broadcast block found in 60 seconds”.
+The retry disabled custom all-reduce and direct GPU peer transfers.
 
-## 05   /   Transcription replay — The speech replay came within 0.5% of November
+### How to interpret the short-request test
 
-The 15 December replay processed 8,835 seconds of speech in 174.4 seconds.
-Its 50.67× rate was within 0.5% of 5 November.
-The reported word error changed when the client changed which 30 utterances it scored.
+The vLLM client used the OpenAI completions endpoint, ShareGPT V3 cleaned split, prompts up to 1,024 tokens, seed 0 and temperature 0.
+It warmed up with 16 requests and sent requests up to the client limit with no rate limit.
+It ignored early stops to match the reference output lengths.
 
-### Batch one on the same 406 joined utterances
-
-| Trial | GPU | Audio (s) | Wall (s) | Single stream (audio s/s) | p95 sample (s) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 28 Oct | 2 | 8,835 | 169.9 | 52.00 | 1.15 |
-| 5 Nov | 2 | 8,835 | 173.7 | 50.87 | 1.19 |
-| 15 Dec | 1 | 8,835 | 174.4 | 50.67 | 1.24 |
-
-The December replay used Indic-Transcribe-Core with the Hugging Face CUDA loader and BF16 weights.
-Throughput covers the entire set.
-Latency and text quality cover 30 utterances.
-The archive matches the first 30 Hindi utterances.
-The last date used a seeded shuffle.
-
-ReadNet supplied 100 Hindi and 100 Marathi recordings.
-The FLEURS test split supplied 50 each in Hindi and Kannada.
-The client used each language list twice, joined clips with 0.4 seconds of silence and targeted 20 seconds per utterance.
-Audio duration includes reuse and silence.
-
-### The choice of clips affects the error rate
-
-| Trial | Sample | p95 (s) | Word error | Character error |
-| --- | --- | ---: | ---: | ---: |
-| 28 Oct | First 30 | 1.15 | 10.78% | 5.26% |
-| 5 Nov | First 30 | 1.19 | 10.78% | 5.26% |
-| 15 Dec | Shuffle | 1.24 | 13.29% | 6.18% |
-| 15 Dec replay | First 30 | 1.13 | 10.78% | 5.26% |
-| 15 Dec replay | Shuffle | 0.74 | 13.29% | 6.18% |
-
-The shuffle used seed 0 and selected 17 Hindi, nine Marathi and four Kannada utterances.
-The scorer normalized Unicode and case, removed punctuation and excluded spaces from character counts.
-It divided total edits by reference length.
-
-This replay measures local calls on joined audio.
-The service tests on the preceding page timed individual uploads, queue delay and responses.
-The two rates answer different questions.
+At 16 clients on B, 18 of 400 outputs contained only whitespace or were empty.
+At 32 on D the count was 19.
+On C, 32 simultaneous addition questions with normal stopping returned 32 exact answers.
+The chat client used seed 0, temperature 0 and a 64-token limit.
+This small check cannot establish tutoring quality.
 
 **Evidence**
-[C-DAC run ledger](cdac-runs.csv) · asr.json from 28 October and 5 November, asr-full.json and matched.json from 15 December.
-Input hashes matched the saved November utterances.
-The older test fixture rounded the recording duration.
+[C-DAC run ledger](cdac-runs.csv) · Server startup records for gemma-server, wide-server, final-server and pair-server.
+The archive contains the November startup log.
+KV capacities come from runtime logs and can vary at launch.
 
-## 06   /   Document recognition — The p95 page time fell 77% with a shorter limit
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-5"></a>
+
+## 05 / OCR — Page speed and text accuracy
+
+**The p95 page time fell 77% with a shorter limit**
 
 At 128 output tokens per crop, all 20 pages finished within 15 seconds on two separate runs.
 The p95 fell from 33.45 to 7.58 seconds on the same card.
@@ -314,7 +270,13 @@ That run tested a different load.
 5 November ocr.
 The score uses bench/ocr_workload.py and the OmniDocBench annotations matched to the image hashes.
 
-## 07   /   Speech generation — Token throughput overstates playback capacity
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-6"></a>
+
+## 06 / TTS — Generation and stream speed
+
+**Token throughput overstates playback capacity**
 
 Across 16 clients, the speech model produced enough tokens for 22.11 seconds of estimated audio per second in total.
 The test stopped before waveform decoding.
@@ -362,7 +324,13 @@ native and lm16 from 15 December.
 The default prompts are in bench/tts_texts.py.
 The 1.2× speed target comes from config/spec.yaml.
 
-## 08   /   Speech playback — The playback result varied across servers
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-7"></a>
+
+## 07 / TTS — Playback and reliability
+
+**The playback result varied across servers**
 
 Four clients received usable audio for all 12 prompts in the first half-second buffer trial.
 A fresh server delivered 10 of 12 at both four and eight clients.
@@ -413,57 +381,123 @@ SNAC and Vocos ran on the same GPU.
 One pass includes 12 prompts.
 Times are relative to scheduled request starts and cover valid audio only.
 
-## 09   /   Gemma configuration — Which settings produced each result?
+[Back to contents](#contents) · [All reports](README.md)
 
-The tests used the text component of Gemma 4 31B IT.
-The 15 December runs used one model revision and tokenizer.
-The tables on pages 2 and 3 identify each server by the profile below.
+<a id="page-8"></a>
 
-### vLLM 0.23.0 server profiles
+## 08 / ASR — Concurrent transcription
 
-| Profile | GPU IDs | TP | Context | Scheduler tokens | KV tokens | Test |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Nov | 0 | 1 | 40,960 | 2,496 | 117,762 | Archive |
-| A | 0 | 1 | 16,384 | 1,024 | 84,256 | Burst |
-| B | 0 | 1 | 40,960 | 2,496 | 101,979 | Replay and bursts |
-| C | 2 | 1 | 16,384 | 1,024 | 97,865 | Single GPU |
-| D | 0 + 1 | 2 | 16,384 | 1,024 | 300,590 | Two GPUs |
+**Sixteen clients met the two-second limit twice**
 
-TP is the number of tensor-parallel ranks.
-Context is the per-sequence token limit.
-The scheduler limits tokens processed in one step.
-KV tokens describe engine cache capacity.
-The November server and B used the same main limits, with different cache allocations.
+At batch size eight, one A100 processed 2,844 seconds of speech in about 16 seconds.
+At 16 clients, the slowest clip in each run took less than two seconds.
+At 20 clients, one clip in five took longer.
 
-Gemma used quantization-aware training with symmetric INT4 weights in groups of 32 and BF16 activations.
-The Marlin kernel read compressed tensors.
-The automatic key and value cache used BF16.
-The text model had 60 layers, width 5,376, 32 attention heads, 16 key and value heads and a 1,024-token sliding window.
+### At four clients, BF16 processed more audio than FP16
 
-The December servers used 64 sequences, 92% GPU memory, prefix caching, chunked prefill and CUDA graphs.
-D spanned two CPU sockets.
-The first run stalled in warmup with zero tokens.
-The log reported “No available shared memory broadcast block found in 60 seconds”.
-The retry disabled custom all-reduce and direct GPU peer transfers.
+| Weights | Batch cap | Clients | Total audio s/s | p95 (s) | Late | Word error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| BF16 | 1 | 2 | 38.4 | 1.36 | 0 | 12.43% |
+| FP16 | 4 | 4 | 68.5 | 1.32 | 0 | 12.50% |
+| BF16 | 4 | 4 | 108.9 | 0.90 | 0 | 12.54% |
+| BF16 | 4 | 4 | 105.8 | 0.95 | 0 | 12.54% |
+| BF16 | 8 | 8 | 151.3 | 1.07 | 0 | 12.52% |
+| BF16 | 8 | 8 | 177.0 | 0.94 | 0 | 12.52% |
+| BF16 | 8 | 12 | 143.8 | 1.47 | 0 | 12.54% |
+| BF16 | 8 | 16 | 176.4 | 1.58 | 0 | 12.52% |
+| BF16 | 8 | 16 | 176.1 | 1.53 | 0 | 12.52% |
+| BF16 | 8 | 20 | 164.3 | 2.16 | 40 | 12.52% |
+| BF16 | 8 | 24 | 123.5 | 4.17 | 176 | 12.54% |
 
-### How to interpret the short-request test
+A warm Hugging Face server on GPU 1 waited up to 5 ms to form each batch.
+The client measured upload, queue, inference and response on the same host.
+All requests completed.
+We applied the single-clip 2 s target to each request at load.
 
-The vLLM client used the OpenAI completions endpoint, ShareGPT V3 cleaned split, prompts up to 1,024 tokens, seed 0 and temperature 0.
-It warmed up with 16 requests and sent requests up to the client limit with no rate limit.
-It ignored early stops to match the reference output lengths.
+### Word error ranged from 10% to 18% by language
 
-At 16 clients on B, 18 of 400 outputs contained only whitespace or were empty.
-At 32 on D the count was 19.
-On C, 32 simultaneous addition questions with normal stopping returned 32 exact answers.
-The chat client used seed 0, temperature 0 and a 64-token limit.
-This small check cannot establish tutoring quality.
+| Language | Clips | Word edits | Words | Word error | Character error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hindi | 102 | 292 | 2,862 | 10.20% | 4.47% |
+| Marathi | 65 | 183 | 1,155 | 15.84% | 6.04% |
+| Kannada | 33 | 87 | 471 | 18.47% | 4.84% |
+| Pooled | 200 | 562 | 4,488 | 12.52% | 4.96% |
+
+The manifest combined ReadNet and FLEURS.
+Of 300 original recordings, 298 qualified as labeled mono 16 kHz PCM16 clips up to 30 s.
+A shuffle with seed 0 selected 137 ReadNet and 63 FLEURS clips.
+Both 16-client runs had the same edit counts.
+
+Across eight clients, the total rate varied from 151 to 177 audio seconds per second.
+Use 16 as a tested limit for this short workload.
+Validate with longer traffic and more Kannada speech before reserving capacity.
 
 **Evidence**
-[C-DAC run ledger](cdac-runs.csv) · Server startup records for gemma-server, wide-server, final-server and pair-server.
-The archive contains the November startup log.
-KV capacities come from runtime logs and can vary at launch.
+[C-DAC run ledger](cdac-runs.csv) · 15 December served-bfloat16, served-float16, confirm4, confirm8, extra8 and boundary.
+The rows use 200 distinct clips each.
+The language breakdown uses the second 16-client trial.
 
-## 10   /   Reproduction notes — Three A100 cards shared one host
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-9"></a>
+
+## 09 / ASR — Historical replay and scoring
+
+**The speech replay came within 0.5% of November**
+
+The 15 December replay processed 8,835 seconds of speech in 174.4 seconds.
+Its 50.67× rate was within 0.5% of 5 November.
+The reported word error changed when the client changed which 30 utterances it scored.
+
+### Batch one on the same 406 joined utterances
+
+| Trial | GPU | Audio (s) | Wall (s) | Single stream (audio s/s) | p95 sample (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 28 Oct | 2 | 8,835 | 169.9 | 52.00 | 1.15 |
+| 5 Nov | 2 | 8,835 | 173.7 | 50.87 | 1.19 |
+| 15 Dec | 1 | 8,835 | 174.4 | 50.67 | 1.24 |
+
+The December replay used Indic-Transcribe-Core with the Hugging Face CUDA loader and BF16 weights.
+Throughput covers the entire set.
+Latency and text quality cover 30 utterances.
+The archive matches the first 30 Hindi utterances.
+The last date used a seeded shuffle.
+
+ReadNet supplied 100 Hindi and 100 Marathi recordings.
+The FLEURS test split supplied 50 each in Hindi and Kannada.
+The client used each language list twice, joined clips with 0.4 seconds of silence and targeted 20 seconds per utterance.
+Audio duration includes reuse and silence.
+
+### The choice of clips affects the error rate
+
+| Trial | Sample | p95 (s) | Word error | Character error |
+| --- | --- | ---: | ---: | ---: |
+| 28 Oct | First 30 | 1.15 | 10.78% | 5.26% |
+| 5 Nov | First 30 | 1.19 | 10.78% | 5.26% |
+| 15 Dec | Shuffle | 1.24 | 13.29% | 6.18% |
+| 15 Dec replay | First 30 | 1.13 | 10.78% | 5.26% |
+| 15 Dec replay | Shuffle | 0.74 | 13.29% | 6.18% |
+
+The shuffle used seed 0 and selected 17 Hindi, nine Marathi and four Kannada utterances.
+The scorer normalized Unicode and case, removed punctuation and excluded spaces from character counts.
+It divided total edits by reference length.
+
+This replay measures local calls on joined audio.
+The service tests on the preceding page timed individual uploads, queue delay and responses.
+The two rates answer different questions.
+
+**Evidence**
+[C-DAC run ledger](cdac-runs.csv) · asr.json from 28 October and 5 November, asr-full.json and matched.json from 15 December.
+Input hashes matched the saved November utterances.
+The older test fixture rounded the recording duration.
+
+[Back to contents](#contents) · [All reports](README.md)
+
+<a id="page-10"></a>
+
+## 10 / Notes — Hardware and reproducibility
+
+**Three A100 cards shared one host**
 
 On Airawat node cn14, tests could run at the same time on separate GPUs.
 Each rate applies to one deployment.
@@ -510,3 +544,5 @@ No input recordings, pages or transcripts are included.
 Code from 18fcab1, with a local summary length option.
 The archive uses the October results folder and cdac-20261105-1458.
 Revision prefixes identify the cached checkpoints.
+
+[Back to contents](#contents) · [All reports](README.md)
