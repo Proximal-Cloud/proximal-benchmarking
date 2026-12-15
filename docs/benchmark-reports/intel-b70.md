@@ -816,11 +816,32 @@ The hardware plots use the [telemetry samples](intel-telemetry.csv).
 
 **Xe compute engine resets on all four B70s**
 
-On intel-proximal, the Xe driver logged a compute engine reset and a timed-out job in each case on page 16.
-The kernel logs and GPU samples remain available.
-We found no saved device dumps for those four events.
+The archive on intel-proximal covers 23 resets.
+It pairs 19 distinct Xe dumps with kernel logs.
+The four cases on page 16 have kernel logs and GPU samples only.
 
-### 15 December 2026  /  Files for the four resets on page 16
+### Intel support archive on intel-proximal
+
+```text
+/root/proximal-benchmarking/results/b70-resets-20261215/b70-resets-20261215.tar.gz
+```
+
+An authorized operator can retrieve the archive.
+Use index.csv to find each case by UTC time, GPU, PCI address or job ID.
+Check the extracted files with SHA256SUMS.
+
+### Recommended ticket example  /  Qwen3 4B on GPU 1
+
+```text
+cases/20261210-115743-gpu1/
+```
+
+Compare xe.gz, kernel.log and xpu.csv.
+The reset occurred at 11:57:43 UTC on 10 December.
+The process reported device loss at 11:57:44 UTC.
+See engine-error.log and reset-memory.png.
+
+### 15 December 2026  /  Original files for the four resets on page 16
 
 ```text
 /root/proximal-benchmarking/results/intel-close-20261215-r1/
@@ -833,19 +854,14 @@ We found no saved device dumps for those four events.
 | 2 | Gemma | 08:27:02.558646 | 0000:90:00.0 | tutor3.kernel | tutor3.csv |
 | 3 | Extended ASR | 08:43:50.711814 | 0000:a6:00.0 | long.kernel | long.csv |
 
-In each log, find “Engine reset” and “Timedout job” for engine_class=ccs.
-The driver reported a temporary dump at /sys/class/drm/cardN/device/devcoredump/data.
-GPU 0 used card1, GPU 1 used card2, GPU 2 used card3 and GPU 3 used card4.
-Those dumps are no longer available.
+The temporary Xe dumps at /sys/class/drm/cardN/device/devcoredump/data are gone.
+GPUs 0, 1, 2 and 3 used card1, card2, card3 and card4 respectively.
 
-### How to check the ASR failure on GPU 1
+For page 14, compare solo.kernel line 15 with DeviceId 1 in solo.csv.
+At 08:17:15.333 UTC, copy activity was 99.99%, compute was 0% and memory bandwidth use was 0.04%.
+See asr3/summary.json for counts.
 
-Open solo.kernel at line 15 and filter solo.csv to DeviceId 1.
-At 08:17:15.333 UTC, the copy engine reported 99.99% activity, compute reported 0% and memory bandwidth use was 0.04%.
-The run returned 164 of 200 transcripts.
-See asr3/summary.json for the request counts and page 14 for the chart.
-
-### Saved Xe device dumps from separate runs
+### Five examples from the archive  /  Original dump locations
 
 ```text
 /root/proximal-benchmarking/results/
@@ -862,19 +878,9 @@ See asr3/summary.json for the request counts and page 14 for the chart.
 Each dump has a matching log in the same directory.
 Use kernel-errors.log for GPU 0, kernel-utc.log for GPU 1, kernel.log for both GPU 2 cases and kernel-window.log for GPU 3.
 
-### Recommended files for the Intel ticket
-
-```text
-/root/proximal-benchmarking/results/xpu-telemetry-XlRsCg/
-```
-
-Use card2-xe.txt.gz, kernel-utc.log and xpu.csv together.
-All three cover the Qwen3 reset on GPU 1.
-An authorized operator on intel-proximal can retrieve the files.
-
 **Evidence**
-Verified on intel-proximal, 15 December 2026 · Linux 7.2.6-070206-generic, Xe, GuC 70.72.1.
-Each compressed dump passed gzip validation.
-Its process ID, job sequence number and GuC ID matched the kernel log.
+Linux 7.2.6-070206-generic, Xe, GuC 70.72.1.
+Dump time, process ID, job sequence and GuC ID matched each kernel event.
+SHA-256 checks passed for the archive and its files.
 
 [Back to contents](#report-contents)
