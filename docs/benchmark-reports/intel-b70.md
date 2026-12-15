@@ -42,10 +42,11 @@ The 95th percentile (p95) describes slower requests.
 | [14](#page-14) | ASR · Automatic speech recognition | [What GPU utilization can hide](#page-14) |
 | [15](#page-15) | ASR · Automatic speech recognition | [Multilingual speech quality](#page-15) |
 | [16](#page-16) | Notes · Technical notes | [Hardware and service limits](#page-16) |
+| [17](#page-17) | Notes · Technical notes | [XPU reset logs and device dumps](#page-17) |
 
 Peak rates use completed workloads.
 Interrupted trials count toward reliability.
-See page 16 for service limits.
+See [page 16](#page-16) for service limits and [page 17](#page-17) for reset files.
 
 <a id="page-2"></a>
 
@@ -761,6 +762,8 @@ Compute reached 99.99% before two of four resets.
 GPU memory use was at most 55.9% in the last samples.
 In the long-prompt test on page 4, four GPUs averaged 99.62% compute and finished all 64 requests without a reset.
 
+[Open the reset logs and device dump locations](#page-17)
+
 ### Where the driver interrupted work
 
 | GPU | Workload | Done / total | GPU memory, GiB (%) | GPU busy | Compute | Host GiB |
@@ -783,8 +786,8 @@ Each heading gives the mean compute utilization over the ten samples before the 
 The lines overlap when the counters agree.
 Each panel shows a separate event.
 
-On every card, the second sample after the reset showed 99.99% GPU busy and 0% compute.
-The high reading can persist when work stops.
+In the second sample after each reset, GPU busy and copy activity both read 99.99%.
+Compute read 0% and memory bandwidth use was below 0.06%.
 The driver logged compute timeouts without a host memory kill.
 These samples do not establish that high utilization caused the resets.
 
@@ -794,15 +797,84 @@ These samples do not establish that high utilization caused the resets.
 xpu-smi dump --device=-1 --metrics ALL --interval 1 --date --format=csv,nounits
 ```
 
-XPU Manager recorded all four GPUs once per second.
-We matched each card to its Xe kernel event by PCI address and aligned the timestamps in UTC.
-GPU busy and compute come from utilization.gpu and utilization.compute.
-Memory use comes from memory.used and memory.total.
+XPU Manager sampled all four GPUs once per second.
+We matched PCI addresses and UTC times to Xe logs.
+GPU busy (utilization.gpu) measures the busiest engine’s active time.
+The other fields are utilization.compute, utilization.copy, memory.used and memory.total.
 
 **Evidence**
 Intel Xeon 658X, 60 GiB RAM, four 32 GB B70s (PCIe Gen5, three ×16 and one ×8).
 Linux 7.2.6 with Xe and GuC 70.72.1.
 The [Intel run ledger](intel-runs.csv) contains trial results.
 The hardware plots use the [telemetry samples](intel-telemetry.csv).
+
+[Back to contents](#report-contents)
+
+<a id="page-17"></a>
+
+## 17 / Notes — XPU reset logs and device dumps
+
+**Xe compute engine resets on all four B70s**
+
+On intel-proximal, the Xe driver logged a compute engine reset and a timed-out job in each case on page 16.
+The kernel logs and GPU samples remain available.
+We found no saved device dumps for those four events.
+
+### 15 December 2026  /  Files for the four resets on page 16
+
+```text
+/root/proximal-benchmarking/results/intel-close-20261215-r1/
+```
+
+| GPU | Workload | Reset time (UTC) | PCI address | Xe log | XPU samples |
+| --- | --- | --- | --- | --- | --- |
+| 0 | OCR | 08:11:30.397645 | 0000:0d:00.0 | media.kernel | media.csv |
+| 1 | ASR | 08:17:13.634641 | 0000:64:00.0 | solo.kernel | solo.csv |
+| 2 | Gemma | 08:27:02.558646 | 0000:90:00.0 | tutor3.kernel | tutor3.csv |
+| 3 | Extended ASR | 08:43:50.711814 | 0000:a6:00.0 | long.kernel | long.csv |
+
+In each log, find “Engine reset” and “Timedout job” for engine_class=ccs.
+The driver reported a temporary dump at /sys/class/drm/cardN/device/devcoredump/data.
+GPU 0 used card1, GPU 1 used card2, GPU 2 used card3 and GPU 3 used card4.
+Those dumps are no longer available.
+
+### How to check the ASR failure on GPU 1
+
+Open solo.kernel at line 15 and filter solo.csv to DeviceId 1.
+At 08:17:15.333 UTC, the copy engine reported 99.99% activity, compute reported 0% and memory bandwidth use was 0.04%.
+The run returned 164 of 200 transcripts.
+See asr3/summary.json for the request counts and page 14 for the chart.
+
+### Saved Xe device dumps from separate runs
+
+```text
+/root/proximal-benchmarking/results/
+```
+
+| GPU | Workload | Reset (UTC, 2026) | Dump path relative to the directory above |
+| --- | --- | --- | --- |
+| 0 | ASR | 23 Nov 15:16:03 | intel-asr.krPWqF/card1-xe.txt.gz |
+| 1 | Qwen3 4B | 10 Dec 11:57:43 | xpu-telemetry-XlRsCg/card2-xe.txt.gz |
+| 2 | Gemma 31B | 27 Nov 11:49:41 | gemma-context-ydBzOn/4096/xe-card3.dump.gz |
+| 2 | Indic-Speak | 04 Dec 13:14:14 | tts-alt-DrMlSQ/TTS/card2/xe-coredump.gz |
+| 3 | Gemma 31B | 23 Nov 14:44:46 | intel-scaler-recheck-alt.GWCwfM/card4-xe.txt.gz |
+
+Each dump has a matching log in the same directory.
+Use kernel-errors.log for GPU 0, kernel-utc.log for GPU 1, kernel.log for both GPU 2 cases and kernel-window.log for GPU 3.
+
+### Recommended files for the Intel ticket
+
+```text
+/root/proximal-benchmarking/results/xpu-telemetry-XlRsCg/
+```
+
+Use card2-xe.txt.gz, kernel-utc.log and xpu.csv together.
+All three cover the Qwen3 reset on GPU 1.
+An authorized operator on intel-proximal can retrieve the files.
+
+**Evidence**
+Verified on intel-proximal, 15 December 2026 · Linux 7.2.6-070206-generic, Xe, GuC 70.72.1.
+Each compressed dump passed gzip validation.
+Its process ID, job sequence number and GuC ID matched the kernel log.
 
 [Back to contents](#report-contents)
