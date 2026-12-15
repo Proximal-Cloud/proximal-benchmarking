@@ -10,8 +10,49 @@ Use the comparisons within each report to select the next test.
 | System | Evidence | Most useful result | Next decision |
 | --- | --- | --- | --- |
 | [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December, archived | At 16 clients, 395/400 short requests and 0/58 tutoring turns met both timing limits. | Keep two tutoring users as the tested reference until access returns. |
-| [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 29 October, three saved summaries | Batch-one transcription processed 8,832 s of audio in 169.9 s. | Rebuild the baseline with the active GPU count and per-request records. |
+| [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
 | [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 11 December, including repeats | One GPU completed the same 200 clips in three launches with identical transcripts and p95 below 2 s. | Test transcription over a longer period and monitor resets. |
+
+## How to check a C-DAC result
+
+The [C-DAC run ledger](cdac-runs.csv) contains 96 rows, one per measured load or quality sample.
+Filter by date, source and client or worker count.
+The source is the result file stem or the directory that contains the playback summary.
+The December run directory is `cdac-20261215-r1`.
+The November directory is `cdac-20261105-1458`.
+The October dates come from the original measurement files, which predate the saved report.
+
+- Match the Gemma profile to the server settings on page 9.
+  The GPU column gives the physical card IDs on cn14.
+  A rate for two GPUs covers both cards together.
+- Use `within_target` for the number of requests that met the workload test.
+  The ShareGPT client lacked complete timing records.
+  Its separate `timing_pass_estimate` uses the first-token time and subsequent token intervals.
+  Empty outputs count as completed for speed tests.
+- In tutoring tests, `completed` counts requests started during the measurement window that finished before the drain deadline.
+  Older summaries only recorded the number of turns finished in the window.
+  The December seed column gives the prompt generator seed after adding the client count.
+- Rates for speech tokens estimate audio length.
+  Playback rates count valid decoded audio.
+  The playback target requires an audible start within 1.5 s and no stalls.
+  Each trial used the same 12 prompts.
+  The two failure index columns count from zero in the [default prompt list](../../bench/tts_texts.py).
+- A blank field means the value is unavailable or does not apply.
+  Model revision prefixes identify the cached checkpoints.
+  The ledger excludes source audio, pages, prompts and generated responses.
+
+### How to reproduce the December changes
+
+Use the benchmark clients and configuration from `18fcab1`.
+The run directory on cn14 holds the launch commands, server logs, measurements and local changes.
+These changes were limited to the benchmark jobs.
+
+| Test | Observation | Settings for the completed run |
+| --- | --- | --- |
+| Transcription | One local recording failed to load with `FileNotFoundError` or `soundfile.LibsndfileError`. | Use the shared 300-recording manifest identified on page 10. |
+| Tutoring | The client returned `unrecognized arguments: --summary-tokens 800`. | Set `compact_at_tokens` to 14800 and `summary_tokens` to 800 in a copy of the Socratic profile. The run used `summary-option.patch` to expose the second setting on the command line. |
+| Gemma on two GPUs | The first attempt produced no tokens during warmup. | The successful launch used `NCCL_P2P_DISABLE=1`, `--disable-custom-all-reduce`, `--tensor-parallel-size 2` and `--distributed-executor-backend mp`. |
+| Speech playback | The default streaming trials produced no valid audio. | For rows marked `off` in `tf32_decoder`, set `NVIDIA_TF32_OVERRIDE=0` for the client and disable TF32 in PyTorch for cuDNN and CUDA matrix multiplication. The vLLM server kept its original settings. |
 
 ## How to compare the next runs
 
