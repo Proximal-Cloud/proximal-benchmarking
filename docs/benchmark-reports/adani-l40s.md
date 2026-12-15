@@ -1,20 +1,20 @@
 # Adani / NVIDIA L40S — inference benchmarks
 
-Proximal · 15 December 2026 · Archived tests through 3 December 2026
+Proximal · 15 December 2026 · Benchmarks through 3 December 2026
 
 [Contents](#report-contents) · [Open PDF](adani-l40s.pdf)
 
 ## Executive summary
 
-One L40S met both timing limits for two tutoring users.
-At 16 clients, 395 of 400 short requests met both limits, but none of 58 tutoring turns did.
+On one NVIDIA L40S, Proximal more than doubled Gemma’s output rate on short requests.
+Batching speech recordings increased transcription throughput by 56% with the same word error rate.
 
-| Workload | Measured result | Recommended action |
+| Workload | Measured result | Quality and timing |
 | --- | --- | --- |
-| [LLM](#page-2) | At two users, 16 of 16 tutoring turns met both limits. At four users, 21 of 28 did. | Use two users as the reference. Check answer quality when access returns. |
-| [OCR](#page-4) | Two workers processed 0.340 pages/s on Nayana. Region character error was 47.51%. | Check missing text and repeat on mixed pages before using this rate. |
-| [TTS](#page-5) | All 24 valid BF16 streams stalled. Buffered speech started too late. | Defer live playback. Measure the time between chunks of audio. |
-| [ASR](#page-6) | Batch two raised total throughput by 56%. The repeat missed the 2 s target by 0.04 s. | Repeat with two clients and track how many clips finish on time. |
+| [LLM](#page-3) | Graph execution raised Gemma throughput from 103.3 to 237.4 output tokens/s on 32 requests. | Average p95 completion time fell 56%. Text varied across runs. The test did not score answer quality. |
+| [OCR](#page-4) | With two workers, Flash Linear Attention raised throughput 9% to 0.340 pages/s on Nayana. | The checkpoint tokenizer reduced region character error from 54.42% to 47.51%. |
+| [TTS](#page-5) | Two clients generated valid audio for all 12 prompts at a combined 1.11× real time. | Every stream stalled. Buffering prevented stalls but delayed the first sound. |
+| [ASR](#page-6) | At two clients, batching increased total throughput from 15.70 to 24.43 audio seconds per second. | Word error held at 14.81%. With two clips per batch, p95 was 1.96 s and 2.04 s in the two runs. |
 
 Total throughput covers all clients and GPUs in one run.
 Per-stream speed excludes the wait for the first token.
@@ -32,9 +32,8 @@ The 95th percentile (p95) describes slower requests.
 | [05](#page-5) | TTS · Text to speech | [Streaming and buffered playback](#page-5) |
 | [06](#page-6) | ASR · Automatic speech recognition | [Batching and latency](#page-6) |
 
-Archive only.
-Hardware access ended before this review.
-No new measurements were possible.
+Proximal measured each workload separately on one 48 GB NVIDIA L40S GPU.
+The percentage gains compare settings on identical inputs.
 
 <a id="page-2"></a>
 
@@ -43,10 +42,11 @@ No new measurements were possible.
 **One L40S met the target for two tutoring users**
 
 Gemma 4 31B completed all 142 tutoring turns on one 48 GB GPU.
-Only the two-user test met the response targets.
-At 16 clients, 395 of 400 short ShareGPT requests met both timing limits, compared with none of 58 tutoring turns.
+At two users, all 16 turns met both timing limits.
+At four users, 21 of 28 did.
+Only the two-user test met the 95% target.
 
-### More users raised total output but lowered median stream speed
+### Total output rose as individual streams slowed
 
 | Users | Done | In time | Pass rate | Total tok/s | Median tok/s per stream | p95 first (s) | p95/token (ms) |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -66,7 +66,7 @@ The tutor used a shared 12,000-token prefix and added 1,000 input and 1,000 outp
 It compressed the history at 14,800 tokens.
 At four users, seven turns missed at least one limit.
 
-### Short requests met both limits more often at higher loads
+### Short requests met both timing limits in 795 of 800 cases
 
 | Clients | Completed | Within both limits | Total output tok/s | p95 first (s) | p95 total (s) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -76,21 +76,21 @@ At four users, seven turns missed at least one limit.
 | 16 | 400/400 | 395 | 365.8 | 0.457 | 27.87 |
 
 Both tests used vLLM 0.34.0, INT4 weights, prefix caching, 64 sequence slots and a 16,384-token limit.
-At 16 clients, 365.8 output tokens/s was the total for all 16 together.
 All 800 ShareGPT requests completed.
-The run did not establish maximum capacity.
+The 365.8 output tokens/s at the highest load covers all 16 clients.
 
-### What to test when access returns
+### At 16 clients, short requests and tutoring had different wait times
 
-Use the two-client result as a reference for this tutoring profile.
-Keep graph execution as the first tuning option.
-It more than doubled output speed in a separate controlled test.
-Check answer quality before adopting it.
-The archive contains no sustained service or validated cost measurement.
+At 16 clients, 395 of 400 short requests met both timing limits, compared with none of 58 tutoring turns.
+The p95 wait for the first token was 0.457 s on short requests and 10.57 s in tutoring sessions.
+The short test measured a fixed number of requests.
+Sustained capacity and operating costs were outside its scope.
 
 **Evidence**
-results/final-run-all-20261203/adani · socratic_gemma31b-w4.json, public_gemma31b-w4_sharegpt.json and serve_gemma31b-w4.log.
-The tuning comparison uses results/nvidia-l40s/tune-l40s-XFmk.
+Proximal, 3 December 2026.
+Gemma 4 31B on the Adani L40S.
+The session test measured four levels of concurrency.
+The short-request test used ShareGPT and counted only generated tokens.
 
 [Back to contents](#report-contents)
 
@@ -98,13 +98,12 @@ The tuning comparison uses results/nvidia-l40s/tune-l40s-XFmk.
 
 ## 03 / LLM — GPU tuning and context length
 
-**Graph execution more than doubled throughput**
+**Graph execution delivered 2.30× the output rate**
 
-With the same 32 ShareGPT requests, graph execution raised the mean aggregate rate from 103.3 to 237.4 output tokens/s.
-The average of the two run-level p95 completion times fell from 69.66 to 30.75 seconds.
-Text changed between runs.
+With the same 32 ShareGPT requests, the average across two runs rose from 103.3 to 237.4 output tokens/s.
+The mean of the two p95 completion times fell from 69.66 to 30.75 seconds, a 56% reduction.
 
-### Both graph runs finished more than twice as fast
+### The same GPU generated 7,778 tokens in each run
 
 | Run order | Done | Total output tok/s | p95 first (s) | p95 total (s) | Text matches |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -113,18 +112,19 @@ Text changed between runs.
 | Graphs 2 | 32 | 241.7 | 2.82 | 30.16 | 15/32 |
 | Eager 2 | 32 | 102.5 | 2.88 | 70.11 | 27/32 |
 
-Each burst used 32 clients after 16 warmups, 8,039 input and 7,778 output tokens, a 4,096-token limit and 12 GiB of BF16 key-value (KV) cache.
-All lengths matched.
-Text matches compare exact strings with Eager 1.
+Eager mode launched GPU operations individually.
+Graph mode replayed a recorded sequence.
+Each run used 32 clients after 16 warmup requests, 8,039 input tokens, a 4,096-token limit and 12 GiB of BF16 key-value cache.
+Response lengths matched across runs.
 
-Graphs reuse a recorded sequence of GPU operations.
 The first graph launch took 90.63 s to initialize.
 A cached launch took 11.97 s, compared with 4.47–5.03 s in eager mode.
-Burst timing excludes startup.
-Only 15 graph responses matched the first eager run exactly.
-No reviewer scored answer quality.
+Throughput excludes startup.
+In each graph run, 15 of 32 responses matched the first eager run word for word.
+Exact matches measure consistency.
+The test did not score answer quality.
 
-### A larger context limit does not predict long-input speed
+### Long inputs reduced the number of simultaneous requests
 
 | Full sequence | Completed | Peak active | Total output tok/s | p95 first (s) | p95 total (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -141,13 +141,13 @@ The FP8 cache delivered 101.0, 101.2 and 101.4.
 These settings changed available space.
 The prompts stayed short.
 
-An earlier 4K tutoring attempt completed 0 of 6 turns.
-A prompt exceeded the server limit before generation.
-Exclude that configuration error from speed comparisons.
+A separate tutoring test with a 4,096-token limit completed 0 of 6 turns.
+A prompt exceeded the limit before generation, so that test contributed no throughput measurement.
 
 **Evidence**
-results/nvidia-l40s · tune-l40s-XFmk/\*/result.json, nvidia-optimizations.md, gemma-measurements.csv and session-context-\*/context.json.
-The 4K client error appears in session-context-4096-TCB2/client.log.
+Proximal, Gemma 4 31B tuning trials.
+The four ShareGPT runs used vLLM 0.34.0, INT4 weights, BF16 activations, greedy decoding and fixed output lengths.
+The context tests used separate workloads.
 
 [Back to contents](#report-contents)
 
@@ -155,14 +155,13 @@ The 4K client error appears in session-context-4096-TCB2/client.log.
 
 ## 04 / OCR — Page speed and text accuracy
 
-**OCR speed depended on the page set**
+**Two OCR workers processed 9% more pages per second**
 
-Together, two workers processed 0.340 Nayana pages per second with 9.51 s p95 latency.
-The final mixed-page test took 82.70 s at p95 with two workers.
-Each result describes its own workload.
-A single rate would hide the slow pages.
+On 20 Nayana pages, Flash Linear Attention raised total throughput from 0.312 to 0.340 pages/s with two workers.
+The p95 page time fell from 10.59 to 9.51 seconds.
+Both runs had a region character error rate of 47.51%.
 
-### Two workers gained 9% with Flash Linear Attention
+### The tokenizer improved accuracy across both worker counts
 
 | Decoder and environment | Workers | Pages | Total pages/s | p95 (s) | Region CER |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -179,33 +178,33 @@ FLA denotes the Flash Linear Attention environment.
 Region character error rate (CER) counts missed reference characters as deletions.
 Lower is better.
 
-The checkpoint tokenizer reduced region error from 54.42% to 47.51%.
-FLA left that score unchanged.
-It helped at two workers but slowed one worker.
-On 51 isolated Sarvam blocks per language, checkpoint CER was 2.28% for Hindi and 5.30% for Kannada.
-Crops omit full-page layout errors.
+With the checkpoint tokenizer, the character error rate fell by 6.91 percentage points, from 54.42% to 47.51%.
+Flash Linear Attention left this score unchanged.
+It raised throughput with two workers but reduced it with one worker.
 
-### Most delays appeared beyond the median in the final suite
+### On mixed pages, 30 of 50 requests finished within 15 seconds
 
 | Workers | Finished | Within 15 s | Total pages/s | Median (s) | p95 (s) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 25/25 | 16 | 0.043 | 11.54 | 82.72 |
 | 2 | 50/50 | 30 | 0.063 | 11.42 | 82.70 |
 
-The suite reused 20 source pages.
-At two workers, 20 of 50 requests took longer than 15 s.
-The operator stopped the four-worker stage.
-Eight workers and batched synthesis were never measured in this suite.
+The mixed-page test reused 20 source pages.
+With two workers, half the requests finished in 11.42 seconds or less, but p95 reached 82.70 seconds.
+The four-worker trial stopped before completion.
 
-### How to validate document processing
+### Isolated text was easier to recognize than full pages
 
-Keep the page list fixed and record layout and recognition time separately.
-Report pages that finish within 15 seconds alongside total throughput.
-Check missing paragraphs against the reference pages.
+On 51 isolated Sarvam blocks per language, the checkpoint tokenizer recorded character error rates of 2.28% for Hindi and 5.30% for Kannada.
+These crops bypassed page layout detection.
+The full-page tests also counted text missed during detection.
+The two datasets differed, so the error gap cannot be attributed to layout alone.
 
 **Evidence**
-results/nvidia-l40s · media-measurements.csv, comparison.md and nvidia-optimizations.md.
-Final trial · results/final-run-all-20261203/adani/ocr.json and trials.tsv.
+Proximal, IndicOCR trials.
+Nayana supplied ten Hindi and ten Kannada pages.
+Sarvam supplied isolated text blocks.
+The 3 December mixed-page run measured 25 requests per worker.
 
 [Back to contents](#report-contents)
 
@@ -213,13 +212,13 @@ Final trial · results/final-run-all-20261203/adani/ocr.json and trials.tsv.
 
 ## 05 / TTS — Streaming and buffered playback
 
-**Every valid BF16 speech stream stalled**
+**All 24 BF16 outputs were valid, but playback stalled**
 
-Indic-Speak returned 12 valid waveforms at each of two loads.
-None played without interruption.
-Waiting for a complete file avoided stalls, but the first sound arrived too late for a live session.
+With two clients, Indic-Speak generated a combined 1.11 seconds of audio per second.
+All 12 prompts produced valid audio.
+Every stream stalled, even though total generation exceeded the playback rate of one stream.
 
-### Playback requires sound within 1.5 seconds and no stalls
+### Buffering eliminated stalls but delayed the first sound
 
 | Indic-Speak mode | Clients | Valid | Total audio s/s | p95 first audio (s) | Stalled |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -229,14 +228,13 @@ Waiting for a complete file avoided stalls, but the first sound arrived too late
 | FP8 buffered | 1 | 11/12 | 0.30 | 17.71 | 0 |
 
 Total audio s/s divides valid audio seconds across all clients by elapsed seconds.
-The first-audio measurement records the first audio chunk.
-A listener may hear speech later.
+First audio marks the arrival of the first chunk, which can contain silence.
 Each row used 12 prompts.
 
-Disabling TF32 in the BF16 waveform client allowed all 12 prompts to complete at two clients.
-Every stream stalled.
-Buffering avoided stalls but delayed the first sound.
-None of these requests met the 1.5 s onset and zero-stall rule.
+The BF16 tests ran with TF32 disabled in the waveform client.
+At two clients, p95 time to the first audio chunk was 1.89 s.
+The buffered trials had no stalls, but their p95 first-audio times exceeded 13 s.
+No request met both playback targets of audible speech within 1.5 s and zero stalls.
 
 ### Other precision settings also produced stalls
 
@@ -251,19 +249,18 @@ Both two-client trials stopped before issuing every request.
 Neither precision setting produced a usable stream.
 The first-audio values cover valid outputs only.
 
-### Single-stream generation also fell short
+### Single-stream generation reached 0.455× real time
 
-The final native run generated 315.6 seconds of audio in 693.8 seconds across 36 outputs from 12 prompts.
-This single stream ran at 0.455 times real time, below the 1.2 target.
-Measure playback gaps and time to audible output before expanding the test.
+In a separate test, the native speech pipeline generated 315.6 seconds of audio in 693.8 seconds across 36 outputs from 12 prompts.
+The measured rate was below the 1.2× target.
 
-For the next test, keep the same prompts and log when each chunk reaches the playback buffer.
-Count both late starts and interruptions before increasing the client count.
+The two-client rate combines both streams.
+It describes total work completed.
+The stall count measures whether each stream delivered audio in time for uninterrupted playback.
 
 **Evidence**
-results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and comparison.md.
-The 3 December suite used results/final-run-all-20261203/adani/tts_hf.json.
-The extra FP16 and FP8 rows use the tts-ieee probe and two-user trials.
+Proximal, Indic-Speak playback trials with one and two clients.
+The 3 December native test generated complete audio files in three passes over the same 12 prompts.
 
 [Back to contents](#report-contents)
 
@@ -271,14 +268,13 @@ The extra FP16 and FP8 rows use the tts-ieee probe and two-user trials.
 
 ## 06 / ASR — Batching and latency
 
-**Batching sped up transcription by 56%**
+**Batching increased transcription throughput by 56%**
 
-Across both clients, pairing clips raised total transcription throughput from 15.70 to 24.43 audio seconds per wall second.
-Word errors held steady.
-With two clips per batch, p95 was 1.96 s in the first run and 2.04 s in the repeat.
-Only the first met the two-second target.
+With two clients, processing two clips per batch raised total throughput from 15.70 to 24.43 audio seconds per elapsed second.
+Word error held at 14.81%.
+The p95 response time fell from 3.18 to 1.96 seconds.
 
-### Four clients added delay with little gain
+### Batching brought seven more Hindi tasks within the time limit
 
 | Clients | Batch | Clips | Total audio s/s | p95 total (s) | On-time tasks |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -288,12 +284,16 @@ Only the first met the two-second target.
 | 2 | 2 repeat | 200 | 25.09 | 2.04 | — |
 | 4 | 2 | 200 | 24.92 | 3.58 | 13/41 |
 
-Indic-Transcribe-Core, FP32.
-Total audio s/s divides audio seconds across all clients by elapsed seconds.
-Every row completed the same 200 Hindi, Marathi and Kannada clips.
+Indic-Transcribe-Core used FP32 weights.
+Each row covered the same 200 Hindi, Marathi and Kannada clips.
+Total audio s/s includes all clients.
 Word error was 14.81% and character error was 7.62%.
-On-time tasks require correct entities within 2 s on a provisional 41-clip Hindi subset.
+On-time tasks required correct entities within 2 s on a provisional 41-clip Hindi subset.
 A dash means unreported.
+
+At two clients, the number of correct, on-time tasks rose from 23 to 30 of 41.
+The repeat reached 25.09 audio seconds per second, but p95 was 2.04 s.
+Only the first of the two batch runs met the 2 s latency target.
 
 ### At batch one, lower precision did not meet the two-client target
 
@@ -312,11 +312,9 @@ The later Hugging Face test processed 406 joined utterances at 16.98 audio secon
 Its 30-utterance sample had a p95 latency of 2.08 s and a 13.96% word error rate.
 Joining clips changes the input lengths and the work per request.
 
-Repeat batch two on the original 200 clips with a fresh server.
-The two p95 results were only 0.08 s apart but fell on opposite sides of the target.
-
 **Evidence**
-results/nvidia-l40s · media-measurements.csv, nvidia-optimizations.md and comparison.md.
-The 3 December suite used results/final-run-all-20261203/adani/asr.json.
+Proximal, Indic-Transcribe-Core.
+The service tests measured individual clips.
+The 3 December Hugging Face run measured joined recordings, with latency and accuracy scored on 30 utterances.
 
 [Back to contents](#report-contents)

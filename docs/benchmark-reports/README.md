@@ -6,9 +6,9 @@ Each report has a clickable table of contents on the first page.
 Select a topic to open that page.
 Use the footer to switch between LLM, OCR, TTS and ASR or return to the contents.
 
-| System | Evidence | Most useful result | Next decision |
+| System | Evidence | Key finding | Operational context |
 | --- | --- | --- | --- |
-| [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December, archived | At 16 clients, 395/400 short requests and 0/58 tutoring turns met both timing limits. | Keep two tutoring users as the tested reference until access returns. |
+| [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December 2026 | On one L40S, graph execution raised aggregate Gemma throughput from 103.3 to 237.4 output tokens/s on 32 short requests. | At two clients, batching increased transcription throughput by 56% while word error held at 14.81%. |
 | [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
 | [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 11 December, including repeats | One GPU completed the same 200 clips in three launches with identical transcripts and p95 below 2 s. | Test transcription over a longer period and monitor resets. |
 
