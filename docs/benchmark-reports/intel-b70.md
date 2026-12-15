@@ -293,13 +293,17 @@ The vertical line marks the driver event.
 
 ## 07 / OCR — Decoding and page layout
 
-**The checkpoint decoder restored word boundaries**
+**Correct word spacing reduced OCR errors**
 
-Converting the same generated tokens with the checkpoint decoder cut Hindi word error from 99.46% to 7.55% on isolated blocks.
-On full pages, both decoders ran at 0.283 pages/s with one worker.
-Layout remained a major source of error.
+> [!NOTE]
+> **What changed**
+> The default decoder sometimes printed symbols instead of spaces.
+> Using the model’s own decoder restored spaces and fixed garbled characters without retraining.
 
-### A controlled change to the text decoder
+On isolated blocks, word error fell from 99.46% to 7.55% in Hindi and from 99.49% to 16.70% in Kannada.
+Both decoders processed full pages at 0.283 pages/s with one worker.
+
+### The same model output with two decoders
 
 | Sarvam blocks | Blocks | Processor WER | Checkpoint WER | Processor CER | Checkpoint CER |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -307,9 +311,8 @@ Layout remained a major source of error.
 | Kannada | 51 | 99.49% | 16.70% | 18.81% | 5.26% |
 
 WER and CER measure word and character error rates.
-Both decoders received identical token IDs, with 512 tokens allowed per crop.
-The checkpoint decoder restored word boundaries and byte sequences.
-These crops bypass page layout.
+The processor’s default decoder and the decoder supplied with the model checkpoint received the same token IDs.
+Each crop had a limit of 512 tokens.
 
 ### Two workers increased throughput and doubled the wait
 
