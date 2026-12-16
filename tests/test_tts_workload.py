@@ -110,6 +110,54 @@ class ArrivalTest(unittest.IsolatedAsyncioTestCase):
                 map(json.loads, (args.out / "requests.jsonl").read_text().splitlines())
             )
             self.assertGreater(rows[1]["scheduled_audible_start_s"], 0.005)
+            self.assertEqual(level["service_target_met"], 1)
+            self.assertEqual(level["live_passed"], 0)
+            self.assertAlmostEqual(
+                level["timed_end_unix"] - level["timed_start_unix"],
+                level["wall_s"],
+                places=5,
+            )
+
+    async def test_live_pass_requires_onset_playback_and_speed(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from tts_waveform import measure_level
+
+        valid = {
+            "audible_start_s": 0.5,
+            "first_audio_s": 0.4,
+            "e2e_s": 2,
+            "audio_s": 2,
+            "stall_s": 0,
+            "speed": 1,
+            "chunks": 3,
+            "after_start_speed": 1.2,
+        }
+        responses = [
+            valid,
+            {**valid, "after_start_speed": 1.1},
+            {**valid, "stall_s": 0.1},
+            {**valid, "audible_start_s": 1.6},
+        ]
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("tts_waveform.request", side_effect=responses),
+        ):
+            args = SimpleNamespace(
+                out=Path(tmp),
+                repeats=1,
+                arrival_rate=None,
+                arrival_pattern="fixed",
+                arrival_seed=1004,
+                buffer_s=0.25,
+                audible_budget_s=1.5,
+                stall_budget_s=0,
+            )
+            level = await measure_level(args, None, workload()[:4], 1, None, 1.2)
+        self.assertEqual(level["usable"], 2)
+        self.assertEqual(level["service_target_met"], 2)
+        self.assertEqual(level["live_passed"], 1)
 
 
 class ScheduleTest(unittest.TestCase):
