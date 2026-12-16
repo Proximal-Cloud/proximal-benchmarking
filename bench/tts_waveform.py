@@ -13,7 +13,14 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from pathlib import Path
 
-from common import file_sha256, GpuSampler, load_yaml, resolve_model_dir, summarize, write_result
+from common import (
+    GpuSampler,
+    file_sha256,
+    load_yaml,
+    resolve_model_dir,
+    summarize,
+    write_result,
+)
 from tts_workload import Prompt, playback, speech_onset, workload
 
 SAMPLE_RATE = 24_000
@@ -294,7 +301,14 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
     await asyncio.gather(*(worker() for _ in range(users)))
     wall = time.perf_counter() - start
     ok = [r for r in rows if "error" not in r]
+
+    def meets_speed(row):
+        speed = row["after_start_speed"]
+        return (speed if speed is not None else row["speed"]) >= margin
+
     level = {
+        "timed_start_unix": wall_start,
+        "timed_end_unix": wall_start + wall,
         "users": users,
         "planned": len(prompts) * args.repeats,
         "issued": len(rows),
@@ -311,16 +325,8 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
         ),
         "audio_s_per_s": sum(r["audio_s"] for r in ok) / wall,
         "within_margin": sum(r["speed"] >= margin for r in ok),
-        "service_target_met": sum(
-            (
-                r["after_start_speed"]
-                if r["after_start_speed"] is not None
-                else r["speed"]
-            )
-            >= margin
-            and r["stall_s"] == 0
-            for r in ok
-        ),
+        "service_target_met": sum(meets_speed(r) and r["stall_s"] == 0 for r in ok),
+        "live_passed": sum(r["usable"] and meets_speed(r) for r in ok),
         "after_start_speed": summarize(
             r["after_start_speed"] for r in ok if r["after_start_speed"] is not None
         ),
@@ -330,7 +336,7 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
             for r in ok
         ),
         "stalled": sum(r["stall_s"] > 0 for r in ok),
-        "gpu": sampler.window(wall_start, time.time()) if sampler else None,
+        "gpu": sampler.window(wall_start, wall_start + wall) if sampler else None,
         **{
             k: summarize(r[k] for r in ok)
             for k in ("first_audio_s", "e2e_s", "speed", "chunks")
