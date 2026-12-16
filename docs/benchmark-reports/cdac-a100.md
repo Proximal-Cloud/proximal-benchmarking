@@ -15,9 +15,9 @@ Speech synthesis remained less reliable.
 | Workload | Measured result | What limits the result |
 | --- | --- | --- |
 | [LLM](#page-3) | Two GPUs served 24 short sessions at 388–391 tokens/s total and 18.2 per stream. | Long prompts changed capacity. Five clients passed twice and six passed once. |
-| [OCR](#page-6) | Four workers completed all 80 page requests on time at 0.689 pages/s on one A100. | On 1,050 Bodhan images, tuning cut character error from 38.61% to 34.01%. |
+| [OCR](#page-6) | Four workers completed all 80 page requests on time at 0.689 pages/s on one A100. | On 1,050 Bodhan pages, offline character error fell from 34.01% to 20.38%. Handwriting error rose. |
 | [TTS](#page-8) | One A100 delivered 16.07 audio s/s in total at 16 clients. One of 48 clips started late. | A fresh server met every playback limit on only 36 of 48 planned requests. |
-| [ASR](#page-10) | One A100 processed 438–448 audio s/s for 44 clients. All 3,576 uploads took at most 2 s. | With other services active, 132 of 6,854 were late. Bodhan word error was 16.69%. |
+| [ASR](#page-10) | One A100 processed 438–448 audio s/s for 44 clients. All 3,576 uploads took at most 2 s. | With other services active, 132 of 6,854 were late. Bodhan word error was 16.69% with native decoding. |
 
 Total throughput covers all clients and GPUs in one run.
 Per-stream speed excludes the wait for the first token.
@@ -332,56 +332,59 @@ Extra unpaired boxes, tables and reading order fall outside this score.
 
 ## 07 / OCR — Bodhan page evaluation
 
-**The tuned parser made 38,463 fewer edits**
+**A higher token limit helped printed pages**
 
 > [!NOTE]
 > **What changed**
-> The checkpoint decoder uses the model’s own token-to-text rules.
-> We also let each region generate more tokens and doubled the crop batch.
-> The combined change reduced errors on both sources.
+> The model reads each part of a page separately.
+> A low token limit can stop it before the last line.
+> We raised the limit and kept the same model, checkpoint decoder and batch of 16 crops.
 
-On all 1,050 Bodhan images, changing the limit from 128 to 160 tokens and the crop batch from eight to 16 cut character error from 38.61% to 34.01%.
+On 1,050 pages, raising the limit from 160 to 512 tokens cut character error from 34.01% to 20.38%.
+On the 951 pages outside the pilot, it fell from 33.96% to 21.58%.
 
-### Whole pages  /  same checkpoint decoder and reference text
+### Same 99 pages and 518 crops  /  four workers on one A100
 
-| Set · cap | Pages | Empty | Char. edits | Characters | Char. error | Word error |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Printed · 128 | 500 | 3 | 304,503 | 677,678 | 44.93% | 48.67% |
-| Printed · 160 | 500 | 3 | 268,009 | 677,678 | 39.55% | 43.52% |
-| Handwriting · 128 | 550 | 0 | 18,533 | 159,021 | 11.65% | 31.30% |
-| Handwriting · 160 | 550 | 0 | 16,564 | 159,021 | 10.42% | 30.86% |
-| All pages · 128 | 1050 | 3 | 323,036 | 836,699 | 38.61% | 45.67% |
-| All pages · 160 | 1050 | 3 | 284,573 | 836,699 | 34.01% | 41.34% |
-
-We scored Markdown after normalizing Unicode and whitespace.
-Reading order, case, punctuation and spaces count.
-Empty outputs remain in the score.
-This measure differs from the English region test on page 6.
-
-### Changing the decoder alone left the error counts unchanged
-
-| Sample | Pages | Original | Checkpoint | 160 / 16 | Change (points) |
+| Tokens per crop | Crops at limit | Pages affected | Char. error | Mean (s) | p95 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Printed | 66 | 43.17% | 43.17% | 36.93% | -6.24 |
-| Handwritten | 33 | 9.63% | 9.63% | 9.63% | 0.00 |
-| Combined | 99 | 40.08% | 40.08% | 34.42% | -5.67 |
+| 160 | 62 | 40 | 34.42% | 4.18 | 8.31 |
+| 320 | 24 | 19 | 17.86% | 5.97 | 13.77 |
+| 512 | 6 | 6 | 11.16% | 6.77 | 20.42 |
 
-All three columns show character error.
-Original and Checkpoint used 128 tokens and batches of eight.
-The last column compares Checkpoint with 160 tokens and batches of 16.
-We selected three images by path hash per source and language.
+A crop at the limit had no end marker.
+Times cover local page processing, including first calls.
+The 512-token p95 exceeded 15 seconds.
+Page 6 uses a different dataset.
 
-After removing these 99 images from both full runs, character error on the other 951 fell from 38.42% to 33.96%.
+### Full pages  /  original references and unfiltered Markdown
 
-The first full run used four workers on one GPU.
-The second used four per card on three GPUs.
-We compared edit counts for identical image IDs.
-Neither test measured concurrent serving speed.
+| Source · tokens | Pages | Empty | Char. edits | Characters | Char. error | Word error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Printed · 160 | 500 | 3 | 268,009 | 677,678 | 39.55% | 43.52% |
+| Printed · 512 | 500 | 3 | 152,492 | 677,678 | 22.50% | 25.16% |
+| Handwriting · 160 | 550 | 0 | 16,564 | 159,021 | 10.42% | 30.86% |
+| Handwriting · 512 | 550 | 0 | 18,036 | 159,021 | 11.34% | 32.15% |
+| All pages · 160 | 1,050 | 3 | 284,573 | 836,699 | 34.01% | 41.34% |
+| All pages · 512 | 1,050 | 3 | 170,528 | 836,699 | 20.38% | 26.36% |
+
+Use 512 for offline print.
+Keep 160 for handwriting, where three pages with long repeats outweighed gains on ten others.
+At 128 tokens and a batch of eight, changing only the token decoder left the pilot at 40.08% character error.
+
+### Repeated characters can inflate the error rate
+
+Two Kannada pages contained long repeats in fields labelled as placeholders.
+Shortening these runs cut overall character error to 15.15%.
+Only these two scores changed.
+
+The two pages informed the filter design.
+It had no effect on 936 pages outside the pilot and error review.
+Flag long repeats for review because a real form may need a long line.
 
 **Evidence**
-[Bodhan scores](cdac-bodhan.csv) · bo-full and cap-full, plus the matched 99 and 951 image subsets.
+[Decoder trials](cdac-decoding.csv) and [Bodhan scores](cdac-bodhan.csv).
 Dataset bodhan-ai/indic-ocr-sample-data.
-Evaluator from PR #4 at f5ec619.
+The 512-token result combines the 99-page pilot with 951 other pages across three A100s.
 
 [Back to contents](#report-contents)
 
@@ -615,47 +618,46 @@ The earlier batch-one replay joined recordings with silence and measured local c
 
 ## 12 / ASR — Bodhan speech evaluation
 
-**The same model scored differently by source**
+**Beam search saved 60 word edits on 500 clips**
 
 > [!NOTE]
 > **What changed**
-> The long-form decoder handles longer recordings in parts.
-> We supplied the language for every clip.
-> This isolates transcription from automatic language selection.
+> The default decoder chooses one continuation at each step.
+> Beam search keeps three candidates before choosing the final transcript.
+> We also tried mixed writing mode and shorter audio segments separately.
 
 All 500 clips produced text.
-The model made 8,527 word edits across 51,102 reference words, for 16.69% word error.
-The largest source, DiarBench, supplied over half of the reference words.
+Native decoding made 8,527 edits in 51,102 words (16.69%).
+Beam search made 8,467 (16.57%) on the same clips.
 
 ![Word error varied by source. Svarah had 10.43% across 46 clips and MUCS had 35.01% across 32.](figures/cdac-bodhan-speech.png)
 
-### Selected language groups  /  23 codes in the complete file
+### Same 80 clips  /  three FP16 workers on one A100
 
-| Sample | Items | Empty | Word edits | Words | Word error | Char. error |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hindi | 133 | 0 | 2,888 | 19,187 | 15.05% | 7.90% |
-| Marathi | 16 | 0 | 350 | 2,383 | 14.69% | 4.21% |
-| Kannada | 16 | 0 | 106 | 350 | 30.29% | 8.95% |
-| Bengali | 32 | 0 | 647 | 1,933 | 33.47% | 27.07% |
-| Gujarati | 27 | 0 | 1,043 | 8,102 | 12.87% | 4.29% |
-| English | 46 | 0 | 477 | 4,574 | 10.43% | 6.10% |
-| All languages | 500 | 0 | 8,527 | 51,102 | 16.69% | 7.71% |
+| Decoder | Word edits | Word error | MUCS error | Mean (s) | p95 (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Native | 1,831 | 22.83% | 35.01% | 3.09 | 11.95 |
+| Three beams | 1,817 | 22.65% | 35.16% | 3.73 | 13.36 |
+| Mixed script | 1,840 | 22.94% | 34.99% | 2.51 | 10.06 |
+| Short segments | 1,847 | 23.03% | 35.13% | 2.99 | 12.48 |
 
-Hindi accounted for 19,187 words.
-The 16 Kannada recordings contained 350 words.
-Differences in recording length, subject matter and source affect these comparisons.
-The scores cannot rank language support in isolation.
+We supplied the language and tested in a fixed order on all 32 MUCS clips and 12 from each other source.
+Beam search took 21% longer per clip on average.
+Keep native decoding for live use.
 
-Indic-Transcribe-Core used FP16 on one A100 with three independent processes.
-We mapped gom to kok, normalized Unicode, removed punctuation, lowercased text and collapsed whitespace.
-This scorer includes spaces in character counts.
-It does not time network requests.
+### The same word in a different script counts as an error
+
+The MUCS references contain 743 words written entirely in Latin letters.
+None of the four settings produced a Latin letter on these clips.
+Those words account for at least 743 of the 1,194 native word edits.
+
+A word in Devanagari counts as a mismatch against the same word in Latin letters.
+An audio review is needed to separate script differences from misheard words.
+We kept the original references and scoring rules.
 
 **Evidence**
-[Bodhan scores](cdac-bodhan.csv) · bs500, dataset bodhan-ai/asr-eval-500.
-The evaluator came from PR #4 at f5ec619.
-Each item ID appeared once.
-Source and language groups overlap.
+[Decoder trials](cdac-decoding.csv) and [Bodhan scores](cdac-bodhan.csv) · bs500, dataset bodhan-ai/asr-eval-500, 23 language codes.
+The source plot uses native decoding.
 
 [Back to contents](#report-contents)
 

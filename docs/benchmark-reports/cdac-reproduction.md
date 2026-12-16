@@ -232,6 +232,124 @@ model=(/data/hf/hub/models--bodhan-ai--indic-ocr/snapshots/cd50d30*)
 python3 matched-pages.py > paired.json
 ```
 
+## Decoder trials on the same Bodhan inputs
+
+Use the [decoder ledger](cdac-decoding.csv) with pages 7 and 12.
+The models, datasets, references and scoring rules match the Bodhan runs above.
+These are offline measurements.
+The earlier serving numbers use different inputs and settings.
+
+### OCR output length and repeated text
+
+The 99 pilot pages use the same path hashes as `cap99`.
+For each limit, four processes on one A100 used the checkpoint decoder,
+a crop batch of 16, a minimum side of 256 pixels, FP32 layout and BF16 recognition.
+We enabled FLA and causal convolution.
+Only `max_new_tokens` changed between the three settings.
+We checked that the 160-token pilot reproduced every stored word and character edit count from `cap-full`.
+We ran the 512-token setting on the other 951 pages with four processes per A100 on three cards.
+The combined 512-token result uses all 1,050 unique IDs once.
+We scored complete Markdown after Unicode and whitespace normalization.
+Case, punctuation, page order and empty results affect the score.
+
+The 512-token setting reduced the edit count on 260 printed pages and increased it on 12.
+On handwriting it helped ten pages and hurt three.
+Those three pages reached the new limit without an end marker.
+Their 1,856 extra edits outweighed the 384 edits saved on the other handwritten pages.
+The recommendation to use separate limits assumes the input type is known.
+We did not benchmark an automatic classifier.
+
+- `no_eos` counts crops with no end-of-sequence token in the generated IDs.
+  `pages_no_eos` counts pages with at least one such crop.
+  This can indicate truncated text or a model that repeats itself.
+- The 17 `outliers` are the union of pages above 100% character error and the six largest character edit counts at 160 tokens.
+  We inspected these examples to investigate repeated output.
+  This selected set cannot estimate how common the problem is.
+- The experimental `guard` changes only blocks labelled `Placeholder-text`.
+  It looks for eight or more consecutive copies of a unit of one to 16 characters.
+  If the run spans at least 64 characters, it keeps two copies.
+  We rebuilt the page with the checkpoint's Markdown code and the same reading order.
+  We verified that rebuilding without this change reproduced the saved Markdown exactly.
+  The filter uses no references.
+  It can shorten a real form field, so the unfiltered score remains the main result.
+- `other` excludes the 99 pilot pages.
+  `unseen` also excludes the 17 pages inspected for repetitions, with overlaps counted once.
+  This separates the check on the output limit from the check on the filter.
+
+### Speech decoding
+
+We selected all 32 MUCS recordings and the first 12 recordings from each other source in SHA-256 order of item ID.
+The pilot gives extra weight to MUCS.
+Use the full 500 clips for the overall word error rate.
+
+All variants use FP16, supplied languages and the checkpoint's long-form repetition checks.
+We mapped `gom` to `kok`, normalized Unicode, removed punctuation, converted to lowercase and collapsed whitespace.
+The character score includes spaces.
+The native decoder prefers 25-second segments and limits each segment to 30 seconds.
+`beam` keeps three candidate transcriptions at each step with `num_beams=3`.
+`mixed` enables the checkpoint's mixed writing mode.
+`short` changes the first split to a 16-second target and 20-second limit.
+Each variant ran on the same 80 clips, in that order starting with native, with three processes on GPU 2.
+The 80 native scores matched the original `bs500` item counts.
+We tested beam search on the remaining 420 clips using three processes per A100.
+The full comparison uses the original native counts and the combined beam runs.
+
+`ref_latin` and `hyp_latin` count normalized words made entirely of ASCII letters in references and outputs.
+If the output has none, each such reference word needs at least one edit.
+This gives a lower bound on exact word mismatches.
+It cannot tell whether a speaker's word was transcribed correctly in a different script.
+
+### Read and reproduce the decoder ledger
+
+Each row combines edit counts before division.
+Use `group=all` for the pooled score.
+Source and source/language groups overlap.
+`better`, `worse`, `equal` and `edit_delta` use character edits for OCR and word edits for speech.
+A negative delta means fewer edits.
+OCR comparisons use 160 tokens as the baseline.
+Filter rows compare with the unfiltered output at the same limit.
+Speech comparisons use native decoding.
+
+`mean_s` and `p95_s` measure individual local calls, including first calls after loading the model.
+The p95 uses the nearest rank.
+The fixed speech test order can affect timings.
+Empty cells indicate that the measure was unavailable or did not apply.
+The filter replay has no inference time.
+These times exclude client queues and network overhead.
+
+After the quality runs above, use the same private replay directory on cn14.
+The additional scripts are in `diagnosis/methods.tgz` under the original run directory.
+They save predictions locally with restricted permissions.
+Only the aggregate JSON is suitable for the ledger.
+
+```bash
+umask 077
+mkdir -m 700 diagnosis
+tar -xzf "$root/diagnosis/methods.tgz"
+sha256sum --check --quiet diagnosis/methods.sha256
+bash diagnosis/run.sh 0 ocr base 4 160,0,256
+bash diagnosis/run.sh 1 ocr long 4 320,0,256
+bash diagnosis/run.sh 0 ocr max 4 512,0,256
+bash diagnosis/run.sh 1 ocr outliers 4 160,0,256
+bash diagnosis/run.sh 2 asr speech 3 native,beam,mixed,short
+mkdir -m 700 diagnosis/remaining diagnosis/remaining-voice
+for gpu in 0 1 2; do
+  bash diagnosis/card.sh "$gpu" ocr remaining 12 512,0,256 &
+done
+wait
+for gpu in 0 1 2; do
+  bash diagnosis/voice.sh "$gpu" asr remaining-voice 9 beam &
+done
+wait
+source environment.sh
+model=(/data/hf/hub/models--bodhan-ai--indic-ocr/snapshots/cd50d30*)
+PYTHONPATH="${model[0]}:$PWD/bench" "$PY" bench/decoder_metrics.py ocr asr > diagnosis/metrics.json
+```
+
+The OCR arguments after the worker count are the token limit, the disabled n-gram restriction and the minimum side.
+The commands replay the same settings in sequence.
+The original pilot ran different jobs on separate GPUs at the same time.
+
 ## Interpretation of the ledgers
 
 - `rate` always covers the entire deployment during one trial.

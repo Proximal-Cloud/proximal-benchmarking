@@ -124,6 +124,7 @@ The [tuning ledger](cdac-tuning.csv) covers 146 measured loads on 16 December.
 Use the trial name and load together to identify a measurement.
 The [reproduction guide](cdac-reproduction.md) gives the launch settings, trial names and scoring rules.
 See the [Bodhan scores](cdac-bodhan.csv) for the offline evaluation by source and language.
+The [decoder trials](cdac-decoding.csv) compare OCR output limits, repeated text in forms and four speech decoding settings on matched inputs.
 The [served ASR results](cdac-asr-languages.csv) give the edit counts for a different set of recordings.
 The [three-service test](cdac-a100.pdf#page=13) includes 209 [one-second samples](cdac-gpu.csv) per card.
 
