@@ -38,6 +38,13 @@ profiles:
     compact_at_tokens: 32000        # when the prompt would pass this, history is summarised
     summary_tokens: 1500            # the summary that replaces history (uncached)
     turns_per_student_day: 100      # = output_tokens / turn_output_tokens
+  socratic-b70-4k:
+    system_prompt_tokens: 2560
+    turn_new_input_tokens: 192
+    turn_output_tokens: 128
+    compact_at_tokens: 3328
+    summary_tokens: 256
+    turns_per_student_day: 100
 
 # Public benchmark (bench/standard_bench.py): vLLM's own `vllm bench serve`, the
 # tool behind most published vLLM throughput numbers. Same server, short prompts.
