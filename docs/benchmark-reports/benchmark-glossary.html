@@ -125,10 +125,10 @@ svg{width:100%;height:auto}
 <div class="grid"><table>
 <tr><th>Host</th><th>Installed or tested hardware</th><th>Example allocation</th></tr>
 <tr><td>Adani</td><td>NVIDIA L40S · 48 GB</td><td>One GPU for Gemma</td></tr>
-<tr><td>C-DAC cn14</td><td>3 × NVIDIA A100 · 40 GB each</td><td>Two GPUs for profile D</td></tr>
+<tr><td>C-DAC cn14</td><td>3 × NVIDIA A100 · 40 GB each</td><td>Two GPUs for Pair A or B</td></tr>
 <tr><td>Intel</td><td>4 × Arc Pro B70 · 32 GB each</td><td>Four for Gemma, one for ASR</td></tr>
 </table></div><aside>The Intel serving sweep ran one application at a time. Adding its LLM, OCR, TTS and ASR capacities would promise a combination the test never measured.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 4 and 10, I 16 and N 1</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 4 and 14, I 16 and N 1</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-4" data-group="Essentials" data-page="4"><div class="kicker">04 &nbsp; / &nbsp; Essentials</div><h2>Load and repeatability</h2><p class="lead">A comparison is easiest to interpret when the two runs differ in one setting. A new model, language mix or queue policy can change the result.</p>
 <section id="def-4-1" data-terms="Benchmark and trial Pilot Sweep"><h3>Benchmark and trial</h3> <p>A benchmark defines a task and measurement method. A trial is one attempt. A sweep repeats trials across settings or loads. A pilot checks that the method works.</p></section>
 <section id="def-4-2" data-terms="A/B test Baseline and candidate"><h3>Baseline and candidate</h3> <p>The reference configuration and the change under test. Keep inputs, output limits, device count and software versions fixed when testing one change.</p></section>
@@ -210,6 +210,7 @@ svg{width:100%;height:auto}
 <section id="def-9-4" data-terms="Automatic prefix caching Cache hit Prefix caching"><h3>Prefix caching</h3> <p>Reuse stored computation for the exact shared start of a prompt. A difference near the beginning can prevent reuse later. A hit saves prefill work. It does not supply the answer.</p></section>
 <section id="def-9-5" data-terms="Compaction Summary"><h3>Compaction</h3> <p>Replace older dialogue with a shorter summary once history reaches a threshold. This frees room for another turn. Synthetic summaries test size and timing. They cannot show if a tutor remembered a fact.</p></section>
 <section id="def-9-6" data-terms="RAG RAG and retrieval Retrieval Retrieval probe"><h3>RAG and retrieval</h3> <p>Retrieval-augmented generation adds selected source text to a prompt. The separate long-context probe asks for a record placed near the start, middle or end. Its score is separate from load timing.</p></section>
+<section id="def-9-7" data-terms="Speculative decoding"><h3>Speculative decoding</h3> <p>Propose several tokens and let the model verify them together. On C-DAC, prompt lookup cut p95 time to first token by 0.46 s. Median stream speed fell from 22.9 to 19.4 tokens/s.</p></section>
 <div class="grid"><table>
 <tr><th>Tutor setting</th><th>Adani example</th><th>Intel trial 127</th></tr>
 <tr><td>Context limit</td><td>16,384</td><td>4,096</td></tr>
@@ -217,7 +218,7 @@ svg{width:100%;height:auto}
 <tr><td>Shared instructions</td><td>About 12,000</td><td>2,560</td></tr>
 <tr><td>New input / output</td><td>1,000 / 1,000</td><td>192 / 128</td></tr>
 </table></div><aside>One C-DAC case reused about 12,032 of 13,889 input tokens. That leaves about 1,857 to process. Count cached tokens separately when estimating compute cost. C-DAC cut the summary from 1,500 to 800 tokens and the threshold from 32,000 to 14,800. Intel used a 256-token summary.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 2, C 3–4, I 3 and N 2, 7</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2, C 3–5, I 3 and N 2, 7</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-10" data-group="LLM" data-page="10"><div class="kicker">10 &nbsp; / &nbsp; LLM</div><h2>Scheduler and concurrency</h2><p class="lead">Three limits work together. The client offers work, the scheduler chooses what can run and the KV cache holds the active histories.</p>
 <section id="def-10-1" data-terms="In flight Offered load"><h3>Offered load</h3> <p>How many requests the test sends or keeps outstanding. A client may wait before its request becomes active. The peak active count is the highest observed count.</p></section>
 <section id="def-10-2" data-terms="--max-num-seqs Sequence limit Sequence slots"><h3>Sequence limit</h3> <p>The vLLM option --max-num-seqs caps the sequences scheduled together. Several launches here set 64 explicitly. Check the command for each run. The engine may admit fewer than 64 users.</p></section>
@@ -267,7 +268,7 @@ svg{width:100%;height:auto}
 <section id="def-13-2" data-terms="Pipeline parallelism PP"><h3>Pipeline parallelism</h3> <p>Place successive groups of layers on different devices. Each stage passes its output to the next. A stage may wait when too little work reaches it.</p></section>
 <section id="def-13-3" data-terms="Data parallelism Replicas"><h3>Replicas</h3> <p>Run independent model copies and route requests between them. Each copy needs weights and cache. This can reduce the space available to each request.</p></section>
 <section id="def-13-4" data-terms="All-reduce"><h3>All-reduce</h3> <p>A communication step combines partial results and gives the combined value to each rank. A custom implementation uses a specialized communication path.</p></section>
-<section id="def-13-5" data-terms="P2P Peer transfer"><h3>Peer transfer</h3> <p>Move data directly between GPUs. C-DAC profile D crossed CPU sockets. After a warmup stall, the retry disabled custom all-reduce and direct transfers together. The cause remains uncertain.</p></section>
+<section id="def-13-5" data-terms="P2P Peer transfer"><h3>Peer transfer</h3> <p>Move data directly between GPUs. C-DAC Pair A crossed CPU sockets. After a warmup stall, the retry disabled custom all-reduce and direct transfers together. The cause remains uncertain.</p></section>
 <section id="def-13-6" data-terms="Scaling efficiency"><h3>Scaling efficiency</h3> <p>Divide the rate increase factor by the resource increase factor. Going from 386.2 to 564.7 tokens/s with twice the cards gives 1.46 ÷ 2, about 73% relative efficiency.</p></section>
 <div class="grid"><table>
 <tr><th>Layout · 128 clients</th><th>Cards</th><th>Total tok/s</th><th>What changed</th></tr>
@@ -275,7 +276,7 @@ svg{width:100%;height:auto}
 <tr><td>Intel TP4</td><td>4</td><td>564.7</td><td>One larger group</td></tr>
 <tr><td>Intel two stages</td><td>4</td><td>261.3</td><td>Split layers</td></tr>
 <tr><td>Intel two copies</td><td>4</td><td>372.6</td><td>Split traffic</td></tr>
-</table></div><aside>C-DAC at 32 ShareGPT clients went from 625.3 to 788.4 total tok/s with profiles C and D. An estimated 393/400 requests passed both limits on D. At 64 clients D reached 969.8, while p95 first token rose from 0.73 to 3.63 s. The faster total missed the first-token target.</aside>
+</table></div><aside>C-DAC at 32 ShareGPT clients went from 625.3 to 788.4 total tok/s on one GPU and Pair A. An estimated 393/400 requests passed both limits on Pair A. At 64 clients Pair A reached 969.8, while p95 first token rose from 0.73 to 3.63 s. The faster total missed the first-token target.</aside>
 <footer><span><a href="#evidence">Evidence</a> · Reports C 2–4 and I 2 · compare layouts within each test</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-14" data-group="LLM" data-page="14"><div class="kicker">14 &nbsp; / &nbsp; LLM</div><h2>Timing a tutoring turn</h2><p class="lead">Imagine a 128-token answer. The first token arrives at 0.7 seconds and the response ends at 7.7 seconds. The user spends 7 seconds reading the stream as it arrives.</p>
 <section id="def-14-1" data-terms="First token TTFT"><h3>TTFT</h3> <p>Time to first token. Start the clock when the client submits the request. Queueing, prompt processing and transfer can all add to this wait. The example takes 0.7 s.</p></section>
@@ -343,7 +344,7 @@ svg{width:100%;height:auto}
 <tr><td>Intel Nayana · GPU 0</td><td>128</td><td>6.15 s</td><td>47.48%</td></tr>
 <tr><td>Intel Nayana · GPU 0</td><td>256</td><td>9.34 s</td><td>39.40%</td></tr>
 </table></div><aside>On Intel the longer cap improved CER by 8.08 percentage points and cost 3.19 s at p95. A separate BF16 test on GPU 2 reached about 0.19 pages/s. Both 100-page trials reset. Short-page timing cannot establish sustained capacity.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 4, C 5, I 8 and N 3 · 018, 022, 076, 096, 107, 117, 126, 128</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 4, C 6–7, I 8 and N 3 · 018, 022, 076, 096, 107, 117, 126, 128</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-18" data-group="TTS" data-page="18"><div class="kicker">18 &nbsp; / &nbsp; TTS</div><h2>Speech tokens and sound</h2><p class="lead">Text to speech converts written words to sound. Indic-Speak predicts audio codes. A decoder turns codes into samples that a player can send to a speaker.</p>
 <section id="def-18-1" data-terms="Indic-Speak TTS TTS generator"><h3>TTS generator</h3> <p>The model reads the prompt and emits speech tokens. Tests used six Hindi, five English and one Kannada prompt. The 2,520-token cap can cut off long answers.</p></section>
 <section id="def-18-2" data-terms="Sampling Temperature Top-k Top-p"><h3>Sampling</h3> <p>Temperature controls how strongly generation favors likely choices. Top-k keeps the k most likely choices. Top-p keeps choices up to a cumulative probability. Tests used 0.6, 50 and 0.9 respectively.</p></section>
@@ -356,7 +357,7 @@ svg{width:100%;height:auto}
 <tr><th>Same 154 calls</th><th>CPU · 1 thread</th><th>CPU · 4 threads</th><th>GPU 3</th></tr>
 <tr><td>Total decode time</td><td>55.92–57.01 s</td><td>15.38–15.70 s</td><td>0.90–1.97 s</td></tr>
 </table></div><aside>A GPU made sound conversion much faster in the replay. A listener still depends on when new tokens arrive. In the Intel streaming tests, GPU 2 ran the BF16 generator and GPU 1 ran the FP32 decoder.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 6–7, I 12 and N 4 · bench/tts_waveform.py</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 8–9, I 12 and N 4 · bench/tts_waveform.py</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-19" data-group="TTS" data-page="19"><div class="kicker">19 &nbsp; / &nbsp; TTS</div><h2>When a listener hears speech</h2><p class="lead">One measured response contained 4.608 seconds of audio. Follow its clock from the request to the last sound. The player waited for a 250 ms buffer.</p>
 <section id="def-19-1" data-terms="First audio First chunk TTFA"><h3>First chunk</h3> <p>The first decoded samples reached the client at 1.031 s. These samples may start with silence. Adani measured this event. At two clients, BF16 produced 1.11 audio s/s in total with p95 first chunk at 1.89 s. All 12 streams stalled.</p></section>
 <section id="def-19-2" data-terms="Playback start"><h3>Playback start</h3> <p>The buffer held enough audio to start the simulated player at 1.225 s. The player fills in chunks. A 250 ms target does not add exactly 250 ms to first arrival.</p></section>
@@ -409,7 +410,7 @@ svg{width:100%;height:auto}
 <tr><td>Stream · 8 clients</td><td>31/36</td><td>1.44–1.46 s</td><td>31</td><td>0</td></tr>
 <tr><td>Buffered · 8 clients</td><td>34/36</td><td>9.55–9.77 s</td><td>0</td><td>0</td></tr>
 </table></div><aside>Across the entire sweep, 320 of 367 streaming attempts were valid and all 320 stalled. At eight clients, lowering the sequence cap from 8 to 4 raised p95 onset from 1.45 to 12.28 s. Neither cap fixed the stalls.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 7, I 10–11 and N 4 · 067, 098, 105, 121, 122</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 8–9, I 10–11 and N 4 · 067, 098, 105, 121, 122</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-21" data-group="TTS" data-page="21"><div class="kicker">21 &nbsp; / &nbsp; TTS</div><h2>Speech quality and validity</h2><p class="lead">A valid audio file can arrive late, sound unnatural or say the wrong word. Keep file checks, timing, intelligibility and listening judgments separate.</p>
 <section id="def-21-1" data-terms="Finish reason Valid waveform"><h3>Valid waveform</h3> <p>The request completed and passed audio checks such as the expected finish and agreement between streamed and full decoding. Count invalid attempts in the denominator for reliability.</p></section>
 <section id="def-21-2" data-terms="Length cap Length failure"><h3>Length failure</h3> <p>Generation reached the output cap. In one Intel sample two English prompts accounted for all 27 failures. Averaging only finished prompts hides this selection effect.</p></section>
@@ -439,8 +440,8 @@ svg{width:100%;height:auto}
 <tr><td>Adani FP32</td><td>2</td><td>2</td><td>24.43</td><td>1.96 s</td></tr>
 <tr><td>Adani repeat</td><td>2</td><td>2</td><td>25.09</td><td>2.04 s</td></tr>
 <tr><td>C-DAC BF16</td><td>16</td><td>8</td><td>176.4</td><td>1.58 s</td></tr>
-</table></div><aside>Adani WER held at 14.81% in the paired comparison. The repeat crossed the timing limit. C-DAC with a 5 ms wait returned all 200 on time twice at 16 clients. At 20 clients, 40 were late.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 8, I 13 and N 5 · bench/served_asr.py</span><a href="#top">Back to search</a></footer></article>
+</table></div><aside>Adani WER held at 14.81% in the paired comparison. The repeat crossed the timing limit. At 20 C-DAC clients with a batch cap of 20, a 5 ms wait gave 116/200 on time. An 80 ms wait gave 200/200.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–11, I 13 and N 5 · bench/served_asr.py</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-23" data-group="ASR" data-page="23"><div class="kicker">23 &nbsp; / &nbsp; ASR</div><h2>Why a longer wait helped</h2><p class="lead">On Intel, 20 clients sent 894 requests in the same order in each test. One FP16 worker on GPU 3 accepted up to 20 clips. Only the batch wait changed.</p>
 <section id="def-23-1" data-terms="Queue delay Queue time"><h3>Queue time</h3> <p>Time a request spends waiting for the worker. If the worker starts with 14 clips, the next six can wait through a whole call even when they arrive a moment later.</p></section>
 <section id="def-23-2" data-terms="Service time"><h3>Service time</h3> <p>Time for the worker to process a group. A larger group can take longer per call and still return more transcripts per second.</p></section>
@@ -458,7 +459,7 @@ svg{width:100%;height:auto}
 <tr><td>WER</td><td>13.93%</td><td>13.93%</td></tr>
 </table></div><aside>Each longer test used 5,364 requests. Total throughput was 207.3–210.2 audio s/s, p95 response time was 1.86–1.89 s and WER was about 13.95%. This result applies to Hindi, Marathi and Kannada audio with supplied language labels.</aside>
 <details><summary>Check your understanding · Why did a 40 ms wait save more than a second?</summary><p>It let the first group collect the nearby uploads. The last few no longer had to wait for a whole extra GPU call. The 40 ms value is the maximum time to form the batch.</p></details>
-<footer><span><a href="#evidence">Evidence</a> · C 9, N 5 and 7 · matched trials 119 and 089, long trials 116, 129, 135</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · C 10–11, N 5 and 7 · matched trials 119 and 089, long trials 116, 129, 135</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-24" data-group="ASR" data-page="24"><div class="kicker">24 &nbsp; / &nbsp; ASR</div><h2>Word errors and task success</h2><p class="lead">A transcript can miss a single number and make the task fail. Count the values that matter to the user as well as the total word errors.</p>
 <section id="def-24-1" data-terms="Alias Entity"><h3>Entity</h3> <p>A marked value such as a name, date or amount. Reference annotations specify the text and accepted alternatives. An alias allows another spelling of the same value.</p></section>
 <section id="def-24-2" data-terms="Entity accuracy"><h3>Entity accuracy</h3> <p>Correct mentions divided by reference mentions across completed requests with marked values. Three of four values correct gives 75% even if the user needed all four.</p></section>
@@ -473,7 +474,7 @@ svg{width:100%;height:auto}
 <tr><td>MUCS</td><td>1,194</td><td>3,410</td><td>35.01%</td></tr>
 <tr><td>All five sources</td><td>8,526</td><td>51,102</td><td>16.68%</td></tr>
 </table></div><aside>MUCS had the highest error rate. The pooled row also includes Lahaja and FLEURS. DiarBench contributed the most errors because it contained more words. On Adani, batching raised on-time Hindi task success from 23/41 to 30/41 even with unchanged overall WER.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 8–9 and I 15 · ASR-QUALITY.md</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–12 and I 15 · ASR-QUALITY.md</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-25" data-group="Diagnostics" data-page="25"><div class="kicker">25 &nbsp; / &nbsp; Diagnostics</div><h2>GPU activity and memory traffic</h2><p class="lead">A device counter reports activity over a sampling interval. Compare it with completed requests, errors and driver events on the same clock.</p>
 <section id="def-25-1" data-terms="/metrics Telemetry XPU dump xpu-smi"><h3>Telemetry</h3> <p>Measurements collected while a workload runs. The Intel sampler used xpu-smi dump once per second on all cards. The service exported separate queue and cache counters at /metrics.</p></section>
 <section id="def-25-2" data-terms="Busy GPU busy GPU utilization utilization.gpu"><h3>GPU busy</h3> <p>The Intel utilization.gpu field tracks the busiest engine’s active time in the sample. A near-100% reading can occur while few useful results reach the client.</p></section>
@@ -534,11 +535,11 @@ svg{width:100%;height:auto}
 <tr><td>OCR</td><td>256 tokens · 8 crops · 1 worker</td><td>Long trials reset</td></tr>
 <tr><td>TTS</td><td>Separate generator and decoder</td><td>No live pass</td></tr>
 <tr><td>ASR</td><td>20 clips · 40 ms wait · FP16</td><td>Known language, local client</td></tr>
-</table></div><aside>Use the evidence key to trace each example. C-DAC profiles B and C each passed 12/12 tutor turns with two clients. Profile D passed 24/28 with four. Even within one site, changing GPU count and load together makes the cause of a change hard to isolate.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 2–9, I 2–17 and N 1–7 · evidence through 16 December 2026</span><a href="#top">Back to search</a></footer></article>
+</table></div><aside>Use the evidence key to trace each example. At 24 clients, two C-DAC GPUs passed 688/688 short tutoring turns. They also passed 45/45 long turns at five clients. Even within one site, changing GPU count and load together makes the cause of a change hard to isolate.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 2–14, I 2–17 and N 1–7 · evidence through 16 December 2026</span><a href="#top">Back to search</a></footer></article>
 <div id="evidence"><h2>Evidence key</h2><p>Letters identify reports and numbers identify pages. The two follow-up archives are local to the benchmark workspace under results/intel-benchmark/.</p>
 <h3>A · <a href="adani-l40s.pdf">Adani L40S</a></h3><p>Pages 2–6 cover Gemma, OCR, speech synthesis and transcription. The graph comparison uses two runs per mode.</p>
-<h3>C · <a href="cdac-a100.pdf">C-DAC Airawat A100</a></h3><p>Pages 2–4 define the four Gemma profiles. Pages 5–10 cover documents, speech and versions. See cdac-runs.csv.</p>
+<h3>C · <a href="cdac-a100.pdf">C-DAC Airawat A100</a></h3><p>Pages 2–5 cover Gemma, 6–7 OCR, 8–9 TTS and 10–12 ASR. Pages 13–14 cover the node. See cdac-tuning.csv and cdac-runs.csv.</p>
 <h3>I · <a href="intel-b70.pdf">Intel Arc Pro B70</a></h3><p>Pages 2–6 cover model serving, 7–15 cover OCR and speech, and 16–17 cover resets. See intel-runs.csv and intel-telemetry.csv.</p>
 <h3>N · Intel serving tests</h3><p>The 16 December follow-up contains 140 trials. Trial numbers refer to trial-results.csv in the local archive b70-night-20261215-yySiRK. The report is intel-b70-serving-capacity.pdf.</p>
 <h3>S · Sequence cap test</h3><p>The local archive b70-seq-limit-BkQoeGeu contains sequence-results.csv. Filter for 8,192 input tokens to reproduce the table on page 10.</p>

@@ -138,7 +138,7 @@ All total rates combine the clients and GPUs used in one run.
 
 **S**
 
-[Sample parity](#def-18-6) · [Sample rate](#def-18-4) · [Sampling](#def-18-2) · [Sarvam](#def-15-7) · [Saturation](#def-23-4) · [Scalar read guard](#def-8-5) · [Scale granularity](#def-8-2) · [Scaling efficiency](#def-13-6) · [Sequence limit](#def-10-2) · [Sequence slots](#def-10-2) · [Served latency](#def-22-5) · [Service level objective](#def-5-5) · [Service time](#def-23-2) · [SHA](#def-4-4) · [Shared quantization](#def-8-4) · [ShareGPT](#def-6-7) · [Shuffle](#def-4-3) · [Sliding window](#def-6-5) · [SLO](#def-5-5) · [SNAC and Vocos](#def-18-3) · [Socratic tutor](#def-6-7) · [Speedup and change](#def-5-7) · [Split gaps](#def-15-6) · [Stall](#def-19-5) · [Startup buffer](#def-20-3) · [Stream interval](#def-20-1) · [Stream rate](#def-14-4) · [Stream tok/s](#def-14-4) · [Streaming](#def-20-1) · [Student-day](#def-27-3) · [Substitution](#def-16-3) · [Summary](#def-9-5) · [Swap](#def-11-3) · [Sweep](#def-4-1)
+[Sample parity](#def-18-6) · [Sample rate](#def-18-4) · [Sampling](#def-18-2) · [Sarvam](#def-15-7) · [Saturation](#def-23-4) · [Scalar read guard](#def-8-5) · [Scale granularity](#def-8-2) · [Scaling efficiency](#def-13-6) · [Sequence limit](#def-10-2) · [Sequence slots](#def-10-2) · [Served latency](#def-22-5) · [Service level objective](#def-5-5) · [Service time](#def-23-2) · [SHA](#def-4-4) · [Shared quantization](#def-8-4) · [ShareGPT](#def-6-7) · [Shuffle](#def-4-3) · [Sliding window](#def-6-5) · [SLO](#def-5-5) · [SNAC and Vocos](#def-18-3) · [Socratic tutor](#def-6-7) · [Speculative decoding](#def-9-7) · [Speedup and change](#def-5-7) · [Split gaps](#def-15-6) · [Stall](#def-19-5) · [Startup buffer](#def-20-3) · [Stream interval](#def-20-1) · [Stream rate](#def-14-4) · [Stream tok/s](#def-14-4) · [Streaming](#def-20-1) · [Student-day](#def-27-3) · [Substitution](#def-16-3) · [Summary](#def-9-5) · [Swap](#def-11-3) · [Sweep](#def-4-1)
 
 **T**
 
@@ -302,13 +302,13 @@ The A100 tests used whole cards with this feature off.
 | Host | Installed or tested hardware | Example allocation |
 | --- | --- | --- |
 | Adani | NVIDIA L40S · 48 GB | One GPU for Gemma |
-| C-DAC cn14 | 3 × NVIDIA A100 · 40 GB each | Two GPUs for profile D |
+| C-DAC cn14 | 3 × NVIDIA A100 · 40 GB each | Two GPUs for Pair A or B |
 | Intel | 4 × Arc Pro B70 · 32 GB each | Four for Gemma, one for ASR |
 
 > The Intel serving sweep ran one application at a time.
 > Adding its LLM, OCR, TTS and ASR capacities would promise a combination the test never measured.
 
-[Evidence](#evidence) · Reports A 2–6, C 4 and 10, I 16 and N 1
+[Evidence](#evidence) · Reports A 2–6, C 4 and 14, I 16 and N 1
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -756,6 +756,14 @@ Retrieval-augmented generation adds selected source text to a prompt.
 The separate long-context probe asks for a record placed near the start, middle or end.
 Its score is separate from load timing.
 
+<a id="def-9-7"></a>
+
+### Speculative decoding
+
+Propose several tokens and let the model verify them together.
+On C-DAC, prompt lookup cut p95 time to first token by 0.46 s.
+Median stream speed fell from 22.9 to 19.4 tokens/s.
+
 | Tutor setting | Adani example | Intel trial 127 |
 | --- | --- | --- |
 | Context limit | 16,384 | 4,096 |
@@ -769,7 +777,7 @@ Its score is separate from load timing.
 > C-DAC cut the summary from 1,500 to 800 tokens and the threshold from 32,000 to 14,800.
 > Intel used a 256-token summary.
 
-[Evidence](#evidence) · Reports A 2, C 3–4, I 3 and N 2, 7
+[Evidence](#evidence) · Reports A 2, C 3–5, I 3 and N 2, 7
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1026,7 +1034,7 @@ A custom implementation uses a specialized communication path.
 ### Peer transfer
 
 Move data directly between GPUs.
-C-DAC profile D crossed CPU sockets.
+C-DAC Pair A crossed CPU sockets.
 After a warmup stall, the retry disabled custom all-reduce and direct transfers together.
 The cause remains uncertain.
 
@@ -1044,9 +1052,9 @@ Going from 386.2 to 564.7 tokens/s with twice the cards gives 1.46 ÷ 2, about 7
 | Intel two stages | 4 | 261.3 | Split layers |
 | Intel two copies | 4 | 372.6 | Split traffic |
 
-> C-DAC at 32 ShareGPT clients went from 625.3 to 788.4 total tok/s with profiles C and D.
-> An estimated 393/400 requests passed both limits on D.
-> At 64 clients D reached 969.8, while p95 first token rose from 0.73 to 3.63 s.
+> C-DAC at 32 ShareGPT clients went from 625.3 to 788.4 total tok/s on one GPU and Pair A.
+> An estimated 393/400 requests passed both limits on Pair A.
+> At 64 clients Pair A reached 969.8, while p95 first token rose from 0.73 to 3.63 s.
 > The faster total missed the first-token target.
 
 [Evidence](#evidence) · Reports C 2–4 and I 2 · compare layouts within each test
@@ -1355,7 +1363,7 @@ Kannada fell from 58.98% to 42.83%.
 > Both 100-page trials reset.
 > Short-page timing cannot establish sustained capacity.
 
-[Evidence](#evidence) · Reports A 4, C 5, I 8 and N 3 · 018, 022, 076, 096, 107, 117, 126, 128
+[Evidence](#evidence) · Reports A 4, C 6–7, I 8 and N 3 · 018, 022, 076, 096, 107, 117, 126, 128
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1431,7 +1439,7 @@ Intel replay held input fixed so the comparison excluded generation.
 > A listener still depends on when new tokens arrive.
 > In the Intel streaming tests, GPU 2 ran the BF16 generator and GPU 1 ran the FP32 decoder.
 
-[Evidence](#evidence) · Reports A 5, C 6–7, I 12 and N 4 · bench/tts_waveform.py
+[Evidence](#evidence) · Reports A 5, C 8–9, I 12 and N 4 · bench/tts_waveform.py
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1574,7 +1582,7 @@ The live check also requires 1.2× speed per stream after start, using whole-cli
 > At eight clients, lowering the sequence cap from 8 to 4 raised p95 onset from 1.45 to 12.28 s.
 > Neither cap fixed the stalls.
 
-[Evidence](#evidence) · Reports A 5, C 7, I 10–11 and N 4 · 067, 098, 105, 121, 122
+[Evidence](#evidence) · Reports A 5, C 8–9, I 10–11 and N 4 · 067, 098, 105, 121, 122
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1719,10 +1727,10 @@ The second 16-client run had 562 word edits in 4,488 reference words, or 12.52% 
 
 > Adani WER held at 14.81% in the paired comparison.
 > The repeat crossed the timing limit.
-> C-DAC with a 5 ms wait returned all 200 on time twice at 16 clients.
-> At 20 clients, 40 were late.
+> At 20 C-DAC clients with a batch cap of 20, a 5 ms wait gave 116/200 on time.
+> An 80 ms wait gave 200/200.
 
-[Evidence](#evidence) · Reports A 6, C 8, I 13 and N 5 · bench/served_asr.py
+[Evidence](#evidence) · Reports A 6, C 10–11, I 13 and N 5 · bench/served_asr.py
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1794,7 +1802,7 @@ Compare this separately from concurrent uploads.
 > Total throughput was 207.3–210.2 audio s/s, p95 response time was 1.86–1.89 s and WER was about 13.95%.
 > This result applies to Hindi, Marathi and Kannada audio with supplied language labels.
 
-[Evidence](#evidence) · C 9, N 5 and 7 · matched trials 119 and 089, long trials 116, 129, 135
+[Evidence](#evidence) · C 10–11, N 5 and 7 · matched trials 119 and 089, long trials 116, 129, 135
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1864,7 +1872,7 @@ The three-language timing workload has narrower coverage.
 > DiarBench contributed the most errors because it contained more words.
 > On Adani, batching raised on-time Hindi task success from 23/41 to 30/41 even with unchanged overall WER.
 
-[Evidence](#evidence) · Reports A 6, C 8–9 and I 15 · ASR-QUALITY.md
+[Evidence](#evidence) · Reports A 6, C 10–12 and I 15 · ASR-QUALITY.md
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -2149,11 +2157,11 @@ An experimental profile can still fail a quality or playback check.
 | ASR | 20 clips · 40 ms wait · FP16 | Known language, local client |
 
 > Use the evidence key to trace each example.
-> C-DAC profiles B and C each passed 12/12 tutor turns with two clients.
-> Profile D passed 24/28 with four.
+> At 24 clients, two C-DAC GPUs passed 688/688 short tutoring turns.
+> They also passed 45/45 long turns at five clients.
 > Even within one site, changing GPU count and load together makes the cause of a change hard to isolate.
 
-[Evidence](#evidence) · Reports A 2–6, C 2–9, I 2–17 and N 1–7 · evidence through 16 December 2026
+[Evidence](#evidence) · Reports A 2–6, C 2–14, I 2–17 and N 1–7 · evidence through 16 December 2026
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -2171,9 +2179,9 @@ The graph comparison uses two runs per mode.
 
 ### C · [C-DAC Airawat A100](cdac-a100.pdf)
 
-Pages 2–4 define the four Gemma profiles.
-Pages 5–10 cover documents, speech and versions.
-See cdac-runs.csv.
+Pages 2–5 cover Gemma, 6–7 OCR, 8–9 TTS and 10–12 ASR.
+Pages 13–14 cover the node.
+See cdac-tuning.csv and cdac-runs.csv.
 
 ### I · [Intel Arc Pro B70](intel-b70.pdf)
 
