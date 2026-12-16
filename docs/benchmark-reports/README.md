@@ -2,6 +2,11 @@
 
 15 December 2026
 
+Use the [benchmark glossary](benchmark-glossary.md) to look up a term or see how an optimization changed a measured result.
+The [PDF](benchmark-glossary.pdf) has a clickable A–Z index.
+Open the [interactive guide](benchmark-glossary.html) locally to search by setting or calculate the timing of a tutoring turn.
+The glossary includes the Intel follow-up tests from 16 December 2026.
+
 Each report has a clickable table of contents on the first page.
 Select a topic to open that page.
 Use the footer to switch between LLM, OCR, TTS and ASR or return to the contents.
