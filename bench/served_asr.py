@@ -21,9 +21,9 @@ from aiohttp import web
 from asr_batch import SpeechBatcher
 from asr_bench import Backend, norm_words
 from common import (
-    file_sha256,
     GpuSampler,
     edit_distance,
+    file_sha256,
     load_yaml,
     resolve_model_dir,
     run_record,
@@ -252,7 +252,7 @@ async def sweep(args, service, cohort, golden, report, sampler):
         await runner.cleanup()
 
 
-def main():
+def parse_args(argv=None):
     config = load_yaml("served_asr.yaml")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
@@ -274,10 +274,13 @@ def main():
     parser.add_argument("--seed", type=int, default=config["seed"])
     parser.add_argument("--timeout", type=float, default=config["timeout_s"])
     parser.add_argument(
-        "--batch-size", type=int, choices=(1, 2, 4, 8), default=config["batch_size"]
+        "--batch-size",
+        type=int,
+        choices=(1, 2, 4, 8, 10, 12, 14, 16, 20, 24, 32),
+        default=config["batch_size"],
     )
     parser.add_argument("--batch-wait-ms", type=float, default=config["batch_wait_ms"])
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.backend != "hf" and args.dtype != "auto":
         parser.error("--dtype requires the HF backend")
     if args.batch_wait_ms < 0 or (args.batch_size > 1 and args.backend != "hf"):
@@ -286,6 +289,11 @@ def main():
         parser.error(
             "need positive concurrency and timeout, and at least one request per user"
         )
+    return args
+
+
+def main():
+    args = parse_args()
     clips, skipped = load_clips(args.manifest)
     random.Random(args.seed).shuffle(clips)
     cohort = [clips[i % len(clips)] for i in range(args.requests)]
