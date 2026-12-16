@@ -4,6 +4,8 @@ Measures what one **student-day** of an AI tutor costs to serve on a given machi
 using open-weight models on your own GPUs. One command runs every benchmark and
 writes a self-contained HTML report you can open in any browser and share.
 
+For the four-card Intel host, see the [B70 latency and throughput profiles](docs/intel-b70.md).
+
 A student-day, as specified in `config/spec.yaml`:
 
 | Line | Daily volume | Model benchmarked |
