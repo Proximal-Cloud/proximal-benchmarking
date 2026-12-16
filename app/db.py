@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS runs (
   kind TEXT NOT NULL DEFAULT 'benchmark',     -- benchmark | setup
   name TEXT,
   status TEXT NOT NULL,                       -- queued | running | done | partial | failed | cancelled
-  source TEXT NOT NULL DEFAULT 'app',         -- app | cli (a run folder made on the command line)
+  source TEXT NOT NULL DEFAULT 'app',         -- app | cli (a run folder made on the command line) | nightly (scripts/nightly.sh)
   machine TEXT,
   tier INTEGER,
   mode TEXT,

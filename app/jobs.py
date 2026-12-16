@@ -1,5 +1,7 @@
 """Job runner (roadmap 1.1): benchmark and setup jobs run as background processes,
-one at a time per GPU, with a live log and cancel.
+one at a time per GPU, with a live log and cancel. A run another process starts on this
+server (the nightly run) joins the same index, so it is listed, holds its GPUs and can be
+cancelled like the app's own.
 
 A job waits in the queue until every GPU it needs is free. Each job runs in its
 own process group, so cancel stops the benchmark and everything it started; the
@@ -46,12 +48,7 @@ class JobRunner:
         """Queue a benchmark run for a validated plan: check the machine has the GPUs it asks for, make
         a new run folder holding plan.yaml and add a queued row to the run index. Returns that run.
         Raises PlanError when the GPUs aren't there."""
-        n_gpus = len(machine.detect_gpus())
-        need = planmod.gpus_needed(plan, n_gpus)
-        if plan["engine"] != "demo" and n_gpus == 0:
-            raise planmod.PlanError("No NVIDIA GPU is visible on this machine. Only the demo engine can run here.")
-        if any(g >= max(1, n_gpus) for g in need):
-            raise planmod.PlanError(f"The plan asks for GPU(s) {need}, but this machine has {n_gpus}.")
+        need = gpus_for(plan)
         m = db.query_one("SELECT * FROM machines WHERE key=?", (plan.get("machine"),)) if plan.get("machine") else None
         if m and "usd_per_gpu_hour" not in plan:
             plan = {**plan, "usd_per_gpu_hour": m["usd_per_gpu_hour"]}     # the price set in the UI
@@ -103,6 +100,34 @@ class JobRunner:
             os.killpg(pid, sig)
         except (ProcessLookupError, PermissionError, TypeError):
             pass
+
+    # ---------------------------------------------------------------- runs another process started
+
+    def adopt(self, rid: str, plan: dict, d: Path, need: list[int], pid: int, user: str, source: str) -> dict:
+        """Add a run that another process has just started (the nightly run) to the index as running.
+        The app then treats it like its own: it is listed as active, its GPUs count as busy so a
+        new run waits in the queue, and Cancel stops it. `pid` must lead the run's process group
+        (start it with start_new_session=True), as for a job the app launches. Returns the run."""
+        now = db.timestamp_now()
+        db.execute("INSERT INTO runs (id, kind, name, status, source, machine, mode, engine, plan, gpus, dir, user, pid, created, started, note) "
+                   "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (rid, "benchmark", plan["name"], "running", source, plan.get("machine"), plan["mode"], plan["engine"], json.dumps(plan),
+                    json.dumps(need), str(d), user, pid, now, now, plan.get("note") or None))
+        return self.get(rid)
+
+    def close(self, rid: str, rc: int | None, wait_s: float = 3.0):
+        """Record the end of an adopted run, from the process that started it. A running web app
+        notices the end within a second and records it itself (it knows whether Cancel was
+        pressed), so give it `wait_s` seconds first; record it here only if nothing did."""
+        deadline = time.time() + wait_s
+        while True:
+            r = db.query_one("SELECT status FROM runs WHERE id=?", (rid,))
+            if not r or r["status"] not in ACTIVE:
+                return
+            if time.time() >= deadline:
+                break
+            time.sleep(0.2)
+        self._finish(rid, rc)
 
     # ---------------------------------------------------------------- queries
 
@@ -243,6 +268,31 @@ class JobRunner:
             status = "failed"      # the process died without writing its final state
         index_run(rid, d, status)
         db.execute("UPDATE runs SET ended=?, pid=NULL WHERE id=?", (db.timestamp_now(), rid))
+
+
+def gpus_for(plan: dict) -> list[int]:
+    """The GPU indices a validated plan occupies on this machine (empty for the demo engine).
+    Raises PlanError when the machine doesn't have them."""
+    n_gpus = len(machine.detect_gpus())
+    need = planmod.gpus_needed(plan, n_gpus)
+    if plan["engine"] != "demo" and n_gpus == 0:
+        raise planmod.PlanError("No NVIDIA GPU is visible on this machine. Only the demo engine can run here.")
+    if any(g >= max(1, n_gpus) for g in need):
+        raise planmod.PlanError(f"The plan asks for GPU(s) {need}, but this machine has {n_gpus}.")
+    return need
+
+
+def process_gone(pid) -> bool:
+    """True only when no process has this pid. A process owned by another user still exists."""
+    if not pid:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
 
 
 def index_run(rid: str, d: Path, status: str | None = None):

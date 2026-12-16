@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useSession } from "../App.jsx";
 import { Badge, Card, ErrorNote, Loading, Notice, RunFlags, Status, signedPct, useLoad, usd } from "../ui.jsx";
+import { isActive } from "../runs.js";
 
 // Run history: every past run, its $/student-month against the baseline, and "pick two to compare".
 export default function HistoryPage() {
@@ -22,6 +23,10 @@ export default function HistoryPage() {
     nav(`/compare/${a}/${b}`);
   };
   const patch = (id, body) => api.patch(`/api/runs/${encodeURIComponent(id)}`, body).then(runs.reload).catch(setError);
+  const cancel = (r) => {
+    if (!window.confirm(`Cancel run ${r.id}? Model servers it started will be stopped.`)) return;
+    api.post(`/api/runs/${encodeURIComponent(r.id)}/cancel`).then(runs.reload).catch(setError);
+  };
   const editNote = (r) => {
     const note = window.prompt("Note for this run (what changed?)", r.note || "");
     if (note !== null) patch(r.id, { note });
@@ -57,7 +62,7 @@ export default function HistoryPage() {
                       <td><input type="checkbox" disabled={!s} checked={picked.includes(r.id)} onChange={() => pick(r.id)} aria-label={`Pick ${r.id} to compare`} /></td>
                       <td className="nowrap">
                         <Link to={s ? `/results/${r.id}` : `/runs/${r.id}`}>{r.id}</Link>{" "}
-                        {r.is_baseline && <Badge tone="info" title={`Baseline for ${r.baseline_group?.label}`}>baseline</Badge>} {r.source === "cli" && <Badge title="Made on the command line">CLI</Badge>}
+                        {r.is_baseline && <Badge tone="info" title={`Baseline for ${r.baseline_group?.label}`}>baseline</Badge>} {r.source === "cli" && <Badge title="Made on the command line">CLI</Badge>} {r.source === "nightly" && <Badge title="Started by scripts/nightly.sh">nightly</Badge>}
                       </td>
                       <td><Status value={r.status} /> <RunFlags summary={s} /></td>
                       <td className="muted nowrap">{r.created.slice(0, 16)}</td>
@@ -71,6 +76,11 @@ export default function HistoryPage() {
                       </td>
                       <td className="note">{r.note} {user.can_run && <button className="link" onClick={() => editNote(r)}>edit</button>}</td>
                       <td className="nowrap">
+                        {user.can_run && isActive(r) && (
+                          <button className="link" onClick={() => cancel(r)} disabled={r.cancelling}>
+                            {r.cancelling ? "cancelling…" : "cancel"}
+                          </button>
+                        )}
                         {user.can_run && s && (
                           <button className="link" onClick={() => patch(r.id, { is_baseline: !r.is_baseline })} title={`One baseline per model per machine (${r.baseline_group?.label}); every later saving is measured against it`}>
                             {r.is_baseline ? "unset baseline" : "set as baseline"}

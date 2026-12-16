@@ -17,12 +17,17 @@ The alert channel is an incoming webhook (Slack, Teams and Google Chat all accep
 format). Its address is a secret: set it in the environment as BENCH_ALERT_WEBHOOK,
 never in a file in this repo. Without it the message is only printed.
 
+While it runs, the run is in the web app's index like any other: the Run and History pages
+list it as active, a run started from the app waits for the GPUs it holds, and Cancel in
+the app stops it. For that, run this as the same OS user as the web app.
+
 Schedule it with cron through scripts/nightly.sh (see the README).
 Exit code: 0 nothing to report, 1 an alert was raised, 2 the run could not start.
 """
 import argparse
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -48,8 +53,43 @@ def settings() -> dict:
 
 
 def active_runs() -> list[str]:
-    """Ids of runs the web app has queued or running. The nightly run does not share the GPUs with them."""
-    return [r["id"] for r in db.query("SELECT id FROM runs WHERE status IN ('queued', 'running')")]
+    """Ids of the runs that are queued or running on this server, whoever started them. The
+    nightly run does not share the GPUs with them. A running entry whose process no longer
+    exists (the app was stopped while it ran) does not count."""
+    rows = db.query("SELECT id, status, pid FROM runs WHERE status IN ('queued', 'running')")
+    return [r["id"] for r in rows if not (r["status"] == "running" and jobs.process_gone(r["pid"]))]
+
+
+def run_plan(out: Path, plan: dict, need: list[int], machine_key: str | None) -> None:
+    """Run the plan in `out` and wait for it. The run is started in its own process group and
+    added to the web app's index as running, so the app lists it and can cancel it. If this
+    command itself is interrupted, the run is stopped too."""
+    cmd = [sys.executable, "-m", "app.plan_run", str(out / "plan.yaml"), "--out", str(out)]
+    if machine_key:
+        cmd += ["--machine", machine_key]
+    with open(out / "job.log", "ab") as log:
+        proc = subprocess.Popen(cmd, cwd=config.ROOT, env=config.script_env(), stdout=log, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL, start_new_session=True)
+
+    def stop_run(_signum, _frame):
+        """Signal handler: this command was interrupted, so stop the run it started."""
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    handlers = {sig: signal.signal(sig, stop_run) for sig in (signal.SIGTERM, signal.SIGINT)}
+    try:
+        jobs.runner.adopt(out.name, plan, out, need, proc.pid, user="nightly", source="nightly")
+        rc = proc.wait()
+    except BaseException:           # never leave a run behind that nothing lists
+        stop_run(None, None)
+        proc.wait()
+        raise
+    finally:
+        for sig, handler in handlers.items():
+            signal.signal(sig, handler)
+    jobs.runner.close(out.name, rc)
 
 
 def baseline_for(plan: dict, machine_key: str | None) -> dict | None:
@@ -129,7 +169,14 @@ def main(argv=None) -> int:
     busy = active_runs()
     if busy:
         text = (f"Nightly benchmark on {socket.gethostname().split('.')[0]} was skipped: "
-                f"the web app has a run in progress ({', '.join(busy)}).")
+                f"another run is in progress ({', '.join(busy)}).")
+        print(text, flush=True)
+        notify(text)
+        return 2
+    try:
+        need = jobs.gpus_for(plan)
+    except planmod.PlanError as e:
+        text = f"Nightly benchmark on {socket.gethostname().split('.')[0]} could not start: {e}"
         print(text, flush=True)
         notify(text)
         return 2
@@ -141,16 +188,11 @@ def main(argv=None) -> int:
         i += 1
         out = config.RESULTS / f"{stem}-{i}"
     out.mkdir(parents=True)
-    plan = {**plan, "note": plan.get("note") or "nightly run"}
+    plan = {**plan, "note": plan.get("note") or "nightly run", **({"machine": machine_key} if machine_key else {})}
     (out / "plan.yaml").write_text(yaml.safe_dump(plan, sort_keys=False), encoding="utf-8")
-    cmd = [sys.executable, "-m", "app.plan_run", str(out / "plan.yaml"), "--out", str(out)]
-    if machine_key:
-        cmd += ["--machine", machine_key]
     print(f"== nightly run {out.name}", flush=True)
-    with open(out / "job.log", "ab") as log:
-        subprocess.run(cmd, cwd=config.ROOT, env=config.script_env(), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    run_plan(out, plan, need, machine_key)
 
-    jobs.sync_index()                                   # so the run shows up in History
     state = (results.load_json(out / "run.json") or {}).get("state")
     summary = results.summary(out)
     baseline = baseline_for(plan, machine_key)

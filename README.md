@@ -419,9 +419,20 @@ student-month rose against the baseline by more than `nightly.max_cost_increase`
 
 Set `BENCH_ALERT_WEBHOOK` to the alert channel's incoming-webhook address (Slack, Teams and
 Google Chat accept the format). The address is a secret: keep it in the server's environment,
-not in this repo. Without it the message is only written to the log. The run is skipped, with a
-message, when the web app already has a run in progress, and it appears in **History** like any
-other run. Use the same `BENCH_MACHINE`, `BENCH_RESULTS` and `BENCH_DB` as the app.
+not in this repo. Without it the message is only written to the log.
+
+The nightly run is in the web app's run index from the moment it starts:
+
+- The **Run** page lists it under "Active runs on this server" and **History** shows it as
+  running, both marked `nightly`.
+- **Cancel** on either page (or on its run page) stops it; the alert then says the run ended as
+  cancelled.
+- A run started from the app while it is going waits in the queue for the GPUs it holds, and
+  the Run page asks for confirmation before starting a run when another is active.
+- The nightly run is skipped, with a message, when another run is already queued or running.
+
+For this, run it as the same OS user as the web app, with the same `BENCH_MACHINE`,
+`BENCH_RESULTS` and `BENCH_DB`.
 
 ---
 

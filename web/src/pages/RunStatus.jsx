@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useSession } from "../App.jsx";
 import { Card, ErrorNote, Loading, LogView, Notice, Status, useLoad } from "../ui.jsx";
+import { startedBy } from "../runs.js";
 
 const MARK = { done: "✓", failed: "✕", running: "●", skipped: "–", cancelled: "–", pending: "○" };
 
@@ -29,7 +30,7 @@ export default function RunStatus() {
         {isSetup ? r.note || r.name : `Run ${r.id}`} <Status value={r.status} />
       </h1>
       <p className="muted">
-        {isSetup ? "Setup step" : `${r.name} · ${r.mode} · engine ${r.engine} · machine ${r.machine || "by hostname"}`} · started by {r.user || "the command line"} ·{" "}
+        {isSetup ? "Setup step" : `${r.name} · ${r.mode} · engine ${r.engine} · machine ${r.machine || "by hostname"}`} · started by {startedBy(r)} ·{" "}
         {r.started || r.created}
         {r.ended ? ` → ${r.ended}` : ""}
       </p>

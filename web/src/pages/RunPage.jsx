@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useSession } from "../App.jsx";
 import { Badge, Card, ErrorNote, Field, Loading, Notice, Status, minutes, useLoad, usd } from "../ui.jsx";
+import { activeRuns, startConfirmText, startedBy } from "../runs.js";
 
 const LEVEL_HINT = { socratic: "students at once", chatbot_sharegpt: "requests at once", tts: "streams", ocr: "model copies" };
 
@@ -36,6 +37,7 @@ export default function RunPage() {
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   const m = meta.data;
   useEffect(() => {
@@ -92,6 +94,9 @@ export default function RunPage() {
     if (s?.plan) setPlan({ ...emptyPlan(m), ...s.plan, machine: m.this_machine || "" });
   };
   const start = async () => {
+    // Someone else's run, or the nightly one, may be active: ask before adding to the queue.
+    const warning = startConfirmText(activeRuns(active.data?.runs));
+    if (warning && !window.confirm(warning)) return;
     setBusy(true);
     setError(null);
     try {
@@ -101,6 +106,11 @@ export default function RunPage() {
       setError(e);
       setBusy(false);
     }
+  };
+  const cancel = (r) => {
+    if (!window.confirm(`Cancel run ${r.id}? Model servers it started will be stopped.`)) return;
+    setCancelError(null);
+    api.post(`/api/runs/${encodeURIComponent(r.id)}/cancel`).then(active.reload).catch(setCancelError);
   };
   const save = async () => {
     setError(null);
@@ -116,7 +126,7 @@ export default function RunPage() {
   const machine = m.machines[plan.machine];
   const demo = plan.engine === "demo";
   const usedWorkloads = Object.keys(plan.cells).filter((w) => LEVEL_HINT[w]);
-  const queue = (active.data?.runs || []).filter((r) => ["queued", "running"].includes(r.status));
+  const queue = activeRuns(active.data?.runs);
   const noGpu = mach.data && mach.data.gpu_count === 0;
 
   return (
@@ -128,6 +138,35 @@ export default function RunPage() {
         <Notice tone="info">
           Some first-run steps aren't done on this machine. <Link to="/machine">Open the Machine page</Link> to finish them.
         </Notice>
+      )}
+
+      {queue.length > 0 && (
+        <Card title="Active runs on this server">
+          <p className="muted small">
+            Started from here, from the command line or by the nightly schedule. A new run waits in the queue until the GPUs it needs are free.
+          </p>
+          <table>
+            <tbody>
+              {queue.map((r) => (
+                <tr key={r.id}>
+                  <td><Link to={`/runs/${r.id}`}>{r.id}</Link> {r.source === "nightly" && <Badge title="Started by scripts/nightly.sh">nightly</Badge>}</td>
+                  <td><Status value={r.status} /></td>
+                  <td>{r.name} · {r.mode}</td>
+                  <td className="muted">{r.progress ? `${r.progress.done}/${r.progress.total} · ${r.progress.current || ""}` : r.status === "queued" ? "waiting for a free GPU" : ""}</td>
+                  <td className="muted">{startedBy(r)}</td>
+                  <td className="right">
+                    {user.can_run && (
+                      <button className="danger" type="button" onClick={() => cancel(r)} disabled={r.cancelling}>
+                        {r.cancelling ? "Cancelling…" : "Cancel"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ErrorNote error={cancelError} />
+        </Card>
       )}
 
       <Card
@@ -316,23 +355,6 @@ export default function RunPage() {
         <ErrorNote error={error} />
       </Card>
 
-      {queue.length > 0 && (
-        <Card title="Running and queued">
-          <table>
-            <tbody>
-              {queue.map((r) => (
-                <tr key={r.id}>
-                  <td><Link to={`/runs/${r.id}`}>{r.id}</Link></td>
-                  <td><Status value={r.status} /></td>
-                  <td>{r.name} · {r.mode}</td>
-                  <td className="muted">{r.progress ? `${r.progress.done}/${r.progress.total} · ${r.progress.current || ""}` : "waiting for a free GPU"}</td>
-                  <td className="muted">{r.user}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
     </>
   );
 }

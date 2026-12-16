@@ -378,6 +378,8 @@ def list_runs(kind: str = "benchmark", _: dict = user_dep):
         if r["status"] == "running":
             pr = jobs.runner.progress(r)
             r["progress"] = {k: pr[k] for k in ("done", "total", "current")}
+        if r["status"] in jobs.ACTIVE:
+            r["cancelling"] = r["id"] in jobs.runner.cancelled
     return {"runs": rows}
 
 

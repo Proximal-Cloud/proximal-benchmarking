@@ -183,7 +183,12 @@ with TestClient(main.app) as c:
         if c.get(f"/api/runs/{rc['id']}").json()["progress"]["current"]:
             break
         time.sleep(0.5)
-    c.post(f"/api/runs/{rc['id']}/cancel").raise_for_status()
+    # the list of runs is what the Run page shows as active, with a Cancel button per run
+    listed = next(r for r in c.get("/api/runs").json()["runs"] if r["id"] == rc["id"])
+    assert listed["status"] == "running" and listed["cancelling"] is False and listed["progress"]["total"]
+    assert c.post(f"/api/runs/{rc['id']}/cancel").json()["cancelling"] is True
+    listed = next(r for r in c.get("/api/runs").json()["runs"] if r["id"] == rc["id"])
+    assert listed["status"] != "running" or listed["cancelling"] is True
     end = wait(c, rc["id"], 120)
     assert end["status"] == "cancelled", end["status"]
     assert c.get(f"/api/runs/{rc['id']}").json()["progress"]["steps"][-1]["state"] == "cancelled"
