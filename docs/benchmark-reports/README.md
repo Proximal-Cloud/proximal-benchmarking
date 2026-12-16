@@ -1,6 +1,6 @@
 # Inference benchmark reports
 
-15 December 2026
+16 December 2026
 
 Use the [benchmark glossary](benchmark-glossary.md) to look up a term or see how an optimization changed a measured result.
 The [PDF](benchmark-glossary.pdf) has a clickable A–Z index.
@@ -14,7 +14,7 @@ Use the footer to switch between LLM, OCR, TTS and ASR or return to the contents
 | System | Evidence | Key finding | Operational context |
 | --- | --- | --- | --- |
 | [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December 2026 | On one L40S, graph execution raised aggregate Gemma throughput from 103.3 to 237.4 output tokens/s on 32 short requests. | At two clients, batching increased transcription throughput by 56% while word error held at 14.81%. |
-| [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | 28 October and 5 November archives, 15 December tests on cn14 | At 16 clients, one A100 transcribed all 200 clips within 2 s each in both trials. At 20 clients, 40 clips were late. | Run a longer 16-client trial and expand the Kannada sample. |
+| [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | Through 16 December 2026 on cn14 | Two A100s served 24 short tutoring sessions at 390.6 output tokens/s in total. Median stream speed was 18.2 tokens/s. | The separate Bodhan evaluation covered 500 speech clips and 1,050 unique page images. |
 | [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 15 December 2026 | Four GPUs raised Gemma throughput by 46% over two at 128 clients. The peak was 697.7 output tokens/s at 512 clients. | At peak throughput, p95 time to first token reached 132.69 s. Resets on all four cards limited sustained service. |
 
 ## How to read throughput in all three reports
@@ -120,14 +120,23 @@ The two workloads differ, so this comparison cannot isolate the cause of a reset
 
 ## How to check a C-DAC result
 
-The [C-DAC run ledger](cdac-runs.csv) contains 96 rows, one per measured load or quality sample.
+The [tuning ledger](cdac-tuning.csv) covers 146 measured loads on 16 December.
+Use the trial name and load together to identify a measurement.
+The [reproduction guide](cdac-reproduction.md) gives the launch settings, trial names and scoring rules.
+See the [Bodhan scores](cdac-bodhan.csv) for the offline evaluation by source and language.
+The [served ASR results](cdac-asr-languages.csv) give the edit counts for a different set of recordings.
+The [three-service test](cdac-a100.pdf#page=13) includes 209 [one-second samples](cdac-gpu.csv) per card.
+
+### Earlier measurements
+
+The [C-DAC run ledger](cdac-runs.csv) contains 96 earlier observations, one per measured load or quality sample.
 Filter by date, source and client or worker count.
 The source is the result file stem or the directory that contains the playback summary.
-The December run directory is `cdac-20261215-r1`.
+The 15 December run directory is `cdac-20261215-r1`.
 The November directory is `cdac-20261105-1458`.
 The October dates come from the original measurement files, which predate the saved report.
 
-- Match the Gemma profile to the server settings on page 4.
+- Match the single-card and Pair A results to the settings on page 4.
   The GPU column gives the physical card IDs on cn14.
 - Read `rate` with `rate_unit` and `rate_scope`.
   The tutoring column `median_output_tok_s_per_stream` and speech column `p5_stream_speed` describe individual streams.
@@ -147,7 +156,7 @@ The October dates come from the original measurement files, which predate the sa
   Model revision prefixes identify the cached checkpoints.
   The ledger excludes source audio, pages, prompts and generated responses.
 
-### How to reproduce the December changes
+### How to reproduce the 15 December changes
 
 Use the benchmark clients and configuration from `18fcab1`.
 The run directory on cn14 holds the launch commands, server logs, measurements and local changes.
