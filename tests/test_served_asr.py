@@ -14,10 +14,12 @@ from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
 from asr_batch import SpeechBatcher
-from served_asr import SpeechService, load_clips, measure
+from served_asr import SpeechService, load_clips, measure, parse_args
 
 
 class FakeBackend:
+    model = object()
+
     def transcribe(self, paths, lang, batch_size):
         with wave.open(paths[0]) as audio:
             return [f"{lang} {audio.getnframes()}"]
@@ -58,6 +60,46 @@ class ServedASRTest(unittest.IsolatedAsyncioTestCase):
                 failure = await measure(client, "/missing", clips, 1, 2, io.StringIO())
                 self.assertFalse(failure["latency_pass"])
                 self.assertEqual(failure["completed"], 0)
+
+    def test_batch_options(self):
+        required = ["--manifest", "audio.tsv", "--out", "out", "--device", "xpu"]
+        defaults = parse_args(required)
+        self.assertEqual((defaults.batch_size, defaults.batch_wait_ms), (1, 5))
+        for size in (10, 12, 14, 16, 20, 24, 32):
+            options = parse_args(required + ["--batch-size", str(size)])
+            self.assertEqual(options.batch_size, size)
+        for flags in (
+            ["--batch-size", "0"],
+            ["--backend", "nemo", "--batch-size", "20"],
+        ):
+            with (
+                self.subTest(flags=flags),
+                patch("sys.stderr", io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                parse_args(required + flags)
+
+    async def test_full_batch_and_partial_tail_keep_upload_order(self):
+        def echo(model, paths, languages):
+            return [
+                Path(path).read_text() + lang
+                for path, lang in zip(paths, languages, strict=True)
+            ]
+
+        with ThreadPoolExecutor(1) as worker, patch("asr_batch.decode_batch", echo):
+            batcher = SpeechBatcher(FakeBackend(), worker, 40, max_batch=20)
+            languages = ["hi", "mr", "kn"] * 8
+            results = await asyncio.gather(
+                *(
+                    batcher.transcribe(str(i).encode(), lang, 0)
+                    for i, lang in enumerate(languages)
+                )
+            )
+        self.assertEqual([r["batch_size"] for r in results], [20] * 20 + [4] * 4)
+        self.assertEqual(
+            [r["text"] for r in results],
+            [str(i) + lang for i, lang in enumerate(languages)],
+        )
 
     async def test_pairing_flush_and_failure(self):
         class Backend:

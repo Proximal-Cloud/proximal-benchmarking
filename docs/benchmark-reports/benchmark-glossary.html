@@ -1,0 +1,586 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benchmark glossary · Proximal</title>
+<style>
+:root{color:#162f37;background:#fbfcfa;font:16px/1.55 system-ui,sans-serif;--teal:#00675e;--line:#c9d8d6}
+*{box-sizing:border-box}
+body{max-width:1190px;margin:0 auto;padding:0 4vw 4rem}
+a{color:var(--teal);text-underline-offset:.2em}
+a:hover{color:#a83f10}
+header{padding:2.3em 0 1em;border-bottom:2px solid var(--teal)}
+h1,h2{font:normal clamp(1.75em,4vw,2.4em)/1.14 Georgia,serif;margin:.35em 0}
+h1{font-size:clamp(2.35em,6vw,4.1em);letter-spacing:-.03em}
+p{margin:.6em 0}.kicker,small{font-size:.81em;color:var(--teal);font-weight:bold;letter-spacing:.08em;text-transform:uppercase}
+main{display:grid;grid-template-columns: minmax(15em,28%) minmax(0,1fr);gap:5%}
+nav{position:sticky;top:0;max-height:100vh;overflow:auto;scrollbar-width:thin;padding:1.2em 1em 2em 0}
+nav a{display:block;text-decoration:none;margin:.4em 0;line-height:1.33;font-size:.91em}
+nav small{display:block;margin:1.4em 0 .4em}
+input,select,button{max-width:100%;font:inherit;padding:.38em .55em;border:1px solid #89aaa5;border-radius:.25em;background:white;color:inherit}
+input[type=search]{display:block;width:100%;margin:.3em 0 .7em}
+input[type=number]{width:6em}button{cursor:pointer;color:var(--teal)}
+input:focus,button:focus,select:focus,a:focus{outline:2px solid #b25b24;outline-offset:2px}
+#status{font-size:.86em;color:#425e66}
+article{padding:2em 0;border-bottom:1px solid var(--line)}
+.lead{font-size:1.11em;color:#425b61;margin:1em 0 1.3em}
+section{border-top:1px solid var(--line);padding:.95em 0;display:grid;grid-template-columns:26% minmax(0,1fr);gap:4%;scroll-margin-top:20px}
+section p,h3{margin:0;font-size:1em}
+section h3{color:var(--teal);overflow-wrap:anywhere}
+section:target,section.match{background:#fff2d8}
+.grid{overflow:auto}table{border-collapse:collapse;width:100%;margin:1.3em 0 .6em;font-size:.93em}th,td{padding:.55em .5em .55em 0;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--teal);border-bottom-color:var(--teal)}
+aside,details{margin:1.25em 0;padding:.95em 1em;background:#e9f4f1;border-left:3px solid var(--teal)}
+summary{cursor:pointer;font-weight:bold;color:var(--teal)}
+details label{display:inline-block;margin:.65em .8em .3em 0}output{display:block;font-weight:600;margin-top:.65em}
+footer{font-size:.84em;color:#475f62;display:flex;gap:1em;justify-content:space-between}
+footer a{white-space:nowrap}
+code{overflow-wrap:anywhere;font-size:.94em}
+svg{width:100%;height:auto}
+[hidden]{display:none!important}
+@media(max-width:800px){body{padding:0 5vw}main,section{display:block}nav{position:static;max-height:none;padding:1.1em 0}#list{max-height:13em;overflow:auto;margin-top:.5em}section p{margin:.4em 0}article{padding:1.4em 0}table{min-width:30em;font-size:.88em}}
+@media print{header,nav,footer,details{display:none}main{display:block}article{break-before:page;padding:0}body{font-size:10pt}article:first-child{break-before:auto}section,tr{break-inside:avoid}}
+</style>
+<header id="top"><div class="kicker">Proximal &nbsp; / &nbsp; 16 December 2026</div><h1>Benchmark glossary</h1>
+<p>Adani L40S &nbsp; · &nbsp; C-DAC A100 &nbsp; · &nbsp; Intel Arc Pro B70</p>
+<p><a href="benchmark-glossary.pdf">PDF with A–Z index</a> &nbsp; · &nbsp; <a href="benchmark-glossary.md">Markdown</a> &nbsp; · &nbsp; <a href="#evidence">Evidence key</a></p></header>
+<main><nav aria-label="Topic finder"><label for="q"><b>Find a term or setting</b></label>
+<input id="q" type="search" placeholder="Try TTFT, ASR or --max-num-seqs">
+<select id="group" aria-label="Filter topics"><option value="">All topics</option>
+<option>Essentials</option>
+<option>LLM</option>
+<option>OCR</option>
+<option>TTS</option>
+<option>ASR</option>
+<option>Diagnostics</option>
+<option>Planning</option>
+</select> <button type="button" id="clear">Clear</button><p id="status" role="status">27 topics · 172 entries</p><div id="list">
+<div><small>Essentials</small>
+<a id="link2" href="#topic-2">02 &nbsp; Read a benchmark result</a>
+<a id="link3" href="#topic-3">03 &nbsp; Hardware and software</a>
+<a id="link4" href="#topic-4">04 &nbsp; Load and repeatability</a>
+<a id="link5" href="#topic-5">05 &nbsp; Percentiles and pass rules</a>
+</div>
+<div><small>LLM</small>
+<a id="link6" href="#topic-6">06 &nbsp; Models and token budgets</a>
+<a id="link7" href="#topic-7">07 &nbsp; Precision and kernels</a>
+<a id="link8" href="#topic-8">08 &nbsp; Precision controls in practice</a>
+<a id="link9" href="#topic-9">09 &nbsp; Cache and conversation history</a>
+<a id="link10" href="#topic-10">10 &nbsp; Scheduler and concurrency</a>
+<a id="link11" href="#topic-11">11 &nbsp; Memory and host tuning</a>
+<a id="link12" href="#topic-12">12 &nbsp; Graphs and execution modes</a>
+<a id="link13" href="#topic-13">13 &nbsp; Parallelism and scaling</a>
+<a id="link14" href="#topic-14">14 &nbsp; Timing a tutoring turn</a>
+</div>
+<div><small>OCR</small>
+<a id="link15" href="#topic-15">15 &nbsp; From a page to words</a>
+<a id="link16" href="#topic-16">16 &nbsp; Text errors and coverage</a>
+<a id="link17" href="#topic-17">17 &nbsp; Page speed and output limits</a>
+</div>
+<div><small>TTS</small>
+<a id="link18" href="#topic-18">18 &nbsp; Speech tokens and sound</a>
+<a id="link19" href="#topic-19">19 &nbsp; When a listener hears speech</a>
+<a id="link20" href="#topic-20">20 &nbsp; Streaming controls and speed</a>
+<a id="link21" href="#topic-21">21 &nbsp; Speech quality and validity</a>
+</div>
+<div><small>ASR</small>
+<a id="link22" href="#topic-22">22 &nbsp; Speech recognition and batching</a>
+<a id="link23" href="#topic-23">23 &nbsp; Why a longer wait helped</a>
+<a id="link24" href="#topic-24">24 &nbsp; Word errors and task success</a>
+</div>
+<div><small>Diagnostics</small>
+<a id="link25" href="#topic-25">25 &nbsp; GPU activity and memory traffic</a>
+<a id="link26" href="#topic-26">26 &nbsp; Resets and failure evidence</a>
+</div>
+<div><small>Planning</small>
+<a id="link27" href="#topic-27">27 &nbsp; From capacity to cost</a>
+<a id="link28" href="#topic-28">28 &nbsp; Which result should I quote?</a>
+</div>
+</div></nav><div><p id="none" hidden>No matching topics. Try fewer words or clear the filter.</p>
+<article id="topic-2" data-group="Essentials" data-page="2"><div class="kicker">02 &nbsp; / &nbsp; Essentials</div><h2>Read a benchmark result</h2><p class="lead">Read each number with its unit, workload, hardware and test duration. Start with the user’s wait, then check how many outputs were correct and on time.</p>
+<section id="def-2-1" data-terms="Aggregate rate Throughput Total rate Total tok/s"><h3>Throughput</h3> <p>Work completed per second of wall time. A higher rate helps only if the result meets the quality and timing targets.</p></section>
+<section id="def-2-2" data-terms="Per user Per-stream speed"><h3>Per-stream speed</h3> <p>How fast one response arrives once it has started. On Adani, going from two to four tutor clients raised the total from 56.8 to 99.1 tok/s. Median stream speed fell from 29.3 to 26.5 tok/s.</p></section>
+<section id="def-2-3" data-terms="Latency"><h3>Latency</h3> <p>Time from an event to a result for one request. Name both endpoints. Waiting for the first word and waiting for the answer to finish are different delays.</p></section>
+<section id="def-2-4" data-terms="Clients Concurrency Users"><h3>Concurrency</h3> <p>Number of requests in flight at once. A client can be waiting in a queue while another runs on a GPU. A client is a source of work.</p></section>
+<section id="def-2-5" data-terms="Capacity Operating point"><h3>Capacity</h3> <p>Highest tested load that met a stated set of rules for the stated duration. A peak rate alone gives no guarantee about response time.</p></section>
+<section id="def-2-6" data-terms="Goodput Live goodput Usable throughput"><h3>Goodput</h3> <p>Useful work per second. Count only outputs that meet the stated rules. If all streams stall, live goodput is zero even when many audio files finish.</p></section>
+<section id="def-2-7" data-terms="Joint passes/min Passes per minute"><h3>Passes per minute</h3> <p>Count the turns that meet both timing limits and divide by measured minutes. Trial 127 delivered 2,436 ÷ 15 = 162.4 passing turns per minute across all clients.</p></section>
+<div class="grid"><table>
+<tr><th>Task</th><th>Count across the run</th><th>Check for one request</th></tr>
+<tr><td>LLM</td><td>Output tokens/s</td><td>First token and pace of text</td></tr>
+<tr><td>OCR</td><td>Completed pages/s</td><td>Page time and text errors</td></tr>
+<tr><td>TTS</td><td>Valid audio seconds produced/s</td><td>Audible start and playback gaps</td></tr>
+<tr><td>ASR</td><td>Input audio seconds transcribed/s</td><td>Time to transcript and errors</td></tr>
+</table></div><aside>In Intel trial 127, 21 clients shared 348.0 output tokens/s. The median stream ran at 18.2 tokens/s. Dividing 348.0 by 21 gives 16.6, which includes time outside active text delivery.</aside>
+<details open><summary>Explore the Intel tutoring load</summary>
+<label>Clients <select id="clients"><option>21</option><option>23</option></select></label>
+<output id="rates" aria-live="polite">21 clients · 348.0 total tok/s · 18.2 median stream tok/s · 100% joint pass</output>
+<p>Switch between two measured 15-minute runs. The total rises while the typical stream slows. See topic 14 for the timing rules.</p></details>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2, C 2, I 2 and N 2–5</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-3" data-group="Essentials" data-page="3"><div class="kicker">03 &nbsp; / &nbsp; Essentials</div><h2>Hardware and software</h2><p class="lead">The machine inventory tells you what was available. The run configuration tells you which devices did the work.</p>
+<section id="def-3-1" data-terms="A100 Accelerator B70 GPU L40S"><h3>GPU</h3> <p>A graphics processing unit runs many calculations in parallel. Its local memory holds model weights, working data and caches.</p></section>
+<section id="def-3-2" data-terms="CPU Host RAM"><h3>CPU</h3> <p>The host processor prepares requests, coordinates GPU work and can decode audio. Host RAM is separate from memory on each GPU.</p></section>
+<section id="def-3-3" data-terms="CUDA CUDA and XPU Xe XPU"><h3>CUDA and XPU</h3> <p>CUDA is the NVIDIA compute platform. In the Intel tests, XPU is the software device name for the Intel GPU. Xe is the Linux driver that controls it.</p></section>
+<section id="def-3-4" data-terms="Interconnect PCIe"><h3>PCIe</h3> <p>The link between devices and the host. A transfer across two CPU sockets can take a different path from a transfer between nearby cards.</p></section>
+<section id="def-3-5" data-terms="GB GB and GiB GiB MiB"><h3>GB and GiB</h3> <p>A GB is one billion bytes. A GiB is 1,073,741,824 bytes or 1,024 MiB. Convert units before comparing a product label with a memory counter.</p></section>
+<section id="def-3-6" data-terms="Hugging Face LLM Scaler PyTorch Runtime vLLM"><h3>Runtime</h3> <p>Software that runs inference. PyTorch runs tensor operations. Hugging Face Transformers loads model code. vLLM schedules generation. Intel LLM Scaler is a separate distribution used in some runs.</p></section>
+<section id="def-3-7" data-terms="MIG"><h3>MIG</h3> <p>Multi-Instance GPU partitions a supported GPU into smaller devices. The A100 tests used whole cards with this feature off.</p></section>
+<div class="grid"><table>
+<tr><th>Host</th><th>Installed or tested hardware</th><th>Example allocation</th></tr>
+<tr><td>Adani</td><td>NVIDIA L40S · 48 GB</td><td>One GPU for Gemma</td></tr>
+<tr><td>C-DAC cn14</td><td>3 × NVIDIA A100 · 40 GB each</td><td>Two GPUs for Pair A or B</td></tr>
+<tr><td>Intel</td><td>4 × Arc Pro B70 · 32 GB each</td><td>Four for Gemma, one for ASR</td></tr>
+</table></div><aside>The Intel serving sweep ran one application at a time. Adding its LLM, OCR, TTS and ASR capacities would promise a combination the test never measured.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 4 and 14, I 16 and N 1</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-4" data-group="Essentials" data-page="4"><div class="kicker">04 &nbsp; / &nbsp; Essentials</div><h2>Load and repeatability</h2><p class="lead">A comparison is easiest to interpret when the two runs differ in one setting. A new model, language mix or queue policy can change the result.</p>
+<section id="def-4-1" data-terms="Benchmark and trial Pilot Sweep"><h3>Benchmark and trial</h3> <p>A benchmark defines a task and measurement method. A trial is one attempt. A sweep repeats trials across settings or loads. A pilot checks that the method works.</p></section>
+<section id="def-4-2" data-terms="A/B test Baseline and candidate"><h3>Baseline and candidate</h3> <p>The reference configuration and the change under test. Keep inputs, output limits, device count and software versions fixed when testing one change.</p></section>
+<section id="def-4-3" data-terms="Dataset and seed Replay Shuffle"><h3>Dataset and seed</h3> <p>A dataset is the input collection. A seed controls a shuffle or sampling choice. Reusing it helps match requests. Replaying a clip increases exposure, without adding a new speaker.</p></section>
+<section id="def-4-4" data-terms="Digest Revision SHA"><h3>Revision</h3> <p>A version identifier for code, data or model files. A commit hash names a version. A digest helps check file identity. Save these with the command and settings.</p></section>
+<section id="def-4-5" data-terms="Cold start Warmup"><h3>Warmup</h3> <p>Initial work that loads weights, compiles operations or fills caches. A cold start includes startup work. A warm run measures a ready service.</p></section>
+<section id="def-4-6" data-terms="Burst and ramp Closed loop Open loop Think time"><h3>Burst and ramp</h3> <p>A burst sends requests together. A ramp adds load over time. A closed loop waits for a reply and any pause called think time. An open loop follows a schedule even when the server slows.</p></section>
+<section id="def-4-7" data-terms="Confidence interval Paired repetitions"><h3>Paired repetitions</h3> <p>Run both configurations on matched work, vary order to reduce bias and compare within each pair. This project needs at least six pairs for a finite two-sided 95% median interval.</p></section>
+<div class="grid"><table>
+<tr><th>Intel ASR evidence</th><th>What it counts</th><th>What it tests</th></tr>
+<tr><td>298 clips</td><td>Distinct recordings</td><td>Coverage of the sample</td></tr>
+<tr><td>5,364 requests</td><td>18 passes over the set</td><td>Sustained service</td></tr>
+<tr><td>3 long runs</td><td>Different shuffle orders</td><td>Repeatability under load</td></tr>
+</table></div><aside>A confidence interval describes uncertainty in an estimate across repetitions. A p95 describes the spread of requests within a run. Keep both separate from variation across datasets.</aside>
+<footer><span><a href="#evidence">Evidence</a> · README · Matched repetitions, bench/paired_stats.py and N 1, 7</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-5" data-group="Essentials" data-page="5"><div class="kicker">05 &nbsp; / &nbsp; Essentials</div><h2>Percentiles and pass rules</h2><p class="lead">Read a latency table from the middle to the slow end. Check how many requests are absent before deciding that the service was fast.</p>
+<section id="def-5-1" data-terms="Average Mean and median p50"><h3>Mean and median</h3> <p>Mean is the sum divided by the count. Median, or p50, is the middle after sorting. For waits of 1, 1 and 10 seconds, the mean is 4 seconds and the median is 1.</p></section>
+<section id="def-5-2" data-terms="p95 p95 and p99 p99 Tail latency"><h3>p95 and p99</h3> <p>About 95% or 99% of observations fall at or below these values. Lower is better for delay. The common helper interpolates. The Intel gap chart uses the nearest rank. A small trial gives little evidence about rare delays.</p></section>
+<section id="def-5-3" data-terms="p5"><h3>p5</h3> <p>The fifth percentile highlights slow streams when the metric is speed. A p5 of 1.36× means roughly 95% ran at least that fast.</p></section>
+<section id="def-5-4" data-terms="Completed Completion rate Denominator Issued Planned Valid"><h3>Denominator</h3> <p>The group counted in a rate. Planned work can exceed issued work after a stop. Completed work can include invalid output. A blank cell means unavailable or inapplicable.</p></section>
+<section id="def-5-5" data-terms="Service level objective SLO"><h3>SLO</h3> <p>A service level objective defines an acceptable outcome. A passing timing result still needs separate quality and reliability checks.</p></section>
+<section id="def-5-6" data-terms="Joint pass"><h3>Joint pass</h3> <p>Count requests meeting both timing rules on the same turn. Use issued turns for the timed tutor and planned requests for the full-context test. Two separate 95% passes can cover different turns and leave only 90% passing both.</p></section>
+<section id="def-5-7" data-terms="Percentage points Relative change Speedup and change"><h3>Speedup and change</h3> <p>Divide new rate by old rate for speedup. Subtract one and multiply by 100 for percent gain. Subtract two percentages directly for percentage points.</p></section>
+<div class="grid"><table>
+<tr><th>Project screen</th><th>Target</th><th>Direction</th></tr>
+<tr><td>LLM tutoring</td><td>First ≤3 s and token time ≤60 ms</td><td>≥95% joint, &lt;1% errors</td></tr>
+<tr><td>OCR and ASR</td><td>p95 page ≤15 s or transcript ≤2 s</td><td>Lower is better</td></tr>
+<tr><td>Live TTS</td><td>Onset ≤1.5 s, no stalls, speed ≥1.2×</td><td>All on one valid stream</td></tr>
+</table></div><aside>2,419 of 2,530 issued turns passed both Intel timing rules in trial 115. That is 95.6%. The remaining 111 missed at least one rule. This count alone cannot tell you which one.</aside>
+<footer><span><a href="#evidence">Evidence</a> · config/spec.yaml, bench/common.py and N 1–2</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-6" data-group="LLM" data-page="6"><div class="kicker">06 &nbsp; / &nbsp; LLM</div><h2>Models and token budgets</h2><p class="lead">A large language model reads tokens and predicts the next one. The number of tokens and how much text repeats drive much of the cost.</p>
+<section id="def-6-1" data-terms="31B Gemma Gemma 4 IT LLM LLM and inference Parameters Qwen"><h3>LLM and inference</h3> <p>A large language model uses learned numbers called parameters to generate text. Inference applies a trained model. Gemma 4 31B has about 31 billion parameters. IT indicates instruction tuning.</p></section>
+<section id="def-6-2" data-terms="Checkpoint"><h3>Checkpoint</h3> <p>A saved version of a model. Its configuration and tokenizer determine how inputs and outputs are represented. A revision identifies which copy was tested.</p></section>
+<section id="def-6-3" data-terms="Token and tokenizer Token ID"><h3>Token and tokenizer</h3> <p>A token can be part of a word, a whole word or punctuation. A tokenizer maps text to numbered IDs and back. Equal token counts can represent different amounts of text across languages.</p></section>
+<section id="def-6-4" data-terms="--max-model-len Context window"><h3>Context window</h3> <p>The token budget for the input and generated response together. A limit of 4,096 with 128 reserved for the answer leaves at most 3,968 for input including formatting.</p></section>
+<section id="def-6-5" data-terms="Attention Heads Layers Sliding window"><h3>Attention</h3> <p>The model weighs earlier tokens when processing a new one. Layers repeat processing. Heads look at different relationships. A sliding window limits how far a local layer looks back.</p></section>
+<section id="def-6-6" data-terms="EOS Generation limit max_tokens"><h3>Generation limit</h3> <p>A maximum stops a long response. A forced length holds work constant for a test. EOS is the end-of-sequence signal that can stop natural generation earlier.</p></section>
+<section id="def-6-7" data-terms="Prompt ShareGPT Socratic tutor"><h3>Prompt</h3> <p>Input text and instructions given to the model. ShareGPT provides sample chats. The Socratic workload simulates a tutor with shared instructions and repeated turns.</p></section>
+<div class="grid"><table>
+<tr><th>Gemma on C-DAC</th><th>Recorded value</th><th>Meaning</th></tr>
+<tr><td>Layers and width</td><td>60 and 5,376</td><td>Depth and feature count</td></tr>
+<tr><td>Attention and KV heads</td><td>32 and 16</td><td>Attention paths and stored sets</td></tr>
+<tr><td>Local window</td><td>1,024 tokens</td><td>Local attention span</td></tr>
+<tr><td>Profiles C and D</td><td>16,384 tokens</td><td>Full request limit</td></tr>
+</table></div><aside>Adani at 16 clients passed 395/400 short requests and 0/58 tutoring turns. Match the workload before comparing rates.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2, C 3–4, I 2–3 and N 2, 7</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-7" data-group="LLM" data-page="7"><div class="kicker">07 &nbsp; / &nbsp; LLM</div><h2>Precision and kernels</h2><p class="lead">Smaller numbers can save memory. A speed gain depends on which calculations use them and how the software converts them.</p>
+<section id="def-7-1" data-terms="Data type dtype Weights and activations"><h3>Weights and activations</h3> <p>Weights are learned values reused for each request. Activations are intermediate values computed from the current input. The token cache has its own precision setting.</p></section>
+<section id="def-7-2" data-terms="BF16 FP16 FP32 FP32, FP16 and BF16"><h3>FP32, FP16 and BF16</h3> <p>These floating-point formats trade range and precision for memory. FP32 uses four bytes. FP16 and BF16 use two. BF16 keeps more range and fewer significant bits than FP16.</p></section>
+<section id="def-7-3" data-terms="FP8 INT4 INT4, INT8 and FP8 INT8"><h3>INT4, INT8 and FP8</h3> <p>INT4 and INT8 store integer codes using four or eight bits. FP8 stores eight-bit floating-point values. Scaling data and temporary buffers also take memory.</p></section>
+<section id="def-7-4" data-terms="Dequantization Group size Quantization"><h3>Quantization</h3> <p>Map values to fewer bits using a scale. Dequantization converts them back for calculation. The C-DAC checkpoint shared a symmetric scale within groups of 32 weights.</p></section>
+<section id="def-7-5" data-terms="QAT"><h3>QAT</h3> <p>Quantization-aware training exposes a model to rounding effects while it learns. Adani used an existing QAT checkpoint. Serving that model required no new training here.</p></section>
+<section id="def-7-6" data-terms="W4A16 W4A16 and W8A8 W4A8 W8A8"><h3>W4A16 and W8A8</h3> <p>W gives bits per weight and A gives bits per activation. W4A16 means four and sixteen. W8A8 means eight and eight. W4A8 means four and eight.</p></section>
+<section id="def-7-7" data-terms="Kernel and fusion Marlin Triton"><h3>Kernel and fusion</h3> <p>A kernel is a device operation. Marlin handled low-bit matrix work on A100. Triton lets developers write GPU kernels. Fusion combines steps to reduce repeated reads and writes.</p></section>
+<div class="grid"><table>
+<tr><th>Intel experiment</th><th>Reference</th><th>Change</th><th>Observed rate</th></tr>
+<tr><td>Qwen3-4B</td><td>Repeat conversion</td><td>Reuse INT8 inputs</td><td>15.75 → 17.56</td></tr>
+<tr><td>Gemma · 4 prompts</td><td>FP16 inputs</td><td>INT8 inputs</td><td>72.23 → 45.31</td></tr>
+</table></div><aside>Rates are output tokens/s within each test. Qwen removed 108 repeated conversions per forward pass. The Gemma test used INT8 cache and fixed 64-token answers. Switching activation precision slowed that case. These are separate experiments.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2–3, C 4, I 2–4 and docs/intel-gemma/README.md</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-8" data-group="LLM" data-page="8"><div class="kicker">08 &nbsp; / &nbsp; LLM</div><h2>Precision controls in practice</h2><p class="lead">A narrower format can store more history. Each conversion between formats also takes time. Separate the change to weights, inputs and cache when reading a test.</p>
+<section id="def-8-1" data-terms="--kv-cache-dtype FP8 cache KV precision"><h3>KV precision</h3> <p>Using fewer bits for keys and values can free cache space. On Adani with short inputs and a 4K limit, FP8 cache gave 101.0 total tokens/s against 113.7 for BF16 at 32 clients.</p></section>
+<section id="def-8-2" data-terms="Per-token scale Scale granularity"><h3>Scale granularity</h3> <p>A scale relates a stored integer to its original value. Per-token, per-head scaling gives each token and attention head a separate conversion factor. It adds storage and processing.</p></section>
+<section id="def-8-3" data-terms="Accumulation INT32"><h3>Accumulation</h3> <p>A matrix product sums many smaller products. The Qwen INT8 reference added them in 32-bit integers before returning BF16 values. This preserves more range for the sum.</p></section>
+<section id="def-8-4" data-terms="Input reuse Shared quantization"><h3>Input reuse</h3> <p>Several parts of an attention layer can use the same input. Convert it once and share the result. The Qwen test also shared an input between two operations in the feed-forward layer.</p></section>
+<section id="def-8-5" data-terms="Residual Scalar read guard"><h3>Scalar read guard</h3> <p>A scalar is one number. The Intel LLM Scaler patch skips two reads on the host when a layer returns no residual. A residual carries earlier values forward. The patch has no isolated speedup measurement.</p></section>
+<section id="def-8-6" data-terms="Greedy Greedy decoding"><h3>Greedy decoding</h3> <p>Choose the highest-scoring token each step. A fixed output length and the same prompt help compare runtimes. One matching response gives little evidence about general accuracy.</p></section>
+<div class="grid"><table>
+<tr><th>One B70 · Qwen3-4B</th><th>Median total tok/s</th><th>What ran</th></tr>
+<tr><td>BF16 reference</td><td>37.93</td><td>Floating-point path</td></tr>
+<tr><td>INT8 reference</td><td>17.23</td><td>Explicit conversions</td></tr>
+<tr><td>INT8 follow-up</td><td>36.17</td><td>Fused operations and cache reuse</td></tr>
+</table></div><aside>These short tests used one 20-token prompt and 16 output tokens. A separate two-card Intel test fit 16 full 32,768-token requests with FP8 KV, yet p95 first token took 3.07 hours. Fitting a request in memory says little about the wait.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 3 and I 3 · docs/intel-gemma/README.md and layer-scalar.patch</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-9" data-group="LLM" data-page="9"><div class="kicker">09 &nbsp; / &nbsp; LLM</div><h2>Cache and conversation history</h2><p class="lead">Long prompts cost time to process and memory to keep. Reusing the beginning of a prompt and shortening old history address different costs.</p>
+<section id="def-9-1" data-terms="Chunked prefill Prefill"><h3>Prefill</h3> <p>Process the input before returning the first token. A long uncached prompt can delay other users. Chunked prefill divides this work into smaller pieces so generation can continue between pieces.</p></section>
+<section id="def-9-2" data-terms="Decode"><h3>Decode</h3> <p>Generate output one step at a time using past context. An LLM decode step predicts a token. An OCR text decoder or TTS audio decoder converts a representation into another form.</p></section>
+<section id="def-9-3" data-terms="Key and value KV cache"><h3>KV cache</h3> <p>The key and value cache saves attention data for earlier tokens. A longer history leaves less room for other requests. The cache can fill while other device memory remains reserved.</p></section>
+<section id="def-9-4" data-terms="Automatic prefix caching Cache hit Prefix caching"><h3>Prefix caching</h3> <p>Reuse stored computation for the exact shared start of a prompt. A difference near the beginning can prevent reuse later. A hit saves prefill work. It does not supply the answer.</p></section>
+<section id="def-9-5" data-terms="Compaction Summary"><h3>Compaction</h3> <p>Replace older dialogue with a shorter summary once history reaches a threshold. This frees room for another turn. Synthetic summaries test size and timing. They cannot show if a tutor remembered a fact.</p></section>
+<section id="def-9-6" data-terms="RAG RAG and retrieval Retrieval Retrieval probe"><h3>RAG and retrieval</h3> <p>Retrieval-augmented generation adds selected source text to a prompt. The separate long-context probe asks for a record placed near the start, middle or end. Its score is separate from load timing.</p></section>
+<section id="def-9-7" data-terms="Speculative decoding"><h3>Speculative decoding</h3> <p>Propose several tokens and let the model verify them together. On C-DAC, prompt lookup cut p95 time to first token by 0.46 s. Median stream speed fell from 22.9 to 19.4 tokens/s.</p></section>
+<div class="grid"><table>
+<tr><th>Tutor setting</th><th>Adani example</th><th>Intel trial 127</th></tr>
+<tr><td>Context limit</td><td>16,384</td><td>4,096</td></tr>
+<tr><td>Compaction threshold</td><td>14,800</td><td>3,328</td></tr>
+<tr><td>Shared instructions</td><td>About 12,000</td><td>2,560</td></tr>
+<tr><td>New input / output</td><td>1,000 / 1,000</td><td>192 / 128</td></tr>
+</table></div><aside>One C-DAC case reused about 12,032 of 13,889 input tokens. That leaves about 1,857 to process. Count cached tokens separately when estimating compute cost. C-DAC cut the summary from 1,500 to 800 tokens and the threshold from 32,000 to 14,800. Intel used a 256-token summary.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2, C 3–5, I 3 and N 2, 7</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-10" data-group="LLM" data-page="10"><div class="kicker">10 &nbsp; / &nbsp; LLM</div><h2>Scheduler and concurrency</h2><p class="lead">Three limits work together. The client offers work, the scheduler chooses what can run and the KV cache holds the active histories.</p>
+<section id="def-10-1" data-terms="In flight Offered load"><h3>Offered load</h3> <p>How many requests the test sends or keeps outstanding. A client may wait before its request becomes active. The peak active count is the highest observed count.</p></section>
+<section id="def-10-2" data-terms="--max-num-seqs Sequence limit Sequence slots"><h3>Sequence limit</h3> <p>The vLLM option --max-num-seqs caps the sequences scheduled together. Several launches here set 64 explicitly. Check the command for each run. The engine may admit fewer than 64 users.</p></section>
+<section id="def-10-3" data-terms="--max-num-batched-tokens Token budget"><h3>Token budget</h3> <p>The option --max-num-batched-tokens limits the tokens scheduled in one iteration across requests. It controls how much work fits in a step. It differs from the context limit per request.</p></section>
+<section id="def-10-4" data-terms="Continuous batching Running Waiting"><h3>Continuous batching</h3> <p>When a sequence finishes, the engine can admit another while the rest continue. Running and waiting counts show how much work is active and how much is queued.</p></section>
+<section id="def-10-5" data-terms="Preemption"><h3>Preemption</h3> <p>The scheduler interrupts a request to make room for other work. Restoring lost computation can add delay. Full-context capacity in this harness requires zero preemptions.</p></section>
+<section id="def-10-6" data-terms="Full-context capacity"><h3>Full-context capacity</h3> <p>All planned users must overlap in generation, finish exact lengths and have healthy endpoint and device evidence. Requests can complete one after another without meeting this rule.</p></section>
+<div class="grid"><table>
+<tr><th>Sequence cap</th><th>Peak active</th><th>Peak KV used</th><th>Mean compute</th></tr>
+<tr><td>64</td><td>20</td><td>96.61%</td><td>98.63%</td></tr>
+<tr><td>24</td><td>20</td><td>96.61%</td><td>99.05%</td></tr>
+<tr><td>16</td><td>16</td><td>78.32%</td><td>99.27%</td></tr>
+</table></div><aside>Intel used 32 clients, 8,192 input tokens, four GPUs and 8 GiB of KV per GPU. Lowering the cap to 16 freed cache space while compute stayed near 99%. This limit cannot set a target GPU utilization. ASR used a separate batcher.</aside>
+<footer><span><a href="#evidence">Evidence</a> · I 3–4, S and N 2 · 124–125</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-11" data-group="LLM" data-page="11"><div class="kicker">11 &nbsp; / &nbsp; LLM</div><h2>Memory and host tuning</h2><p class="lead">A larger cache lets more requests stay active. Check the rate, user wait and host memory together before choosing a larger allocation.</p>
+<section id="def-11-1" data-terms="GPU memory KV occupancy VRAM"><h3>VRAM</h3> <p>The GPU’s local memory includes weights, reserved cache and working space. Device memory used can stay high between requests. KV occupancy measures the share of the cache in use.</p></section>
+<section id="def-11-2" data-terms="--gpu-memory-utilization --kv-cache-memory-bytes KV budget Memory budget"><h3>Memory budget</h3> <p>A fraction such as 0.92 sets a model executor memory budget. An explicit KV allocation such as 8 GiB per card sets space for token history. Neither is a compute target.</p></section>
+<section id="def-11-3" data-terms="Swap"><h3>Swap</h3> <p>When RAM is scarce the host can move memory pages to disk. A rise in swap and low available RAM flag pressure. They do not identify the cause of a reset.</p></section>
+<section id="def-11-4" data-terms="CPU pinning NUMA and affinity ZE_AFFINITY_MASK"><h3>NUMA and affinity</h3> <p>Access to host memory can depend on the CPU socket. Pinning keeps work on selected cores. ZE_AFFINITY_MASK selects visible Intel devices. Check device identity after remapping.</p></section>
+<section id="def-11-5" data-terms="CPU power policy Governor Power policy"><h3>CPU power policy</h3> <p>The host can favor performance over energy savings. At 2,048 scheduler tokens, both tested policies gave 82.44 total tokens/s. A 1,024-token run reached 84.29.</p></section>
+<section id="def-11-6" data-terms="Buffer reuse Preallocation"><h3>Preallocation</h3> <p>Reserve a buffer before repeated work instead of allocating it each step. This can reduce overhead at the cost of holding memory. Test it separately before attributing a gain.</p></section>
+<div class="grid"><table>
+<tr><th>KV per GPU</th><th>Peak active</th><th>Total tok/s</th><th>Min available RAM</th><th>Swap used</th></tr>
+<tr><td>6 GiB</td><td>15</td><td>84.29</td><td>43.06 GiB</td><td>—</td></tr>
+<tr><td>8 GiB</td><td>20</td><td>85.87</td><td>43.15 GiB</td><td>0.16 GiB</td></tr>
+<tr><td>10 GiB</td><td>26</td><td>88.63</td><td>2.96 GiB</td><td>0.32 GiB</td></tr>
+<tr><td>12 GiB</td><td>31</td><td>89.37</td><td>0.23 GiB</td><td>9.34 GiB</td></tr>
+</table></div><aside>Four B70s, 64 clients. From 8 to 12 GiB the rate rose about 4.1% while available host RAM fell to 0.23 GiB. A dash means the value was unavailable.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Report I 3–4 and 6 · fixed 8,192 input and 256 output tokens</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-12" data-group="LLM" data-page="12"><div class="kicker">12 &nbsp; / &nbsp; LLM</div><h2>Graphs and execution modes</h2><p class="lead">A GPU can spend time waiting for the host to send the next operation. Replaying a recorded sequence can reduce that overhead when shapes repeat.</p>
+<section id="def-12-1" data-terms="--enforce-eager Eager execution"><h3>Eager execution</h3> <p>The runtime dispatches operations as the program reaches them. This is a useful reference when testing a compiled or captured version.</p></section>
+<section id="def-12-2" data-terms="Compilation"><h3>Compilation</h3> <p>The runtime prepares an optimized program for a device. This can add startup cost. Reusing compiled work can shorten later launches.</p></section>
+<section id="def-12-3" data-terms="CUDA graphs Graph capture Graph replay"><h3>Graph capture</h3> <p>Record operations for a shape and replay them with new data. CUDA graphs did this on L40S. Capture sizes describe shapes prepared for replay. Other shapes may take another path.</p></section>
+<section id="def-12-4" data-terms="Capture sizes"><h3>Capture sizes</h3> <p>The Intel short tutor profile specified 1, 2, 4 and 8. This list does not prove which operations replayed during a 21-client load.</p></section>
+<section id="def-12-5" data-terms="Exact match Output parity"><h3>Exact match</h3> <p>Two generated texts matched character for character. A mismatch can still be correct. Compare answer quality separately before accepting a speed improvement.</p></section>
+<section id="def-12-6" data-terms="Combined changes"><h3>Combined changes</h3> <p>A Qwen test with a fused INT8 path and preallocated cache reached 36.17 tokens/s. Several settings changed together. The result cannot isolate the benefit of fusion.</p></section>
+<div class="grid"><table>
+<tr><th>Adani · 32 ShareGPT requests</th><th>Eager</th><th>Graph replay</th></tr>
+<tr><td>Total tok/s · run 1</td><td>104.1</td><td>233.1</td></tr>
+<tr><td>Total tok/s · run 2</td><td>102.5</td><td>241.7</td></tr>
+<tr><td>Mean total tok/s</td><td>103.3</td><td>237.4</td></tr>
+<tr><td>Mean of run p95 response times</td><td>69.66 s</td><td>30.75 s</td></tr>
+</table></div><aside>Each run produced 7,778 tokens. The rate rose 2.30×, or about 130%. The first graph launch took 90.63 s and the cached launch took 11.97 s. Only 15 of 32 texts matched the baseline exactly in each graph run.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Report A 3, N 2 and docs/intel-gemma/README.md · INT8 trials</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-13" data-group="LLM" data-page="13"><div class="kicker">13 &nbsp; / &nbsp; LLM</div><h2>Parallelism and scaling</h2><p class="lead">Adding GPUs can spread computation and memory across devices. Exchanging results and keeping every card busy also costs time.</p>
+<section id="def-13-1" data-terms="--tensor-parallel-size Rank Tensor parallelism TP"><h3>Tensor parallelism</h3> <p>Split a layer’s calculations across GPUs and combine the pieces. TP4 means four participating ranks. A rank is one participant in the distributed computation.</p></section>
+<section id="def-13-2" data-terms="Pipeline parallelism PP"><h3>Pipeline parallelism</h3> <p>Place successive groups of layers on different devices. Each stage passes its output to the next. A stage may wait when too little work reaches it.</p></section>
+<section id="def-13-3" data-terms="Data parallelism Replicas"><h3>Replicas</h3> <p>Run independent model copies and route requests between them. Each copy needs weights and cache. This can reduce the space available to each request.</p></section>
+<section id="def-13-4" data-terms="All-reduce"><h3>All-reduce</h3> <p>A communication step combines partial results and gives the combined value to each rank. A custom implementation uses a specialized communication path.</p></section>
+<section id="def-13-5" data-terms="P2P Peer transfer"><h3>Peer transfer</h3> <p>Move data directly between GPUs. C-DAC Pair A crossed CPU sockets. After a warmup stall, the retry disabled custom all-reduce and direct transfers together. The cause remains uncertain.</p></section>
+<section id="def-13-6" data-terms="Scaling efficiency"><h3>Scaling efficiency</h3> <p>Divide the rate increase factor by the resource increase factor. Going from 386.2 to 564.7 tokens/s with twice the cards gives 1.46 ÷ 2, about 73% relative efficiency.</p></section>
+<div class="grid"><table>
+<tr><th>Layout · 128 clients</th><th>Cards</th><th>Total tok/s</th><th>What changed</th></tr>
+<tr><td>Intel TP2</td><td>2</td><td>386.2</td><td>Reference run</td></tr>
+<tr><td>Intel TP4</td><td>4</td><td>564.7</td><td>One larger group</td></tr>
+<tr><td>Intel two stages</td><td>4</td><td>261.3</td><td>Split layers</td></tr>
+<tr><td>Intel two copies</td><td>4</td><td>372.6</td><td>Split traffic</td></tr>
+</table></div><aside>C-DAC at 32 ShareGPT clients went from 625.3 to 788.4 total tok/s on one GPU and Pair A. An estimated 393/400 requests passed both limits on Pair A. At 64 clients Pair A reached 969.8, while p95 first token rose from 0.73 to 3.63 s. The faster total missed the first-token target.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports C 2–4 and I 2 · compare layouts within each test</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-14" data-group="LLM" data-page="14"><div class="kicker">14 &nbsp; / &nbsp; LLM</div><h2>Timing a tutoring turn</h2><p class="lead">Imagine a 128-token answer. The first token arrives at 0.7 seconds and the response ends at 7.7 seconds. The user spends 7 seconds reading the stream as it arrives.</p>
+<section id="def-14-1" data-terms="First token TTFT"><h3>TTFT</h3> <p>Time to first token. Start the clock when the client submits the request. Queueing, prompt processing and transfer can all add to this wait. The example takes 0.7 s.</p></section>
+<section id="def-14-2" data-terms="Time per output token TPOT"><h3>TPOT</h3> <p>Time per output token after the first. For more than one token, divide the remaining time by the number of intervals. Here 7,000 ms ÷ 127 = 55.1 ms per interval.</p></section>
+<section id="def-14-3" data-terms="Inter-token latency ITL"><h3>ITL</h3> <p>Inter-token latency is the gap between individual tokens. A p95 of turn-average TPOT can hide a long pause inside a turn. Some clients estimate timings from reported intervals.</p></section>
+<section id="def-14-4" data-terms="Stream rate Stream tok/s Throughput per stream Tokens/s"><h3>Stream tok/s</h3> <p>The tutoring code divides all output tokens by time after the first token. Here 128 ÷ 7 = 18.3 tokens/s. The count differs by one from the interval count in TPOT.</p></section>
+<section id="def-14-5" data-terms="E2E End-to-end latency"><h3>E2E</h3> <p>End-to-end time covers submission to completion. The example takes 7.7 s. Percentiles of separate stages can come from different turns. Adding them cannot recover p95 E2E.</p></section>
+<section id="def-14-6" data-terms="Drain Timed window and drain"><h3>Timed window and drain</h3> <p>Timed tutoring credits the share of decode within the window. Turns started inside it can finish later during drain and still count for pass rates. A burst can include the whole drain.</p></section>
+<div class="grid"><table>
+<tr><th>Intel · 900 s each</th><th>21 clients</th><th>23 clients</th></tr>
+<tr><td>Total / median stream tok/s</td><td>348.0 / 18.2</td><td>361.3 / 17.2</td></tr>
+<tr><td>p95 TTFT / TPOT</td><td>0.704 s / 57.68 ms</td><td>0.711 s / 59.77 ms</td></tr>
+<tr><td>p95 E2E</td><td>7.74 s</td><td>8.17 s</td></tr>
+<tr><td>Both rules met</td><td>2,436 / 2,436</td><td>2,419 / 2,530</td></tr>
+</table></div><aside>The four-card short tutor passed at 23 clients, with more margin at 21. At 24 clients a cap of 20 gave a 5.09 s first-token p95. A cap of 23 gave 61.73 ms TPOT at p95. Different rules failed.</aside>
+<details open><summary>Calculate a turn with your own numbers</summary>
+<label>Output tokens <input id="tokens" type="number" min="2" value="128"></label>
+<label>First token (s) <input id="first" type="number" min="0" step="any" value="0.7"></label>
+<label>Total time (s) <input id="elapsed" type="number" min="0" step="any" value="7.7"></label>
+<output id="turn" aria-live="polite"></output>
+<p>This checks a single hypothetical turn. To qualify a load, also check the full set of requests and errors.</p></details>
+<footer><span><a href="#evidence">Evidence</a> · bench/llm_sessions.py, C 2–3 and N 2 · 115, 124, 125, 127</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-15" data-group="OCR" data-page="15"><div class="kicker">15 &nbsp; / &nbsp; OCR</div><h2>From a page to words</h2><p class="lead">Optical character recognition turns a page image into text. First find the text, then read the pieces, convert IDs to characters and arrange them in order.</p>
+<section id="def-15-1" data-terms="Bounding box Layout detection OCR Region"><h3>Layout detection</h3> <p>Find rectangles containing text. A missed paragraph never reaches the reader. A box around two columns can mix their words.</p></section>
+<section id="def-15-2" data-terms="Crop and block Isolated block"><h3>Crop and block</h3> <p>A crop is the image inside a rectangle. Isolated blocks give the recognizer a prepared input. A full page also tests box detection and ordering.</p></section>
+<section id="def-15-3" data-terms="IndicOCR Recognizer Reference box"><h3>Recognizer</h3> <p>The part of IndicOCR that predicts a sequence of token IDs from an image. Giving it reference boxes helps separate text recognition from layout mistakes.</p></section>
+<section id="def-15-4" data-terms="Checkpoint decoder Processor Tokenizer replacement"><h3>Checkpoint decoder</h3> <p>Use the text conversion rules supplied with the trained model. The old processor joined some words and produced damaged characters. Applying the matching rules restored spaces from the same stored IDs.</p></section>
+<section id="def-15-5" data-terms="Reading order"><h3>Reading order</h3> <p>The order in which boxes become page text. Correct words can score poorly if columns, headings or lines are joined in the wrong order.</p></section>
+<section id="def-15-6" data-terms="Gap splitting Split gaps"><h3>Gap splitting</h3> <p>Separate regions at large blank spaces before reading them. On the tested unseen pages this added no benefit at a 512-token limit. A layout change needs its own comparison.</p></section>
+<section id="def-15-7" data-terms="Document sets Nayana Nayana Natural Sarvam"><h3>Document sets</h3> <p>Sarvam provides isolated blocks. Nayana Natural provides Hindi and Kannada pages. The separate Bodhan page test scored 166 printed pages at 44.16% WER and 33 handwritten pages at 26.48%. These samples differ in language and content.</p></section>
+<div class="grid"><table>
+<tr><th>Same generated IDs</th><th>Sample</th><th>Processor</th><th>Checkpoint</th></tr>
+<tr><td>Hindi block WER</td><td>51 blocks</td><td>99.46%</td><td>7.55%</td></tr>
+<tr><td>Kannada block WER</td><td>51 blocks</td><td>99.49%</td><td>16.70%</td></tr>
+<tr><td>Adani region CER</td><td>20 pages</td><td>54.42%</td><td>47.51%</td></tr>
+</table></div><aside>Imagine that the IDs represent “red”, a space and “book”. One conversion prints “redbook”. The matching conversion prints “red book”. This illustration explains the change without retraining. The 7.55% result applies only to isolated Hindi blocks.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 4 and I 7–9 · IndicOCR on Sarvam blocks and Nayana pages</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-16" data-group="OCR" data-page="16"><div class="kicker">16 &nbsp; / &nbsp; OCR</div><h2>Text errors and coverage</h2><p class="lead">OCR and speech recognition both compare a prediction with a reference. Read the scoring unit and which missing text the scorer includes.</p>
+<section id="def-16-1" data-terms="Error rate WER Word error rate"><h3>WER</h3> <p>Word error rate is the number of word edits divided by reference words. Lower is better. Three edits against 20 reference words give 15%.</p></section>
+<section id="def-16-2" data-terms="CER Character error rate"><h3>CER</h3> <p>Character error rate applies the same idea to characters. A single spelling error can count as an entire word error. Whitespace and Unicode handling matter.</p></section>
+<section id="def-16-3" data-terms="Deletion Edit distance Insertion Substitution"><h3>Edit distance</h3> <p>The fewest substitutions, deletions and insertions needed to turn one sequence into the other. Extra words are insertions. Missing words are deletions.</p></section>
+<section id="def-16-4" data-terms="Normalization"><h3>Normalization</h3> <p>Apply the same agreed text rules before scoring. The multilingual speech test standardized case, punctuation, Unicode and spacing. Its character score retained spaces.</p></section>
+<section id="def-16-5" data-terms="Matched regions Overlap Region matching"><h3>Region matching</h3> <p>Pair detected and reference boxes by overlap. Missing reference text can count as deletions. Report matched boxes alongside error on the whole set.</p></section>
+<section id="def-16-6" data-terms="Page CER Page versus region Region CER"><h3>Page versus region</h3> <p>Page scoring compares joined text in reading order. Region scoring compares boxes. A matched-only score leaves out missed areas. A full region score can include them.</p></section>
+<section id="def-16-7" data-terms="Intersection over union IoU"><h3>IoU</h3> <p>Intersection over union divides the area shared by two boxes by the area covered by either. The region scorer pairs boxes one to one, taking the highest overlaps first. It requires IoU of at least 0.5.</p></section>
+<div class="grid"><table>
+<tr><th>Illustration</th><th>Words in reference</th><th>Word edits</th><th>WER</th></tr>
+<tr><td>Reference “read this book”</td><td>3</td><td>0</td><td>0%</td></tr>
+<tr><td>Prediction “read book”</td><td>3</td><td>1 deletion</td><td>33.3%</td></tr>
+<tr><td>Prediction “read that page”</td><td>3</td><td>2 substitutions</td><td>66.7%</td></tr>
+<tr><td>Four extra words</td><td>3</td><td>4 insertions</td><td>133.3%</td></tr>
+</table></div><aside>Error can exceed 100% because predictions can add unlimited text. On the Intel Nayana sample, 75 of 143 regions matched. A recognizer score on those matches alone would hide the other 68.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 4, I 7–9 and 15, N 3 and bench/ocr_bench.py</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-17" data-group="OCR" data-page="17"><div class="kicker">17 &nbsp; / &nbsp; OCR</div><h2>Page speed and output limits</h2><p class="lead">A short output limit can stop repeated text quickly. It can also cut off a long paragraph. Compare caps within each set. C-DAC used English OmniDocBench pages. Intel used ten Hindi and ten Kannada Nayana pages.</p>
+<section id="def-17-1" data-terms="max_new_tokens OmniDocBench Output cap Truncation"><h3>Output cap</h3> <p>The maximum number of new tokens per crop. Increasing it can rescue cut-off lines or give repeated text more room. Score the entire page at each limit.</p></section>
+<section id="def-17-2" data-terms="Crop batch"><h3>Crop batch</h3> <p>How many regions the recognizer processes together. Eight crops per batch can all belong to one page. The number is independent of the page count.</p></section>
+<section id="def-17-3" data-terms="Parallel workers Worker"><h3>Worker</h3> <p>A process that accepts work. Two workers can process separate pages at once but each consumes memory. Check how many model copies fit.</p></section>
+<section id="def-17-4" data-terms="FLA Flash Linear Attention"><h3>FLA</h3> <p>Flash Linear Attention uses an optimized attention operation. Adani with two workers rose from 0.312 to 0.340 total pages/s at unchanged 47.51% region CER. One worker fell from 0.171 to 0.138.</p></section>
+<section id="def-17-5" data-terms="Pages/s"><h3>Pages/s</h3> <p>Completed pages divided by wall time. This includes overlapping workers. The p95 page delay instead follows individual pages. Page size and language affect both.</p></section>
+<section id="def-17-6" data-terms="Held-out pages Unseen pages"><h3>Held-out pages</h3> <p>Images reserved for evaluation. Intel unseen Hindi page WER fell from 59.83% to 49.67% as the cap rose from 128 to 512 tokens. Kannada fell from 58.98% to 42.83%.</p></section>
+<div class="grid"><table>
+<tr><th>20 pages per set</th><th>Cap per crop</th><th>p95 page</th><th>Region CER</th></tr>
+<tr><td>C-DAC English</td><td>2,048</td><td>34.17 s</td><td>124.69%</td></tr>
+<tr><td>C-DAC English</td><td>128</td><td>7.58 s</td><td>49.10%</td></tr>
+<tr><td>Intel Nayana · GPU 0</td><td>128</td><td>6.15 s</td><td>47.48%</td></tr>
+<tr><td>Intel Nayana · GPU 0</td><td>256</td><td>9.34 s</td><td>39.40%</td></tr>
+</table></div><aside>On Intel the longer cap improved CER by 8.08 percentage points and cost 3.19 s at p95. A separate BF16 test on GPU 2 reached about 0.19 pages/s. Both 100-page trials reset. Short-page timing cannot establish sustained capacity.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 4, C 6–7, I 8 and N 3 · 018, 022, 076, 096, 107, 117, 126, 128</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-18" data-group="TTS" data-page="18"><div class="kicker">18 &nbsp; / &nbsp; TTS</div><h2>Speech tokens and sound</h2><p class="lead">Text to speech converts written words to sound. Indic-Speak predicts audio codes. A decoder turns codes into samples that a player can send to a speaker.</p>
+<section id="def-18-1" data-terms="Indic-Speak TTS TTS generator"><h3>TTS generator</h3> <p>The model reads the prompt and emits speech tokens. Tests used six Hindi, five English and one Kannada prompt. The 2,520-token cap can cut off long answers.</p></section>
+<section id="def-18-2" data-terms="Sampling Temperature Top-k Top-p"><h3>Sampling</h3> <p>Temperature controls how strongly generation favors likely choices. Top-k keeps the k most likely choices. Top-p keeps choices up to a cumulative probability. Tests used 0.6, 50 and 0.9 respectively.</p></section>
+<section id="def-18-3" data-terms="Codec SNAC and Vocos Vocoder Waveform"><h3>SNAC and Vocos</h3> <p>SNAC represents sound with compact codes. Vocos helps turn the decoded features into a waveform. A waveform is the sequence of sound samples over time.</p></section>
+<section id="def-18-4" data-terms="Frame kHz Sample rate"><h3>Sample rate</h3> <p>24 kHz means 24,000 samples per second. Here seven audio tokens represent one 2,048-sample frame. That is about 85.3 ms, or 82.03 tokens per audio second.</p></section>
+<section id="def-18-5" data-terms="Token-only estimate"><h3>Token-only estimate</h3> <p>Divide generated audio tokens by 82.03 to estimate seconds of sound. The C-DAC test at 16 clients estimated 22.11 audio s/s total, p5 1.36× per stream. It skipped sound conversion.</p></section>
+<section id="def-18-6" data-terms="PCM16 PCM16 and TF32 Sample parity TF32"><h3>PCM16 and TF32</h3> <p>PCM16 stores each sound sample as a 16-bit integer. C-DAC checked streamed samples against full decoding within one PCM16 step. The FP32 decoder disabled TF32, a reduced-precision path for matrix math.</p></section>
+<section id="def-18-7" data-terms="Decoder placement Offload"><h3>Decoder placement</h3> <p>Move sound conversion from CPU to GPU, change thread count or use a separate GPU. Intel replay held input fixed so the comparison excluded generation.</p></section>
+<div class="grid"><table>
+<tr><th>Same 154 calls</th><th>CPU · 1 thread</th><th>CPU · 4 threads</th><th>GPU 3</th></tr>
+<tr><td>Total decode time</td><td>55.92–57.01 s</td><td>15.38–15.70 s</td><td>0.90–1.97 s</td></tr>
+</table></div><aside>A GPU made sound conversion much faster in the replay. A listener still depends on when new tokens arrive. In the Intel streaming tests, GPU 2 ran the BF16 generator and GPU 1 ran the FP32 decoder.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 8–9, I 12 and N 4 · bench/tts_waveform.py</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-19" data-group="TTS" data-page="19"><div class="kicker">19 &nbsp; / &nbsp; TTS</div><h2>When a listener hears speech</h2><p class="lead">One measured response contained 4.608 seconds of audio. Follow its clock from the request to the last sound. The player waited for a 250 ms buffer.</p>
+<section id="def-19-1" data-terms="First audio First chunk TTFA"><h3>First chunk</h3> <p>The first decoded samples reached the client at 1.031 s. These samples may start with silence. Adani measured this event. At two clients, BF16 produced 1.11 audio s/s in total with p95 first chunk at 1.89 s. All 12 streams stalled.</p></section>
+<section id="def-19-2" data-terms="Playback start"><h3>Playback start</h3> <p>The buffer held enough audio to start the simulated player at 1.225 s. The player fills in chunks. A 250 ms target does not add exactly 250 ms to first arrival.</p></section>
+<section id="def-19-3" data-terms="Audible onset Audible start Leading silence"><h3>Audible onset</h3> <p>Sound first reached the detection threshold at 1.305 s. The first 80 ms of playback were quiet. This estimate excludes a real device’s speaker delay.</p></section>
+<section id="def-19-4" data-terms="dBFS RMS RMS and dBFS"><h3>RMS and dBFS</h3> <p>Root mean square measures signal level over a short frame. Decibels relative to full scale express that level. Here the first 20 ms frame at or above −40 dBFS marks sound.</p></section>
+<section id="def-19-5" data-terms="Playback gap Stall Underrun"><h3>Stall</h3> <p>The player runs out of samples before the next chunk arrives. Fifteen interruptions added 0.397 s of waiting. Silence encoded in the recording is different from a supply gap.</p></section>
+<section id="def-19-6" data-terms="Completion Playback end"><h3>Completion</h3> <p>The server finished delivery at 5.385 s. The simulated player finished around 6.23 s because audio still in the buffer had to play.</p></section>
+<p>Startup in gray, playback in teal and 15 gaps in orange</p><svg viewBox="0 0 640 53" role="img" aria-label="Playback started at 1.225 seconds and ended at 6.230 seconds with 15 interruptions"><rect width="123" height="20" fill="#cedad9"/><rect x="122.5" width="500.5" height="20" fill="#00675e"/>
+<rect x="190.744" width="0.989" height="20" fill="#b44d22"><title>9.9 ms stall</title></rect>
+<rect x="242.933" width="2.232" height="20" fill="#b44d22"><title>22.3 ms stall</title></rect>
+<rect x="262.231" width="2.537" height="20" fill="#b44d22"><title>25.4 ms stall</title></rect>
+<rect x="281.834" width="0.877" height="20" fill="#b44d22"><title>8.8 ms stall</title></rect>
+<rect x="299.778" width="3.807" height="20" fill="#b44d22"><title>38.1 ms stall</title></rect>
+<rect x="320.652" width="0.623" height="20" fill="#b44d22"><title>6.2 ms stall</title></rect>
+<rect x="338.342" width="2.936" height="20" fill="#b44d22"><title>29.4 ms stall</title></rect>
+<rect x="358.345" width="2.140" height="20" fill="#b44d22"><title>21.4 ms stall</title></rect>
+<rect x="377.551" width="3.041" height="20" fill="#b44d22"><title>30.4 ms stall</title></rect>
+<rect x="414.725" width="6.037" height="20" fill="#b44d22"><title>60.4 ms stall</title></rect>
+<rect x="437.829" width="0.673" height="20" fill="#b44d22"><title>6.7 ms stall</title></rect>
+<rect x="455.569" width="7.450" height="20" fill="#b44d22"><title>74.5 ms stall</title></rect>
+<rect x="497.152" width="0.505" height="20" fill="#b44d22"><title>5.1 ms stall</title></rect>
+<rect x="514.724" width="3.906" height="20" fill="#b44d22"><title>39.1 ms stall</title></rect>
+<rect x="535.696" width="1.937" height="20" fill="#b44d22"><title>19.4 ms stall</title></rect>
+<text x="0" y="42">0 s</text>
+<text x="100" y="42">1 s</text>
+<text x="200" y="42">2 s</text>
+<text x="300" y="42">3 s</text>
+<text x="400" y="42">4 s</text>
+<text x="500" y="42">5 s</text>
+<text x="600" y="42">6 s</text>
+</svg>
+<div class="grid"><table>
+<tr><th>Event</th><th>Elapsed</th><th>What the user gets</th></tr>
+<tr><td>First chunk</td><td>1.031 s</td><td>Samples reach client</td></tr>
+<tr><td>Playback starts</td><td>1.225 s</td><td>Quiet opening</td></tr>
+<tr><td>First sound</td><td>1.305 s</td><td>Within the 1.5 s limit</td></tr>
+<tr><td>Playback ends</td><td>6.230 s</td><td>15 interruptions</td></tr>
+</table></div><aside>Playback end ≈ 1.225 s start + 4.608 s of audio + 0.397 s of gaps. The start was fast enough. The gaps failed the live rule.</aside>
+<footer><span><a href="#evidence">Evidence</a> · A 5 and N 4 and 7 · trial 067, Hindi prompt seed 1000 · simulated playback</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-20" data-group="TTS" data-page="20"><div class="kicker">20 &nbsp; / &nbsp; TTS</div><h2>Streaming controls and speed</h2><p class="lead">A stream releases audio in parts. Buffered mode waits for the complete recording. Measure both the initial wait and the ability to keep playing.</p>
+<section id="def-20-1" data-terms="--stream-interval Stream interval Streaming"><h3>Stream interval</h3> <p>How often the generator releases token updates. The Intel profile used seven tokens. This controls delivery to the decoder. A user may need several updates before hearing sound.</p></section>
+<section id="def-20-2" data-terms="--flush-frames --lookahead-frames Flush and lookahead"><h3>Flush and lookahead</h3> <p>Flush releases decoded audio in groups. Lookahead keeps future frames available for context at a boundary. Intel used two frames per flush and eight of lookahead.</p></section>
+<section id="def-20-3" data-terms="--buffer-s Buffering Startup buffer"><h3>Startup buffer</h3> <p>Audio saved before playback begins. More can cover an uneven supply at the cost of a later start. C-DAC with eight-frame flush and 0.50 s buffer gave 12/12 usable then 10/12 at four clients.</p></section>
+<section id="def-20-4" data-terms="Real-time factor RTF and speed"><h3>RTF and speed</h3> <p>Real-time factor equals elapsed seconds divided by audio seconds. Below 1 is faster than real time. Speed is its inverse. Trial 067 took 5.385 s for 4.608 s of sound, or 1.17 RTF and 0.86× speed.</p></section>
+<section id="def-20-5" data-terms="After-start speed"><h3>After-start speed</h3> <p>Divide remaining audio after the first chunk by the remaining delivery time. A fast average can still hide gaps. The Intel single-client median was 0.97×.</p></section>
+<section id="def-20-6" data-terms="Live pass Usable and live Usable audio"><h3>Usable and live</h3> <p>Usable means valid, audible within 1.5 s and free of stalls. The live check also requires 1.2× speed per stream after start, using whole-clip speed when necessary.</p></section>
+<div class="grid"><table>
+<tr><th>Intel · 3 trials per row</th><th>Valid</th><th>p95 onset</th><th>Stalled</th><th>Live</th></tr>
+<tr><td>Stream · 1 client</td><td>36/36</td><td>1.33–1.34 s</td><td>36</td><td>0</td></tr>
+<tr><td>Stream · 8 clients</td><td>31/36</td><td>1.44–1.46 s</td><td>31</td><td>0</td></tr>
+<tr><td>Buffered · 8 clients</td><td>34/36</td><td>9.55–9.77 s</td><td>0</td><td>0</td></tr>
+</table></div><aside>Across the entire sweep, 320 of 367 streaming attempts were valid and all 320 stalled. At eight clients, lowering the sequence cap from 8 to 4 raised p95 onset from 1.45 to 12.28 s. Neither cap fixed the stalls.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 8–9, I 10–11 and N 4 · 067, 098, 105, 121, 122</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-21" data-group="TTS" data-page="21"><div class="kicker">21 &nbsp; / &nbsp; TTS</div><h2>Speech quality and validity</h2><p class="lead">A valid audio file can arrive late, sound unnatural or say the wrong word. Keep file checks, timing, intelligibility and listening judgments separate.</p>
+<section id="def-21-1" data-terms="Finish reason Valid waveform"><h3>Valid waveform</h3> <p>The request completed and passed audio checks such as the expected finish and agreement between streamed and full decoding. Count invalid attempts in the denominator for reliability.</p></section>
+<section id="def-21-2" data-terms="Length cap Length failure"><h3>Length failure</h3> <p>Generation reached the output cap. In one Intel sample two English prompts accounted for all 27 failures. Averaging only finished prompts hides this selection effect.</p></section>
+<section id="def-21-3" data-terms="ASR judge Intelligibility"><h3>Intelligibility</h3> <p>How well a listener can recover the words. An independent ASR model transcribes generated speech and the scorer compares it with the original text. Errors can come from either model.</p></section>
+<section id="def-21-4" data-terms="Calibration Reference speech"><h3>Calibration</h3> <p>Run the recognizer on human recordings with reference transcripts. This estimates how often the judge makes mistakes even when the speech is real.</p></section>
+<section id="def-21-5" data-terms="Blind A/B Listening comparison Prosody"><h3>Listening comparison</h3> <p>Randomize which recording plays first and conceal the settings. Listeners can choose a preference or tie. Naturalness, speaker identity and rhythm need checks apart from WER.</p></section>
+<section id="def-21-6" data-terms="Coverage"><h3>Coverage</h3> <p>Count distinct prompts by language and use case. Repeating one Kannada prompt 16 times tests consistency on that sentence. It says little about general Kannada quality.</p></section>
+<div class="grid"><table>
+<tr><th>Intel · earlier sample</th><th>Valid / issued</th><th>Word edits / words</th><th>WER</th></tr>
+<tr><td>Hindi</td><td>96/96</td><td>98 / 1,344</td><td>7.29%</td></tr>
+<tr><td>English</td><td>53/80</td><td>98 / 907</td><td>10.80%</td></tr>
+<tr><td>Kannada</td><td>16/16</td><td>16 / 80</td><td>20.00%</td></tr>
+<tr><td>All</td><td>165/192</td><td>212 / 2,331</td><td>9.09%</td></tr>
+</table></div><aside>The follow-up scored a different set of 101 valid clips. WER was 7.9% for one stream, 7.4% for eight streams and 8.5% for eight buffered clients. The small difference alone cannot establish a preferred voice.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, I 11, N 4 and TTS-BENCHMARK.md</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-22" data-group="ASR" data-page="22"><div class="kicker">22 &nbsp; / &nbsp; ASR</div><h2>Speech recognition and batching</h2><p class="lead">Automatic speech recognition converts speech into text. One server can process several recordings in a single call. The fastest setting depends on how requests arrive.</p>
+<section id="def-22-1" data-terms="ASR ASR service Indic-Transcribe-Core Transcription"><h3>ASR service</h3> <p>Indic-Transcribe-Core received an uploaded recording and its language. The Intel service ran a PyTorch worker. Its batch controls apply here. The vLLM sequence cap has no effect on this service.</p></section>
+<section id="def-22-2" data-terms="Audio s/s Audio throughput"><h3>Audio s/s</h3> <p>Total seconds of input speech transcribed per elapsed second. An aggregate 176.4 audio s/s means 176.4 seconds of recordings processed each second across the test.</p></section>
+<section id="def-22-3" data-terms="--batch-size Batch size"><h3>Batch size</h3> <p>Maximum clips grouped into one model call. A batch can be smaller than the cap. Adani with two clients improved total audio throughput by 56% when the cap doubled.</p></section>
+<section id="def-22-4" data-terms="--batch-wait-ms Batch wait"><h3>Batch wait</h3> <p>Maximum time to let nearby requests join a group. A full batch can start immediately. Long waits can harm a lightly loaded service.</p></section>
+<section id="def-22-5" data-terms="HTTP Loopback Served latency"><h3>Served latency</h3> <p>The client times upload, queue, model work and response. Loopback HTTP means client and server used the same host. A remote user also depends on the network.</p></section>
+<section id="def-22-6" data-terms="Deadline Deadline and late count Deadline miss Late count"><h3>Deadline and late count</h3> <p>A transcript can be correct and still miss the two-second target. A passing p95 allows some late requests. Record their count and any missing responses.</p></section>
+<section id="def-22-7" data-terms="FLEURS Manifest ReadNet"><h3>Manifest</h3> <p>The file listing the audio, language and reference text for each input. C-DAC selected 137 ReadNet and 63 FLEURS clips. The second 16-client run had 562 word edits in 4,488 reference words, or 12.52% WER.</p></section>
+<div class="grid"><table>
+<tr><th>Run · 200 clips</th><th>Clients</th><th>Batch</th><th>Total audio s/s</th><th>p95 total</th></tr>
+<tr><td>Adani FP32</td><td>2</td><td>1</td><td>15.70</td><td>3.18 s</td></tr>
+<tr><td>Adani FP32</td><td>2</td><td>2</td><td>24.43</td><td>1.96 s</td></tr>
+<tr><td>Adani repeat</td><td>2</td><td>2</td><td>25.09</td><td>2.04 s</td></tr>
+<tr><td>C-DAC BF16</td><td>16</td><td>8</td><td>176.4</td><td>1.58 s</td></tr>
+</table></div><aside>Adani WER held at 14.81% in the paired comparison. The repeat crossed the timing limit. At 20 C-DAC clients with a batch cap of 20, a 5 ms wait gave 116/200 on time. An 80 ms wait gave 200/200.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–11, I 13 and N 5 · bench/served_asr.py</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-23" data-group="ASR" data-page="23"><div class="kicker">23 &nbsp; / &nbsp; ASR</div><h2>Why a longer wait helped</h2><p class="lead">On Intel, 20 clients sent 894 requests in the same order in each test. One FP16 worker on GPU 3 accepted up to 20 clips. Only the batch wait changed.</p>
+<section id="def-23-1" data-terms="Queue delay Queue time"><h3>Queue time</h3> <p>Time a request spends waiting for the worker. If the worker starts with 14 clips, the next six can wait through a whole call even when they arrive a moment later.</p></section>
+<section id="def-23-2" data-terms="Service time"><h3>Service time</h3> <p>Time for the worker to process a group. A larger group can take longer per call and still return more transcripts per second.</p></section>
+<section id="def-23-3" data-terms="Batch formation Dynamic batching"><h3>Batch formation</h3> <p>With 10 ms the worker split arrivals into groups such as 14 and 6. With 40 ms it formed groups of 20 until the last 14. Most requests avoided an extra round of work.</p></section>
+<section id="def-23-4" data-terms="Saturation"><h3>Saturation</h3> <p>More offered work raises the queue or delay faster than useful throughput. At 21 clients only three of five tests with a 24-clip cap passed. At 20 clients with cap 20, all eight passed.</p></section>
+<section id="def-23-5" data-terms="Repeatability"><h3>Repeatability</h3> <p>A setting that passed once can fail after a restart or a longer run. The eight passing tests returned 20,562 transcripts. Three longer tests repeated 298 clips in different orders.</p></section>
+<section id="def-23-6" data-terms="Offline replay Utterance"><h3>Offline replay</h3> <p>A direct model run skips HTTP serving. C-DAC measured 50.67 audio s/s on 406 joined utterances. It scored latency and accuracy on only 30. Compare this separately from concurrent uploads.</p></section>
+<div class="grid"><table>
+<tr><th>Same request order</th><th>10 ms wait</th><th>40 ms wait</th></tr>
+<tr><td>p95 queue</td><td>1.630 s</td><td>0.003 s</td></tr>
+<tr><td>p95 service</td><td>1.74 s</td><td>1.91 s</td></tr>
+<tr><td>p95 client total</td><td>3.23 s</td><td>1.93 s</td></tr>
+<tr><td>Late / issued</td><td>722 / 894</td><td>20 / 894</td></tr>
+<tr><td>Total audio s/s</td><td>122.0</td><td>198.8</td></tr>
+<tr><td>WER</td><td>13.93%</td><td>13.93%</td></tr>
+</table></div><aside>Each longer test used 5,364 requests. Total throughput was 207.3–210.2 audio s/s, p95 response time was 1.86–1.89 s and WER was about 13.95%. This result applies to Hindi, Marathi and Kannada audio with supplied language labels.</aside>
+<details><summary>Check your understanding · Why did a 40 ms wait save more than a second?</summary><p>It let the first group collect the nearby uploads. The last few no longer had to wait for a whole extra GPU call. The 40 ms value is the maximum time to form the batch.</p></details>
+<footer><span><a href="#evidence">Evidence</a> · C 10–11, N 5 and 7 · matched trials 119 and 089, long trials 116, 129, 135</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-24" data-group="ASR" data-page="24"><div class="kicker">24 &nbsp; / &nbsp; ASR</div><h2>Word errors and task success</h2><p class="lead">A transcript can miss a single number and make the task fail. Count the values that matter to the user as well as the total word errors.</p>
+<section id="def-24-1" data-terms="Alias Entity"><h3>Entity</h3> <p>A marked value such as a name, date or amount. Reference annotations specify the text and accepted alternatives. An alias allows another spelling of the same value.</p></section>
+<section id="def-24-2" data-terms="Entity accuracy"><h3>Entity accuracy</h3> <p>Correct mentions divided by reference mentions across completed requests with marked values. Three of four values correct gives 75% even if the user needed all four.</p></section>
+<section id="def-24-3" data-terms="Clip TSR On-time TSR TSR"><h3>TSR</h3> <p>Task success rate. Clip TSR requires every marked value in a completed clip to match. On-time TSR also requires the deadline and counts all offered clips with entities, including errors.</p></section>
+<section id="def-24-4" data-terms="Micro average Pooled WER"><h3>Pooled WER</h3> <p>Add edits across clips and divide by all reference words. A long transcript weighs more than a short one. A simple average of language percentages answers another question.</p></section>
+<section id="def-24-5" data-terms="Lattice OI-WER Voice Arena"><h3>OI-WER</h3> <p>The OI-WER scoring method permits listed spelling or writing alternatives. The Voice Arena Hindi scorer uses a network of accepted reference paths. Keep this score separate from single-reference WER.</p></section>
+<section id="def-24-6" data-terms="Bodhan Language mix"><h3>Language mix</h3> <p>Different languages and recording sources contribute different numbers of words. The Bodhan quality set covers 500 clips with 23 language codes. The three-language timing workload has narrower coverage.</p></section>
+<div class="grid"><table>
+<tr><th>Intel speech set</th><th>Word edits</th><th>Words</th><th>WER</th></tr>
+<tr><td>Svarah</td><td>477</td><td>4,574</td><td>10.43%</td></tr>
+<tr><td>DiarBench</td><td>4,828</td><td>27,930</td><td>17.29%</td></tr>
+<tr><td>MUCS</td><td>1,194</td><td>3,410</td><td>35.01%</td></tr>
+<tr><td>All five sources</td><td>8,526</td><td>51,102</td><td>16.68%</td></tr>
+</table></div><aside>MUCS had the highest error rate. The pooled row also includes Lahaja and FLEURS. DiarBench contributed the most errors because it contained more words. On Adani, batching raised on-time Hindi task success from 23/41 to 30/41 even with unchanged overall WER.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–12 and I 15 · ASR-QUALITY.md</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-25" data-group="Diagnostics" data-page="25"><div class="kicker">25 &nbsp; / &nbsp; Diagnostics</div><h2>GPU activity and memory traffic</h2><p class="lead">A device counter reports activity over a sampling interval. Compare it with completed requests, errors and driver events on the same clock.</p>
+<section id="def-25-1" data-terms="/metrics Telemetry XPU dump xpu-smi"><h3>Telemetry</h3> <p>Measurements collected while a workload runs. The Intel sampler used xpu-smi dump once per second on all cards. The service exported separate queue and cache counters at /metrics.</p></section>
+<section id="def-25-2" data-terms="Busy GPU busy GPU utilization utilization.gpu"><h3>GPU busy</h3> <p>The Intel utilization.gpu field tracks the busiest engine’s active time in the sample. A near-100% reading can occur while few useful results reach the client.</p></section>
+<section id="def-25-3" data-terms="Compute utilization.compute"><h3>Compute</h3> <p>The utilization.compute field records activity on compute engines. It cannot tell us how many arithmetic operations were useful or what fraction of peak speed the model reached.</p></section>
+<section id="def-25-4" data-terms="Copy engine utilization.copy"><h3>Copy engine</h3> <p>The utilization.copy counter tracks data transfer activity. Copy and compute can overlap. Adding their percentages can double count time.</p></section>
+<section id="def-25-5" data-terms="Memory bandwidth memory.total memory.used"><h3>Memory bandwidth</h3> <p>The rate of data moving through memory. The bandwidth percentage reports traffic relative to capacity. Memory used measures storage occupied, in units such as MiB.</p></section>
+<section id="def-25-6" data-terms="Power Watts"><h3>Power</h3> <p>Watts measure energy per second. Multiply average watts by seconds to get joules over that interval. Use the same devices and time window for an energy comparison.</p></section>
+<p>One-second samples of <strong style="color:#ad4d22">GPU busy</strong> and <strong style="color:#00675e">compute</strong> on GPU 1</p><svg viewBox="0 0 640 160" role="img" aria-label="After an engine reset, busy remained near 100 percent and compute fell to near zero"><text x="0" y="20">100%</text><text x="0" y="134">0%</text>
+<polyline fill="none" stroke="#ad4d22" stroke-width="2.2" points="50.7,44.93 54.3,19.49 57.9,40.60 61.5,23.71 65.1,27.24 68.7,20.72 72.3,21.87 76.0,21.85 79.5,21.96 82.3,22.02 86.7,32.86 90.4,20.55 94.0,33.66 97.6,26.57 101.2,25.33 104.8,30.25 108.3,18.71 111.6,19.42 115.6,24.22 119.2,26.60 122.8,27.77 126.4,19.70 130.0,27.63 133.6,21.22 137.2,22.53 140.8,20.76 144.4,27.03 148.0,18.55 151.2,21.44 155.2,31.64 158.8,22.46 162.4,29.50 166.0,23.65 169.6,17.56 173.2,15.02 176.8,27.91 180.4,29.50 184.0,28.72 187.6,26.67 190.8,22.33 194.8,23.52 198.4,24.48 202.0,29.51 205.6,22.25 209.3,20.55 212.8,25.71 216.4,23.15 220.1,22.04 223.7,19.03 227.2,23.81 230.0,22.53 234.5,22.72 238.0,24.51 241.6,30.99 245.3,18.61 248.8,24.41 252.4,19.37 256.1,15.01 259.3,19.97 263.3,20.52 266.9,22.22 270.4,28.08 274.0,23.98 277.7,24.67 281.3,28.29 284.9,27.03 288.5,30.73 292.1,26.90 295.7,22.26 298.9,15.01 302.9,21.67 306.5,19.52 310.1,18.61 313.7,38.66 317.3,21.52 320.9,21.29 324.5,24.56 328.1,19.61 331.7,19.70 335.3,29.16 338.5,26.61 342.5,20.47 346.1,20.73 349.7,22.81 353.3,26.58 356.9,18.37 360.5,19.85 364.1,25.78 367.7,29.18 371.3,21.31 374.9,21.85 377.7,29.00 382.1,24.83 385.7,32.39 389.3,26.10 392.9,26.09 396.5,29.01 400.1,30.95 403.7,20.43 407.0,29.87 410.9,17.29 414.5,15.01 418.1,15.01 421.7,15.01 425.3,15.01 429.0,15.01 432.6,15.01 436.2,15.01 439.0,15.01 443.3,15.01 446.9,15.01 450.5,15.01 454.2,15.01 457.7,15.01 461.4,15.01 465.0,15.01 467.8,15.01 472.1,15.01 475.8,15.01 479.4,15.01 482.9,15.01 486.6,15.01 490.2,15.01 493.8,15.01 497.0,15.01 501.0,15.01 504.6,15.01 508.2,15.01 511.7,15.01 515.4,15.01 519.0,15.01 522.5,15.01 526.2,15.01 529.8,15.01 533.4,15.01 536.6,15.01 540.6,15.01 544.2,15.01 547.8,15.01 551.4,15.01 555.0,15.01 558.6,15.01 562.2,15.01 565.8,15.01 569.4,15.01 573.0,15.01 575.8,15.01 580.2,15.01 583.8,15.01 587.4,15.01 591.0,15.01 594.6,15.01 598.2,15.01 601.9,15.01 604.6,15.01 609.1,15.01 612.7,15.01 616.2,15.01 619.9,15.01"/>
+<polyline fill="none" stroke="#00675e" stroke-width="2.2" points="50.7,44.93 54.3,19.49 57.9,40.60 61.5,23.72 65.1,27.24 68.7,20.72 72.3,21.87 76.0,21.85 79.5,21.95 82.3,22.02 86.7,32.86 90.4,20.55 94.0,33.65 97.6,26.57 101.2,25.33 104.8,30.25 108.3,18.71 111.6,19.42 115.6,24.22 119.2,26.61 122.8,27.77 126.4,19.70 130.0,27.63 133.6,21.22 137.2,22.53 140.8,20.76 144.4,27.03 148.0,18.55 151.2,21.44 155.2,31.64 158.8,22.46 162.4,29.50 166.0,23.65 169.6,17.56 173.2,15.02 176.8,27.91 180.4,29.50 184.0,28.72 187.6,26.67 190.8,22.33 194.8,23.52 198.4,24.48 202.0,29.51 205.6,22.25 209.3,20.55 212.8,25.71 216.4,23.17 220.1,22.04 223.7,19.03 227.2,23.82 230.0,22.53 234.5,22.72 238.0,24.51 241.6,30.99 245.3,18.61 248.8,24.41 252.4,19.37 256.1,15.01 259.3,19.97 263.3,20.52 266.9,22.22 270.4,28.08 274.0,23.98 277.7,24.67 281.3,28.29 284.9,27.03 288.5,30.73 292.1,26.90 295.7,22.26 298.9,15.01 302.9,21.67 306.5,19.52 310.1,18.61 313.7,38.66 317.3,21.52 320.9,21.29 324.5,24.56 328.1,19.61 331.7,19.70 335.3,29.15 338.5,26.61 342.5,20.47 346.1,20.73 349.7,22.81 353.3,26.58 356.9,18.37 360.5,19.85 364.1,25.78 367.7,29.18 371.3,21.31 374.9,21.87 377.7,29.00 382.1,24.83 385.7,32.39 389.3,26.10 392.9,26.09 396.5,29.01 400.1,30.95 403.7,20.42 407.0,29.87 410.9,50.91 414.5,130.00 418.1,130.00 421.7,130.00 425.3,130.00 429.0,130.00 432.6,130.00 436.2,130.00 439.0,130.00 443.3,130.00 446.9,130.00 450.5,130.00 454.2,130.00 457.7,130.00 461.4,130.00 465.0,130.00 467.8,130.00 472.1,130.00 475.8,130.00 479.4,130.00 482.9,130.00 486.6,130.00 490.2,130.00 493.8,130.00 497.0,130.00 501.0,130.00 504.6,130.00 508.2,130.00 511.7,130.00 515.4,130.00 519.0,130.00 522.5,130.00 526.2,130.00 529.8,130.00 533.4,130.00 536.6,130.00 540.6,130.00 544.2,130.00 547.8,130.00 551.4,130.00 555.0,130.00 558.6,130.00 562.2,130.00 565.8,130.00 569.4,130.00 573.0,130.00 575.8,130.00 580.2,130.00 583.8,130.00 587.4,130.00 591.0,130.00 594.6,130.00 598.2,130.00 601.9,130.00 604.6,130.00 609.1,130.00 612.7,130.00 616.2,130.00 619.9,130.00"/>
+<path d="M408 5V135" stroke="#444"/><text x="50" y="155">0 s</text><text x="350" y="155">Reset · 99.6 s</text><text x="576" y="155">159 s</text></svg><code>xpu-smi dump --device=-1 --metrics ALL --interval 1 --date --format=csv,nounits</code>
+<div class="grid"><table>
+<tr><th>ASR · GPU 1</th><th>Samples</th><th>Busy</th><th>Compute</th><th>Bandwidth</th><th>Power</th></tr>
+<tr><td>Before reset</td><td>100</td><td>91.80%</td><td>91.80%</td><td>10.75%</td><td>115.2 W</td></tr>
+<tr><td>After reset</td><td>59</td><td>99.96%</td><td>1.17%</td><td>0.10%</td><td>99.2 W</td></tr>
+</table></div><aside>These are means over one-second samples. Busy stayed near 100% after the reset while compute fell to 1.17%. Only 164 of 200 transcripts came back. A high busy reading alone cannot explain a reset or prove progress.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Report I 14 and 16 · intel-telemetry.csv, reset series</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-26" data-group="Diagnostics" data-page="26"><div class="kicker">26 &nbsp; / &nbsp; Diagnostics</div><h2>Resets and failure evidence</h2><p class="lead">When work stops, identify the affected physical device, align the logs by time and check what users received. Keep failed trials visible.</p>
+<section id="def-26-1" data-terms="Engine reset Xe reset"><h3>Engine reset</h3> <p>The Xe driver resets an execution engine after a fault or timeout. In-flight work can stop. A reset log records the event. It rarely establishes the underlying cause by itself.</p></section>
+<section id="def-26-2" data-terms="Core dump devcoredump Device dump"><h3>Device dump</h3> <p>A snapshot of driver and device state saved for diagnosis. Match the PCI address and the time recorded inside the dump to the event. A new copy of an old snapshot is stale evidence.</p></section>
+<section id="def-26-3" data-terms="Journal and UTC Kernel journal Kernel log PCI address"><h3>Journal and UTC</h3> <p>The Linux kernel journal records driver events. UTC is the common time reference. Match journalctl -k timestamps to sensor samples. A PCI address identifies the physical GPU on this host.</p></section>
+<section id="def-26-4" data-terms="OOM Out of memory"><h3>OOM</h3> <p>Out of memory. A failed allocation on the device and a host operating system killing a process for lack of RAM require different evidence. A driver reset alone proves neither.</p></section>
+<section id="def-26-5" data-terms="HTTP 429 HTTP 429 and timeout Timeout"><h3>HTTP 429 and timeout</h3> <p>429 means the service rejected a request as too many requests. A timeout means no response arrived before the limit. The earlier ASR incident had 34 rejections and two timeouts.</p></section>
+<section id="def-26-6" data-terms="Co-load Mixed workload"><h3>Co-load</h3> <p>Run two applications at the same time. Intel GPU 1 ASR p95 was 1.883 s alone and 2.006 s alongside OCR. This observation needs repeats to isolate interference.</p></section>
+<div class="grid"><table>
+<tr><th>Intel serving sweep</th><th>Xe resets</th><th>Interpretation</th></tr>
+<tr><td>OCR</td><td>10</td><td>Includes two interrupted long trials</td></tr>
+<tr><td>LLM</td><td>2</td><td>Exclude interrupted capacity trials</td></tr>
+<tr><td>ASR and TTS</td><td>0</td><td>Earlier runs did record resets</td></tr>
+<tr><td>All workloads</td><td>12</td><td>8 matched dumps, 4 without a match</td></tr>
+</table></div><aside>Only five events had a recent sample. All five showed 99.99% compute. ASR trial 116 averaged 98.37% compute and finished. Eight earlier TTS incidents showed just one or two active sequences. No test established that lowering the cap prevents resets.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Report I 16–17, N 6 and xe-events.csv · separate test periods</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-27" data-group="Planning" data-page="27"><div class="kicker">27 &nbsp; / &nbsp; Planning</div><h2>From capacity to cost</h2><p class="lead">Cost depends on useful work per GPU and how much of the paid day serves customers. The examples below explain the arithmetic without quoting a rental price.</p>
+<section id="def-27-1" data-terms="GPU-s GPU-s per unit GPU-second"><h3>GPU-second</h3> <p>One allocated GPU for one second. Four GPUs for 10 seconds consume 40 GPU-seconds. Divide GPU count by aggregate units per second for GPU-seconds per unit.</p></section>
+<section id="def-27-2" data-terms="GPU-hour Price"><h3>GPU-hour</h3> <p>3,600 GPU-seconds. Multiply GPU-hours by the price per GPU-hour for compute cost. Check whether the quote covers a single device or a whole server.</p></section>
+<section id="def-27-3" data-terms="Student-day"><h3>Student-day</h3> <p>The assumed workload of one student in one day. The planning file uses 10 minutes each of ASR and TTS, 10 pages, 2 million cached input tokens and 100,000 each of new input and output tokens.</p></section>
+<section id="def-27-4" data-terms="Billable utilization"><h3>Billable utilization</h3> <p>Share of paid time spent on billable work. The planning assumption is 30%. Divide pure compute cost by 0.30 to include idle time. This is a business assumption independent of GPU busy.</p></section>
+<section id="def-27-5" data-terms="Hosted API Per million tokens"><h3>Hosted API</h3> <p>An external service can bill for cached tokens, new input, generated tokens, audio minutes or pages. Match units and verify prices before comparing to self-hosting.</p></section>
+<section id="def-27-6" data-terms="Cost per month"><h3>Cost per month</h3> <p>Multiply GPU-seconds per student-day by days and the hourly rate, then divide by 3,600 and billable utilization. The planning file assumes 30 days. Include other infrastructure separately.</p></section>
+<div class="grid"><table>
+<tr><th>Illustration using trial 127</th><th>Calculation</th><th>Result</th></tr>
+<tr><td>GPU-s per output token</td><td>4 ÷ 348.0</td><td>0.01149</td></tr>
+<tr><td>100,000 output tokens</td><td>400,000 ÷ 348.0</td><td>1,149 GPU-s</td></tr>
+<tr><td>Compute hours per month</td><td>1,149 × 30 ÷ 3,600</td><td>9.58 GPU-h</td></tr>
+<tr><td>Paid hours at 30%</td><td>9.58 ÷ 0.30</td><td>About 31.9 GPU-h</td></tr>
+</table></div><aside>This example assumes the same prompt mix and sustained rate as the 21-client short tutor. It covers only the LLM line. A different cache hit rate, longer prompts or a stricter quality rule can change the estimate.</aside>
+<footer><span><a href="#evidence">Evidence</a> · config/spec.yaml and bench/cost_report.py · planning assumptions</span><a href="#top">Back to search</a></footer></article>
+<article id="topic-28" data-group="Planning" data-page="28"><div class="kicker">28 &nbsp; / &nbsp; Planning</div><h2>Which result should I quote?</h2><p class="lead">State the workload, devices, offered load, time window or sample size, total rate, per-request outcome and limits. Compare only runs that share the same test conditions.</p>
+<section id="def-28-1" data-terms="Throughput claim"><h3>Throughput claim</h3> <p>Intel TP4 reached 697.7 total output tokens/s at 512 ShareGPT clients. The p95 first token took 132.69 s and 26 responses were empty or whitespace. This is a burst result.</p></section>
+<section id="def-28-2" data-terms="Interactive claim"><h3>Interactive claim</h3> <p>Intel trial 127 used four B70s for 15 minutes with 21 short-history tutoring clients. All 2,436 turns met both timing rules. The test measured delivery speed. It did not grade teaching quality.</p></section>
+<section id="def-28-3" data-terms="Quality claim"><h3>Quality claim</h3> <p>Using the matching decoder reduced Hindi WER from 99.46% to 7.55% on 51 isolated blocks. Keep the block count in the sentence. Full-page results include layout errors.</p></section>
+<section id="def-28-4" data-terms="Reliability claim"><h3>Reliability claim</h3> <p>Intel ASR passed eight of eight tests at 20 clients with the selected settings. That evidence covers the tested clips and duration. A production uptime estimate would need a different study.</p></section>
+<section id="def-28-5" data-terms="Tutor capacity Two versus four GPUs"><h3>Two versus four GPUs</h3> <p>The earlier 60 s Intel tutor passed at two clients on two B70s with BF16 and eager execution. Trial 127 used four cards, FP16, 4 GiB of KV per card and graph capture settings. The gain to 21 clients reflects a different setup. These tests cannot isolate the effect of one change.</p></section>
+<section id="def-28-6" data-terms="Profile"><h3>Profile</h3> <p>A named group of settings that can be run together. The B70 serving profiles preserve selected settings for reproduction. An experimental profile can still fail a quality or playback check.</p></section>
+<div class="grid"><table>
+<tr><th>Intel profile</th><th>Setting worth retaining</th><th>Limit on the claim</th></tr>
+<tr><td>LLM</td><td>TP4 · 32 slots · 512 tokens/step</td><td>Short tutor context</td></tr>
+<tr><td>OCR</td><td>256 tokens · 8 crops · 1 worker</td><td>Long trials reset</td></tr>
+<tr><td>TTS</td><td>Separate generator and decoder</td><td>No live pass</td></tr>
+<tr><td>ASR</td><td>20 clips · 40 ms wait · FP16</td><td>Known language, local client</td></tr>
+</table></div><aside>Use the evidence key to trace each example. At 24 clients, two C-DAC GPUs passed 688/688 short tutoring turns. They also passed 45/45 long turns at five clients. Even within one site, changing GPU count and load together makes the cause of a change hard to isolate.</aside>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 2–14, I 2–17 and N 1–7 · evidence through 16 December 2026</span><a href="#top">Back to search</a></footer></article>
+<div id="evidence"><h2>Evidence key</h2><p>Letters identify reports and numbers identify pages. The two follow-up archives are local to the benchmark workspace under results/intel-benchmark/.</p>
+<h3>A · <a href="adani-l40s.pdf">Adani L40S</a></h3><p>Pages 2–6 cover Gemma, OCR, speech synthesis and transcription. The graph comparison uses two runs per mode.</p>
+<h3>C · <a href="cdac-a100.pdf">C-DAC Airawat A100</a></h3><p>Pages 2–5 cover Gemma, 6–7 OCR, 8–9 TTS and 10–12 ASR. Pages 13–14 cover the node. See cdac-tuning.csv and cdac-runs.csv.</p>
+<h3>I · <a href="intel-b70.pdf">Intel Arc Pro B70</a></h3><p>Pages 2–6 cover model serving, 7–15 cover OCR and speech, and 16–17 cover resets. See intel-runs.csv and intel-telemetry.csv.</p>
+<h3>N · Intel serving tests</h3><p>The 16 December follow-up contains 140 trials. Trial numbers refer to trial-results.csv in the local archive b70-night-20261215-yySiRK. The report is intel-b70-serving-capacity.pdf.</p>
+<h3>S · Sequence cap test</h3><p>The local archive b70-seq-limit-BkQoeGeu contains sequence-results.csv. Filter for 8,192 input tokens to reproduce the table on page 10.</p>
+<h3>P · <a href="../intel-b70.md">Reproducible settings</a></h3><p>The optional profiles in docs/intel-b70.md support larger ASR batches. The standard defaults stay unchanged.</p>
+<h3>M · <a href="../../config/spec.yaml">Metric definitions</a></h3><p>See config/spec.yaml for thresholds and assumptions. The bench directory contains the scoring and timing implementations.</p>
+<h3>V · <a href="https://docs.vllm.ai/en/stable/configuration/engine_args/">Engine settings</a></h3><p>The vLLM engine argument reference explains sequence limits, token budgets and cache controls. The launch command establishes the setting used in a test.</p>
+<a href="#top">Back to search</a></div></div></main>
+<script>
+const get=id=>document.getElementById(id);
+const normalize=s=>s.toLowerCase().replace(/[-_/.]+/g," ").trim();
+const pages=[...document.querySelectorAll("article")].map(el=>{
+  const sections=[...el.querySelectorAll("section")].map(s=>({s,txt:normalize(s.textContent+" "+s.dataset.terms)}));
+  return {el,sections,txt:normalize(el.textContent+" "+sections.map(z=>z.txt).join(" ")),a:get("link"+el.dataset.page)};
+});
+function filterTopics(){
+ const query=normalize(get("q").value),g=get("group").value;
+ let count=0;
+ for(const {el,sections,txt,a} of pages){
+    const visible=(!g||g===el.dataset.group)&&(!query||query.split(/\s+/).every(w=>txt.includes(w)));
+    el.hidden=a.hidden=!visible;
+    let target=el;
+    for(const {s,txt} of sections){
+      const match=!!query&&txt.includes(query);
+      s.classList.toggle("match",match);
+      if(match&&target===el)target=s;
+    }
+    a.href="#"+target.id;
+    if(visible)count++;
+ }
+ for(const group of get("list").children)group.hidden=![...group.querySelectorAll("a")].some(a=>!a.hidden);
+ get("status").textContent=count+" matching topic"+(count===1?"":"s");
+ get("none").hidden=count!==0;
+}
+function turn(){
+ const n=get("tokens").valueAsNumber,f=get("first").valueAsNumber,t=get("elapsed").valueAsNumber;
+ const gap=1000*(t-f)/(n-1);
+ get("turn").textContent=!(Number.isInteger(n)&&n>=2&&t>f&&f>=0)?"Enter at least two whole tokens and a total time greater than the first-token wait.":"TPOT "+gap.toFixed(2)+" ms · "+(n/(t-f)).toFixed(2)+" stream tok/s · "+(gap<=60+1e-10&&f<=3?"Both timing rules pass":"At least one timing rule fails");
+}
+get("q").oninput=get("group").onchange=filterTopics;
+get("clear").onclick=()=>{get("q").value=get("group").value="";filterTopics();get("q").focus()};
+get("clients").onchange=()=>get("rates").textContent=get("clients").value==="21"?"21 clients · 348.0 total tok/s · 18.2 median stream tok/s · 100% joint pass":"23 clients · 361.3 total tok/s · 17.2 median stream tok/s · 95.6% joint pass";
+for(const x of ["tokens","first","elapsed"])get(x).oninput=turn;
+turn();
+</script></html>
