@@ -4,9 +4,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from bodhan_eval import asr_examples, evaluate, ocr_examples, score
+from bodhan_eval import asr_examples, evaluate, main, score
 
 
 class BodhanDatasetsTest(unittest.TestCase):
@@ -27,10 +28,11 @@ class BodhanDatasetsTest(unittest.TestCase):
             self.assertEqual((pooled["wer"], pooled["empty"]), (0.25, 1))
             self.assertEqual(pooled["cer"], 4 / 17)
 
-    def test_ocr_sampling_and_normalization(self):
+    @patch("bodhan_eval.predictor", return_value=lambda example: example.reference)
+    def test_ocr_sampling(self, _predictor):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            expected = []
+            groups = []
             for subset, labels in (
                 ("indicpages", "ground_truth"),
                 ("iiith_hw", "text"),
@@ -44,9 +46,26 @@ class BodhanDatasetsTest(unittest.TestCase):
                     image.touch()
                     (group / labels / f"{i}.txt").write_text(str(i))
                     ids.append(image.relative_to(root).as_posix())
-                expected.extend(
-                    sorted(ids, key=lambda s: hashlib.sha256(s.encode()).digest())[:3]
+                groups.append(
+                    sorted(ids, key=lambda s: hashlib.sha256(s.encode()).digest())
                 )
-            self.assertEqual([e.id for e in ocr_examples(root, 3)], expected)
-            self.assertEqual(len(list(ocr_examples(root, None))), 10)
-            self.assertEqual(score("ocr", "A!\n b", "a! b")["char_errors"], 1)
+
+            args = ["ocr", "--dataset-dir", tmp, "--model-dir", tmp]
+            for options, count, pages in (
+                ([], 3, 3),
+                (["--ocr-per-language", "0"], 0, 5),
+                (["--ocr-per-language", "1"], 1, 1),
+            ):
+                out = root / f"out-{count}"
+                with self.subTest(options=options):
+                    main([*args, "--out", str(out), *options])
+                    summary = json.loads((out / "summary.json").read_text())
+                    self.assertEqual(summary["ocr_per_language"], count)
+                    items = (out / "items.jsonl").read_text().splitlines()
+                    self.assertEqual(
+                        [json.loads(item)["id"] for item in items],
+                        [page for ids in groups for page in ids[:pages]],
+                    )
+
+    def test_ocr_normalization(self):
+        self.assertEqual(score("ocr", "A!\n b", "a! b")["char_errors"], 1)

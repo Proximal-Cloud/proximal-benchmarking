@@ -155,7 +155,7 @@ def evaluate(task, examples, predict, out):
     return groups
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=("asr", "ocr"))
     parser.add_argument("--dataset-dir", type=Path, required=True)
@@ -167,13 +167,16 @@ def main():
         type=int,
         help="pages per language per subset (default: 3, 0: all)",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     count = args.ocr_per_language
     if count is not None and (args.task != "ocr" or count < 0):
         parser.error("--ocr-per-language requires the ocr task and a nonnegative count")
     if args.task == "ocr":
-        count = 3 if count is None else count
-        examples = ocr_examples(args.dataset_dir, count or None)
+        if count is None:
+            count = 3
+        # Zero requests all pages. Keep it in the summary and omit the slice limit.
+        page_limit = None if count == 0 else count
+        examples = ocr_examples(args.dataset_dir, page_limit)
     else:
         examples = asr_examples(args.dataset_dir)
     args.out.mkdir(parents=True, exist_ok=False)
