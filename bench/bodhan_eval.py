@@ -13,6 +13,9 @@ from common import edit_distance
 from ocr_workers import use_checkpoint_decoder
 from ocr_workload import IMG_EXT, normalized
 
+OCR_MAX_NEW_TOKENS = 128
+OCR_CROP_BATCH_SIZE = 8
+
 
 @dataclass(frozen=True)
 class Example:
@@ -80,10 +83,12 @@ def predictor(task, model_dir, device):
         from indic_ocr import IndicOCR
 
         model = IndicOCR.from_pretrained(
-            str(model_dir), device=device, max_new_tokens=128
+            str(model_dir), device=device, max_new_tokens=OCR_MAX_NEW_TOKENS
         )
         backend = model.recognizer.backend
-        backend.batch_size = 8
+        if not hasattr(backend, "batch_size"):
+            raise ValueError("IndicOCR recognizer does not expose a crop batch size")
+        backend.batch_size = OCR_CROP_BATCH_SIZE
         use_checkpoint_decoder(backend.processor, model_dir)
 
         def predict(example):
@@ -100,14 +105,14 @@ def score(task, reference, hypothesis):
     else:
         reference, hypothesis = (normalized(s) for s in (reference, hypothesis))
     words = reference.split()
-    return dict(
-        items=1,
-        empty=int(not hypothesis),
-        words=len(words),
-        chars=len(reference),
-        word_errors=edit_distance(words, hypothesis.split()),
-        char_errors=edit_distance(reference, hypothesis),
-    )
+    return {
+        "items": 1,
+        "empty": int(not hypothesis),
+        "words": len(words),
+        "chars": len(reference),
+        "word_errors": edit_distance(words, hypothesis.split()),
+        "char_errors": edit_distance(reference, hypothesis),
+    }
 
 
 def evaluate(task, examples, predict, out):
@@ -115,14 +120,14 @@ def evaluate(task, examples, predict, out):
     with (out / "items.jsonl").open("x", encoding="utf-8") as items:
         for example in examples:
             counts = score(task, example.reference, predict(example))
-            groups = [
+            group_keys = [
                 ("all",),
                 ("source", example.source),
                 ("language", example.language),
             ]
             if task == "ocr":
-                groups.append(("subset_language", example.source, example.language))
-            for group in groups:
+                group_keys.append(("subset_language", example.source, example.language))
+            for group in group_keys:
                 totals[group].update(counts)
             print(
                 json.dumps(
@@ -177,20 +182,27 @@ def main(argv=None):
         # Zero requests all pages. Keep it in the summary and omit the slice limit.
         page_limit = None if count == 0 else count
         examples = ocr_examples(args.dataset_dir, page_limit)
+        model_settings = {
+            "decoder": "checkpoint",
+            "crop_batch_size": OCR_CROP_BATCH_SIZE,
+            "max_new_tokens": OCR_MAX_NEW_TOKENS,
+        }
     else:
         examples = asr_examples(args.dataset_dir)
+        model_settings = {"decoder": "long_form", "dtype": "float16"}
     args.out.mkdir(parents=True, exist_ok=False)
     groups = evaluate(
         args.task, examples, predictor(args.task, args.model_dir, args.device), args.out
     )
-    summary = dict(
-        task=args.task,
-        dataset_dir=str(args.dataset_dir.resolve()),
-        model_dir=str(args.model_dir.resolve()),
-        device=args.device,
-        ocr_per_language=count,
-        scores=groups,
-    )
+    summary = {
+        "task": args.task,
+        "dataset_dir": str(args.dataset_dir.resolve()),
+        "model_dir": str(args.model_dir.resolve()),
+        "device": args.device,
+        "model_settings": model_settings,
+        "ocr_per_language": count,
+        "scores": groups,
+    }
     (args.out / "summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )

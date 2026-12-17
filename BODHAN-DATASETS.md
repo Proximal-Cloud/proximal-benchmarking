@@ -29,12 +29,16 @@ The checkpoint decoder uses eight crops per recognition batch and a 128-token li
 The default pilot selects three images per language in each subset by SHA-256 order of dataset-relative paths.
 It selects 66 printed and 33 handwritten pages at the pinned revision.
 Pass `--ocr-per-language 0` to score all 500 printed and 550 handwritten images.
+The evaluator uses the images in the local snapshot.
+For a full run, check the two source counts in `summary.json` against these totals.
 The PDFs reuse printed pages and are excluded.
 OCR scoring applies NFC and whitespace normalization and keeps punctuation, case and Markdown.
 
 Each run requires a new output directory.
 `items.jsonl` stores IDs and edit counts without transcripts, predictions or page images.
 `summary.json` records the input paths, settings and pooled WER and CER as fractions.
+The `model_settings` field identifies the decoder.
+It also records the precision for ASR or the crop batch size and token limit for OCR.
 The numerator is the sum of edit distances and the denominator is the total reference word or character count.
 CER includes normalized spaces.
 Empty predictions count as deletions.
