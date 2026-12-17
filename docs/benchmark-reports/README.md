@@ -1,6 +1,35 @@
 # Inference benchmark reports
 
-16 December 2026
+17 December 2026
+
+## Compare the three systems
+
+Start with the [12-page comparison PDF](hardware-comparison.pdf) or its [Markdown version](hardware-comparison.md).
+The [decision table on page 12](hardware-comparison.pdf#page=12) summarizes the strongest tested configurations for LLM, OCR, TTS and ASR.
+Pages 5, 6 and 10 identify which quality scores use common inputs.
+The individual reports below provide the detailed measurements.
+
+The [Intel serving ledger](intel-serving.csv) adds the 140-trial B70 sweep to the evidence in the original Intel report.
+Its 190 rows cover individual loads and interrupted trials.
+The [B70 guide](../intel-b70.md) describes the optional profiles used for the follow-up.
+
+- Use `trial` and `clients_or_workers` to find a load.
+  Trial 8 completed two loads before a reset.
+  The comparison excludes the whole trial from capacity estimates.
+  A blank cell means the measure was unavailable or did not apply.
+- `aggregate_per_s` covers all active clients and cards.
+  The `unit` column identifies the work counted per second.
+  The LLM column `median_stream_tok_s` covers one stream after its first token.
+  `p95_definition` identifies the timed part of the request.
+- `joint` counts requests meeting all timing conditions for tutoring or speech synthesis.
+  `on_time` counts OCR pages within 15 seconds.
+  `asr_over_2s` counts upload responses above two seconds using each recorded end-to-end time.
+  A passing p95 can include late responses.
+- `tts_scored`, `tts_word_edits` and `tts_words` cover 101 valid recordings from nine B70 confirmation runs.
+  Compute the word error rate by dividing the sum of edits by the sum of reference words.
+  These are a subset of the measured outputs.
+
+## Individual reports and glossary
 
 Use the [benchmark glossary](benchmark-glossary.md) to look up a term or see how an optimization changed a measured result.
 The [PDF](benchmark-glossary.pdf) has a clickable A–Z index.
