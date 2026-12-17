@@ -49,7 +49,7 @@ slo:
   llm_min_joint_pass_fraction: 0.95
   llm_max_error_fraction_exclusive: 0.01
   llm_ttft_p95_s: 3.0        # time to first token
-  llm_tpot_p95_ms: 60        # time per output token (~16 tok/s per student, faster than reading)
+  llm_tpot_p95_ms: 80        # time per output token (12.5 tok/s per student; the Master Plan target)
   tts_realtime_margin: 1.2   # each stream must generate audio >= 1.2x faster than playback
   asr_latency_p95_s: 2.0     # for a <=30 s utterance at batch 1
   ocr_page_latency_p95_s: 15.0
@@ -77,7 +77,25 @@ market_reference:
   llm_usd_per_m_input: [0.10, 0.10]
   llm_usd_per_m_output: [0.20, 0.20]
 
+# Quality floors per workload (roadmap 1.2). null = not set yet; set them from the
+# baseline run. The web app flags any run on the wrong side of a floor.
+quality_floors:
+  asr_wer_max: null          # word error rate must be <= this
+  asr_cer_max: null          # character error rate must be <= this
+  tts_wer_max: null          # TTS intelligibility: word error rate of an ASR transcript of the audio must be <= this
+  tts_cer_max: null          # the same, by character
+  tutor_judge_min: null      # tutor judge score (0-1, see config/judge.yaml) must be >= this
+
+# Nightly run (app/nightly.py, scripts/nightly.sh): which plan runs, and how far the cost
+# per student-month may rise against the baseline before an alert is sent.
+nightly:
+  plan: plans/nightly.yaml
+  max_cost_increase: 0.10    # 0.10 = alert when cost is more than 10% above the baseline
+
 report:
+  # p99 needs enough requests to mean something: below this many samples at a
+  # load level the web app marks p99 as low-confidence (roadmap 1.4).
+  p99_min_samples: 1000
   # Rows of the "cost by utilization" table (share of the day a GPU does useful work).
   utilization_levels: [0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 1.0]
 

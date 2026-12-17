@@ -2,8 +2,9 @@
 // Nothing here is a measurement, and no dataset content is included (some datasets are
 // research-only). The shapes match what app/main.py returns.
 
-// One demo-engine run (mock model server + stored results), as /api/runs/<id>/detail returns it.
-import RUN from "./demo-run.json";
+// demo-app.json: API answers captured from two demo-engine runs (mock model server + stored
+// results) of the app on a machine with no GPU, plus one run caught in progress.
+import APP from "./demo-app.json";
 
 const TIERS = {
   0: "Tier 0: any GPU",
@@ -30,12 +31,13 @@ const MACHINE = {
   steps: [
     { key: "gpus", label: "GPUs visible", ok: true, detail: "0: NVIDIA A100-PCIE-40GB 40 GB, 1: NVIDIA A100-PCIE-40GB 40 GB, 2: NVIDIA A100-PCIE-40GB 40 GB" },
     { key: "disk", label: "150 GB free disk", ok: true, detail: "1,240 GB free at /data" },
-    { key: "envs", label: "Python environments (setup step 1)", ok: true, detail: "/data/tokenfactory/venvs/vllm" },
+    { key: "envs", label: "Python environments (setup step 1)", ok: true, detail: "/data/tokenfactory/venvs/vllm", job: "prep_machine" },
     { key: "hf", label: "Hugging Face login", ok: false, detail: "no token under $HF_HOME: gated models (Gemma, Bodhan) can't be downloaded" },
-    { key: "models", label: "Model weights (setup step 2)", ok: false, detail: "gemma31b-w4: missing, indic-transcribe: missing, indic-speak: missing, indic-ocr: missing" },
-    { key: "bodhan", label: "ASR / TTS / OCR environments (setup step 3)", ok: true, detail: "/data/tokenfactory/venvs" },
-    { key: "inputs", label: "Benchmark inputs (recordings, pages, ShareGPT)", ok: true, detail: "/data/tokenfactory/bench-inputs" },
+    { key: "models", label: "Model weights (setup step 2)", ok: false, detail: "gemma31b-w4: missing, indic-transcribe: missing, indic-speak: missing, indic-ocr: missing", job: "download_models" },
+    { key: "bodhan", label: "ASR / TTS / OCR environments (setup step 3)", ok: true, detail: "/data/tokenfactory/venvs", job: "setup_bodhan" },
+    { key: "inputs", label: "Benchmark inputs (recordings, pages, ShareGPT)", ok: true, detail: "/data/tokenfactory/bench-inputs", job: "prep_inputs" },
   ],
+  busy: {}, // GPU index -> id of the run using it
   ready: false,
 };
 
@@ -86,12 +88,30 @@ export async function handle(method, url, body) {
   const path = url.split("?")[0];
   if (method === "GET" && path === "/api/data") return copy(DATA);
   if (method === "GET" && path === "/api/machine") return copy(MACHINE);
-  if (method === "GET" && path === "/api/meta") return { machines: machines(), this_machine: "cdac", tiers: copy(TIERS) };
-  if (method === "GET" && path === "/api/runs") return { runs: [copy(RUN.row)] };
-  const run = path.match(/^\/api\/runs\/([^/]+)\/detail$/);
+  if (method === "GET" && path === "/api/state") return copy(APP.state);
+  if (method === "GET" && path === "/api/meta") return { ...copy(APP.meta), machines: machines(), this_machine: "cdac" };
+  if (method === "GET" && path === "/api/users") return copy(APP.users);
+  if (method === "POST" && path === "/api/plans/check") return copy(APP.check);
+  if (method === "GET" && path === "/api/runs") {
+    // Setup jobs (?kind=setup) and other kinds: none in the preview.
+    const kind = new URLSearchParams(url.split("?")[1] || "").get("kind");
+    return { runs: kind && kind !== "benchmark" ? [] : [copy(APP.running), ...copy(APP.runs)] };
+  }
+  if (method === "GET" && path === "/api/compare") {
+    const q = new URLSearchParams(url.split("?")[1] || "");
+    const ids = APP.runs.map((r) => r.id);
+    if (!ids.includes(q.get("a")) || !ids.includes(q.get("b"))) throw fail(404, "No such run.");
+    // One comparison is stored (baseline first). Asked the other way round, it is still that one.
+    return copy(APP.compare);
+  }
+  const run = path.match(/^\/api\/runs\/([^/]+)(\/detail|\/log)?$/);
   if (run && method === "GET") {
-    if (decodeURIComponent(run[1]) !== RUN.row.id) throw fail(404, "No such run.");
-    return copy(RUN);
+    const id = decodeURIComponent(run[1]);
+    if (run[2] === "/log") return { text: Number(new URLSearchParams(url.split("?")[1] || "").get("offset")) ? "" : "Logs are not included in the preview.\n", offset: 1 };
+    if (!run[2] && id === APP.running.id) return copy(APP.running);
+    const found = run[2] ? APP.detail[id] : APP.status[id];
+    if (!found) throw fail(404, "No such run.");
+    return copy(found);
   }
   const m = path.match(/^\/api\/machines\/(.+)$/);
   if (m && method === "PUT") {

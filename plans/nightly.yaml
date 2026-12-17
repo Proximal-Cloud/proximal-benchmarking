@@ -1,0 +1,15 @@
+# The nightly run (see app/nightly.py and scripts/nightly.sh): every workload at the
+# quick load levels, about 30 minutes. It is compared with the baseline for the same
+# tutor model on the same machine, and an alert goes out when a check fails.
+name: nightly
+mode: quick
+engine: vllm
+repeats: 1
+profile: socratic
+cells:
+  socratic: [gemma31b-w4]
+  chatbot_sharegpt: [gemma31b-w4]
+  asr: [indic-transcribe]
+  tts: [indic-speak]
+  ocr: [indic-ocr]
+serving: {prefix_cache: true, kv_fp8: false, max_seqs: 64}

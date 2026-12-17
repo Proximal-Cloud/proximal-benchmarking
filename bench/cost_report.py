@@ -243,18 +243,20 @@ def main():
         unit("3. OCR", "IndicOCR", "1,000 pages", status, None, mref.get("ocr_usd_per_1k_pages"))
 
     # ---- 4+. one line per tutor LLM, costed on the Socratic sessions
-    llm_day = day["llm"]
-    out_day = llm_day["output_tokens"]
     for i, (tname, tcfg) in enumerate(models.items()):
         n = 4 + i
         label = tcfg.get("name", tname)
         line = f"{n}. {label}"
         pname, pr = llm_price(api, tcfg)
+        res = first(R, f"socratic_{tname}.json", f"workhorse_{tname}.json")
+        # The session profile the run used may set its own student-day volumes
+        # (profiles.<name>.student_day in llm_targets.yaml); otherwise spec.yaml's.
+        llm_day = ((res or {}).get("profile") or {}).get("student_day") or day["llm"]
+        out_day = llm_day["output_tokens"]
         api_day = None
         if pr:
             api_day = (llm_day["cached_input_tokens"] * pr.get("usd_per_m_cached", pr["usd_per_m_input"])
                        + llm_day["uncached_input_tokens"] * pr["usd_per_m_input"] + out_day * pr["usd_per_m_output"]) / 1e6
-        res = first(R, f"socratic_{tname}.json", f"workhorse_{tname}.json")
         collect(res)
         lv, ok = session_point(res, slo) if res and res.get("levels") else (None, None)
         if lv is None:

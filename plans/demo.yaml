@@ -1,0 +1,14 @@
+# No GPU needed: a mock model server plus stored cn14 results. For trying the app
+# and for tests; the numbers are NOT real measurements.
+name: demo
+machine: cdac
+mode: quick
+engine: demo
+repeats: 1
+profile: socratic
+cells:
+  socratic: [gemma31b-w4]
+  chatbot_sharegpt: [gemma31b-w4]
+  asr: [indic-transcribe]
+  tts: [indic-speak]
+  ocr: [indic-ocr]

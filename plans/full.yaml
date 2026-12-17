@@ -1,0 +1,13 @@
+# The full ~2.5-3 hour run: same as `scripts/run_all.sh`.
+name: full
+mode: full
+engine: vllm
+repeats: 1
+profile: socratic
+cells:
+  socratic: [gemma31b-w4]
+  chatbot_sharegpt: [gemma31b-w4]
+  asr: [indic-transcribe]
+  tts: [indic-speak]
+  ocr: [indic-ocr]
+serving: {prefix_cache: true, kv_fp8: false, max_seqs: 64}

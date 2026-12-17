@@ -15,10 +15,35 @@ HF_HOME = Path(os.environ.get("HF_HOME", DATA_ROOT / "hf"))
 VENVS = Path(os.environ.get("VENVS", TF_HOME / "venvs"))
 INPUTS = Path(os.environ.get("INPUTS", TF_HOME / "bench-inputs"))
 
-RESULTS = Path(os.environ.get("BENCH_RESULTS", ROOT / "results"))     # same folder as scripts/run_all.sh
-DB_PATH = Path(os.environ.get("BENCH_DB", RESULTS / "bench.sqlite"))  # machine prices set in the app
+RESULTS = Path(os.environ.get("BENCH_RESULTS", ROOT / "results"))     # run folders, same as scripts/run_all.sh
+DB_PATH = Path(os.environ.get("BENCH_DB", RESULTS / "bench.sqlite"))  # run index, users, settings
+PLANS = Path(os.environ.get("BENCH_PLANS", ROOT / "plans"))           # saved run plans (YAML)
 
-# One app drives one server (which may have several GPUs). Results from the app are priced
-# as this machine: BENCH_MACHINE, else the spec.yaml `machines:` entry whose `hosts` match
-# this hostname, else `default_machine`.
+# Accounts whose email ends in one of these domains may start runs and see the
+# research-only datasets without an explicit grant. Comma list; empty = nobody
+# gets it automatically and an admin grants it per user.
+EMPLOYEE_DOMAINS = [d.strip().lower().lstrip("@") for d in os.environ.get("BENCH_EMPLOYEE_DOMAINS", "").split(",") if d.strip()]
+SESSION_HOURS = float(os.environ.get("BENCH_SESSION_HOURS", "12"))
+COOKIE_SECURE = os.environ.get("BENCH_COOKIE_SECURE", "0") == "1"    # set 1 when served over HTTPS
+
+# One app drives one server (which may have several GPUs). Runs started from the app
+# are priced as this machine: BENCH_MACHINE, else the spec.yaml `machines:` entry whose
+# `hosts` match this hostname, else `default_machine`.
 MACHINE = os.environ.get("BENCH_MACHINE", "").strip() or None
+
+# Google sign-in (optional). Set all three to show "Sign in with Google". New accounts are
+# created only for Google Workspace domains in BENCH_GOOGLE_DOMAINS (default: the
+# employee domains); anyone else needs an account an admin made first.
+GOOGLE_CLIENT_ID = os.environ.get("BENCH_GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("BENCH_GOOGLE_CLIENT_SECRET", "").strip()
+PUBLIC_URL = os.environ.get("BENCH_PUBLIC_URL", "").strip().rstrip("/")    # e.g. https://bench.example.com
+GOOGLE_DOMAINS = [d.strip().lower().lstrip("@") for d in os.environ.get("BENCH_GOOGLE_DOMAINS", "").split(",") if d.strip()] \
+    or EMPLOYEE_DOMAINS
+
+
+def script_env() -> dict:
+    """Environment for child processes: what `source scripts/env.sh` would export."""
+    env = dict(os.environ)
+    env.update({"DATA_ROOT": str(DATA_ROOT), "TF_HOME": str(TF_HOME), "HF_HOME": str(HF_HOME),
+                "VENVS": str(VENVS), "INPUTS": str(INPUTS), "PYTHONUNBUFFERED": "1"})
+    return env

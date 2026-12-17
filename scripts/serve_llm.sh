@@ -12,7 +12,10 @@
 # Variants (env vars):
 #   KV_FP8=1    store the KV cache in 8-bit: ~2x more students fit in memory (test quality!)
 #   BF16=1      use unquantized Google weights (26b and tp2 only), if FP8 fails to load on A100
+#   PREFIX_CACHE=0   turn prefix caching off (the cache-off baseline run)
 #   MAX_SEQS=N  cap on concurrent sequences (default 64; run_all.sh uses 256 for the short-request benchmark)
+#   MAX_MODEL_LEN=N  context length for the tutor LLMs (default 40960); raise it to run sessions
+#               without history compaction. Longer contexts leave less KV cache for other students.
 #   GPU_IDS=0   put the model on other GPU(s) than its default, e.g. on a 1-GPU machine
 #   PORT_OVERRIDE=9001   serve on another port
 #   LLM_STARTUP_TIMEOUT=2700   readiness timeout in seconds
@@ -89,6 +92,7 @@ case "$name" in
     MODEL=bodhan-ai/indic-speak ;;
   *) echo "unknown model name: $name"; exit 1 ;;
 esac
+if [ "$name" != "indic-speak" ] && [ -n "${MAX_MODEL_LEN:-}" ]; then MAXLEN=$MAX_MODEL_LEN; fi
 
 # Overrides for other machines.
 # Expand a single XPU id to two cards when one card cannot hold this model.
@@ -129,8 +133,9 @@ fi
 ARGS=(--served-model-name "$name"
   --max-model-len "$MAXLEN" --gpu-memory-utilization "${LLM_GPU_MEMORY_UTIL:-$MEM}"
   --max-num-seqs "${MAX_SEQS:-64}"
-  --enable-prefix-caching --enable-prompt-tokens-details
+  --enable-prompt-tokens-details
   "${EXTRA[@]}")
+if [ "${PREFIX_CACHE:-1}" = "1" ]; then ARGS+=(--enable-prefix-caching); else ARGS+=(--no-enable-prefix-caching); fi
 
 stop_one "$service"
 if curl -sf --max-time 3 "http://localhost:$PORT/v1/models" >/dev/null; then

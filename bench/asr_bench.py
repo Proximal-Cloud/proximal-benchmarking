@@ -195,6 +195,7 @@ def main():
     random.Random(0).shuffle(latency_inputs)
     latency_inputs = (latency_inputs * (a.latency_n // len(utts) + 1))[: a.latency_n]
     quality = {}
+    samples = []                      # a few reference/output pairs for the detailed-results page
     latency_start = time.perf_counter()
     for u in latency_inputs:
         if accelerator:
@@ -216,6 +217,9 @@ def main():
             counts = quality.setdefault(u["lang"], Counter())
             counts.update(samples=1, word_errors=word_errors, reference_words=len(rw),
                           char_errors=char_errors, reference_chars=len(rc))
+            if len(samples) < 10:
+                samples.append({"audio": u["path"], "lang": u["lang"], "reference": u["ref"], "output": hyp,
+                                "wer": word_errors / max(1, len(rw)), "cer": char_errors / max(1, len(rc)), "latency_s": lat[-1]})
     print(f"[latency] batch-1 p50 {summarize(lat)['p50']:.3f}s p95 {summarize(lat)['p95']:.3f}s "
           f"for ~{a.utt_seconds:.0f}s utterances")
 
@@ -266,6 +270,11 @@ def main():
         "latency_samples_by_language": dict(Counter(u["lang"] for u in latency_inputs)),
         "unique_source_clips": len({path for path, _, _ in inputs}), "quality_by_language": quality,
         "wer": errs_w / ref_w if ref_w else None, "cer": errs_c / ref_c if ref_c else None,
+        # The web app's detailed-results page reads these two: rates per language and a few sample outputs.
+        "quality_by_lang": {l: {"wer": q["word_errors"] / q["reference_words"] if q["reference_words"] else None,
+                                "cer": q["char_errors"] / q["reference_chars"] if q["reference_chars"] else None,
+                                "ref_words": q["reference_words"]} for l, q in quality.items()},
+        "samples": samples,
         "throughput": levels, "peak_mem_gib": accelerator.max_memory_allocated() / 2 ** 30 if accelerator else None,
     })
 

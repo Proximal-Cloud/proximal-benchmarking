@@ -381,10 +381,16 @@ def machine_price(spec: dict, machine: dict, machine_override: str | None = None
                 break
     if key is None:
         key, why = spec.get("default_machine"), "default_machine (MACHINE wasn't set and the hostname didn't match)"
+    if key not in machines and price_override is not None:
+        return {"machine": key, "label": os.environ.get("TF_MACHINE_LABEL") or key, "usd_per_gpu_hour": float(price_override),
+                "source": "--usd-per-gpu-hour on the command line", "why_machine": why, "gpus": gpu_names(machine),
+                "all": {k: {"label": v.get("label", k), "usd_per_gpu_hour": float(v["usd_per_gpu_hour"])}
+                        for k, v in machines.items()}}
     if key not in machines:
         raise SystemExit(f"machine {key!r} is not in spec.yaml machines: (have: {', '.join(machines)})")
     m = machines[key]
-    out = {"machine": key, "label": m.get("label", key), "usd_per_gpu_hour": float(m["usd_per_gpu_hour"]),
+    # TF_MACHINE_LABEL: the label set for this machine in the web app, which wins over spec.yaml's.
+    out = {"machine": key, "label": os.environ.get("TF_MACHINE_LABEL") or m.get("label", key), "usd_per_gpu_hour": float(m["usd_per_gpu_hour"]),
            "source": f"machines.{key} in spec.yaml", "why_machine": why,
            "gpus": gpu_names(machine), "all": {k: {"label": v.get("label", k), "usd_per_gpu_hour": float(v["usd_per_gpu_hour"])}
                                                for k, v in machines.items()}}
