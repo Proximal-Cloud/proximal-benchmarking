@@ -2199,10 +2199,10 @@ The report is intel-b70-serving-capacity.pdf.
 The local archive b70-seq-limit-BkQoeGeu contains sequence-results.csv.
 Filter for 8,192 input tokens to reproduce the table on page 10.
 
-### P · [Reproducible settings](https://github.com/Proximal-Cloud/proximal-benchmarking/pull/7)
+### P · [Reproducible settings](../intel-b70.md)
 
-The optional profiles in pull request 7 include the wider ASR batch choices.
-Standard benchmark defaults remain separate.
+The optional profiles in docs/intel-b70.md support larger ASR batches.
+The standard defaults stay unchanged.
 
 ### M · [Metric definitions](../../config/spec.yaml)
 
