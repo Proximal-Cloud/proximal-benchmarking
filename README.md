@@ -420,7 +420,7 @@ It becomes its own numbered line in the report (5. …). The total uses the chea
 | `config/models.yaml` | speech / OCR models and the workload list the web app shows |
 | `tests/` | end-to-end test against a mock server, no GPU needed: `bash tests/test_end_to_end.sh`; web app: `python tests/test_app.py` |
 
-Benchmark results, logs and downloaded data stay out of git (see `.gitignore`).
+Keep raw benchmark results, logs and downloaded data out of Git (see `.gitignore`).
 
 ## Measure served ASR concurrency
 

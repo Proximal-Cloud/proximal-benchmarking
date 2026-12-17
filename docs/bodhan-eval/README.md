@@ -48,4 +48,6 @@ ASR and OCR each used one B70, and the jobs overlapped.
 The PR CLI was checked separately on one ASR clip, one printed page and one handwritten page.
 The [run guide](../../BODHAN-DATASETS.md) gives the pinned dataset and model revisions and commands.
 
-The [aggregate scores](scores.csv) include the edit counts, reference lengths and rates for each ASR source and language and for each OCR subset and language within that subset.
+The [aggregate scores](scores.csv) include edit counts, reference lengths and error rates.
+The ASR rows group clips by source and by language.
+The OCR rows group pages by subset and by language within each subset.
