@@ -18,7 +18,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, config, datasets, db, jobs, machine, plan as planmod, registry, results
+from . import auth, baselines, config, datasets, db, jobs, machine, plan as planmod, registry, results
 from common import load_yaml  # noqa: E402
 
 WEB = config.ROOT / "web" / "dist"
@@ -173,28 +173,33 @@ def add_user(body: dict = Body(...), _: dict = admin_dep):
 
 @app.patch("/api/users/{uid}")
 def edit_user(uid: int, body: dict = Body(...), me: dict = admin_dep):
-    """PATCH /api/users/{uid}: change an account's permission grants, role, active flag or password.
-    Deactivating it or setting a password ends its sessions. Returns the updated user.
+    """PATCH /api/users/{uid}: change an account's permission grants, role, active flag or password, or
+    unlink its Google account (google_unlink). The whole change is checked first and then saved in
+    one transaction, so a rejected request changes nothing. Deactivating the account, setting a
+    password or unlinking Google ends its sessions. Returns the updated user.
     Admins only, and an admin can't change their own role or deactivate themselves."""
-    u = db.query_one("SELECT * FROM users WHERE id=?", (uid,))
-    if not u:
+    if not db.query_one("SELECT id FROM users WHERE id=?", (uid,)):
         raise HTTPException(404, "No such user.")
+    if uid == me["id"] and ("role" in body or "active" in body):
+        raise HTTPException(400, "You can't change your own role or deactivate yourself.")
+    updates = {}
     for col in ("can_run", "can_view_datasets"):       # true / false = explicit grant; null = back to the domain default
         if col in body:
-            db.execute(f"UPDATE users SET {col}=? WHERE id=?", (None if body[col] is None else int(bool(body[col])), uid))
-    if "role" in body or "active" in body:
-        if uid == me["id"]:
-            raise HTTPException(400, "You can't change your own role or deactivate yourself.")
-        if "role" in body:
-            db.execute("UPDATE users SET role=? WHERE id=?", ("admin" if body["role"] == "admin" else "user", uid))
-        if "active" in body:
-            db.execute("UPDATE users SET active=? WHERE id=?", (int(bool(body["active"])), uid))
-            if not body["active"]:
-                db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+            updates[col] = None if body[col] is None else int(bool(body[col]))
+    if "role" in body:
+        updates["role"] = "admin" if body["role"] == "admin" else "user"
+    if "active" in body:
+        updates["active"] = int(bool(body["active"]))
     if body.get("password"):
         auth.check_password_rules(body["password"])
-        db.execute("UPDATE users SET pw_hash=? WHERE id=?", (auth.hash_password(body["password"]), uid))
-        db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+        updates["pw_hash"] = auth.hash_password(body["password"])
+    if body.get("google_unlink"):
+        updates["google_sub"] = None
+    if updates:
+        with db.transaction():
+            db.execute(f"UPDATE users SET {', '.join(f'{col}=?' for col in updates)} WHERE id=?", (*updates.values(), uid))
+            if updates.get("active") == 0 or "pw_hash" in updates or "google_sub" in updates:
+                db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
     return auth.public(db.query_one("SELECT * FROM users WHERE id=?", (uid,)))
 
 
@@ -291,8 +296,9 @@ def check_plan(body: dict = Body(...), _: dict = user_dep):
     """POST /api/plans/check: validate a plan without saving it. Returns the plan with defaults
     filled in, the estimated minutes and the GPUs it needs. Any signed-in user."""
     p = _checked(body)
-    n = machine_check()["gpu_count"]
-    return {"plan": p, "minutes": planmod.estimate_minutes(p), "gpus": planmod.gpus_needed(p, n)}
+    mc = machine_check()
+    return {"plan": p, "minutes": planmod.estimate_minutes(p),
+            "gpus": planmod.gpus_needed(p, mc["gpu_count"], mc.get("gpu_backend") or "cuda")}
 
 
 @app.post("/api/plans")
@@ -320,28 +326,8 @@ def _run_or_404(rid: str) -> dict:
     r = jobs.runner.get(rid)
     if not r:
         raise HTTPException(404, "No such run.")
-    r["baseline_group"] = baseline_group(r)
+    r["baseline_group"] = baselines.group(r)
     return r
-
-
-def baseline_group(r: dict) -> dict:
-    """Baselines are kept per model per machine: the run's tutor LLM(s) (or, without one,
-    its other models) on its machine. Demo-engine runs form their own groups."""
-    cells = (r.get("plan") or {}).get("cells") or {}
-    models = sorted(set(planmod.llm_models({"cells": cells}))) or sorted({m for ms in cells.values() for m in ms})
-    machine_key = r.get("machine") or "unknown machine"
-    demo = r.get("engine") == "demo"
-    label = f"{' + '.join(models) or 'unknown models'} on {machine_key}{' (demo)' if demo else ''}"
-    return {"key": label, "label": label, "machine": machine_key, "models": models, "demo": demo}
-
-
-def _baselines() -> dict:
-    """Baseline group key -> its baseline run."""
-    out = {}
-    for b in db.query("SELECT * FROM runs WHERE kind='benchmark' AND is_baseline=1 AND summary IS NOT NULL"):
-        b = db.decode_run_row(b)
-        out[baseline_group(b)["key"]] = b
-    return out
 
 
 @app.post("/api/runs")
@@ -366,15 +352,16 @@ def list_runs(kind: str = "benchmark", _: dict = user_dep):
     """GET /api/runs: the benchmark runs in the index, newest first, each with its summary."""
     jobs.sync_index()
     rows = [db.decode_run_row(r) for r in db.query("SELECT * FROM runs WHERE kind=? ORDER BY created DESC, id DESC LIMIT 500", (kind,))]
-    baselines = _baselines()
+    by_group = baselines.all_baselines()
     for r in rows:
-        r["baseline_group"] = baseline_group(r) if kind == "benchmark" else None
+        r["baseline_group"] = baselines.group(r) if kind == "benchmark" else None
         r.pop("plan", None) if kind == "setup" else None
-        s, b = r.get("summary") or {}, baselines.get((r["baseline_group"] or {}).get("key"))
+        b = by_group.get((r["baseline_group"] or {}).get("key"))
         r["vs_baseline"] = None
-        if b and b["id"] != r["id"] and s.get("total_usd_month_at_util") and b["summary"].get("total_usd_month_at_util"):
-            r["vs_baseline"] = {"baseline": b["id"],
-                                "delta": s["total_usd_month_at_util"] / b["summary"]["total_usd_month_at_util"] - 1}
+        if b and b["id"] != r["id"] and r.get("summary"):
+            change = baselines.cost_change(r["summary"], b["summary"])      # same workloads only; under 1% = no verdict
+            if change["delta"] is not None or change["note"]:
+                r["vs_baseline"] = {"baseline": b["id"], **change}
         if r["status"] == "running":
             pr = jobs.runner.progress(r)
             r["progress"] = {k: pr[k] for k in ("done", "total", "current")}
@@ -420,13 +407,9 @@ def edit_run(rid: str, body: dict = Body(...), _: dict = run_dep):
     if "note" in body:
         db.execute("UPDATE runs SET note=? WHERE id=?", (str(body["note"] or "")[:500], rid))
     if "is_baseline" in body:
-        if body["is_baseline"]:
-            if not r.get("summary"):
-                raise HTTPException(400, "Only a run with a finished report can be the baseline.")
-            old = _baselines().get(r["baseline_group"]["key"])                      # one baseline per model per machine
-            if old and old["id"] != rid:
-                db.execute("UPDATE runs SET is_baseline=0 WHERE id=?", (old["id"],))
-        db.execute("UPDATE runs SET is_baseline=? WHERE id=?", (int(bool(body["is_baseline"])), rid))
+        if body["is_baseline"] and not r.get("summary"):
+            raise HTTPException(400, "Only a run with a finished report can be the baseline.")
+        baselines.set_baseline(rid, bool(body["is_baseline"]))      # one baseline per model per machine, swapped atomically
     return _run_or_404(rid)
 
 
@@ -453,10 +436,10 @@ def run_detail(rid: str, user: dict = user_dep):
     r = _run_or_404(rid)
     d = _strip_dataset_fields(results.detail(Path(r["dir"])), user)
     d["row"] = r
-    b = _baselines().get(r["baseline_group"]["key"])
-    b = b if b and b["id"] != rid else None
+    b = baselines.baseline_for(r)
     d["baseline"] = {"id": b["id"], "group": r["baseline_group"]["label"],
-                     "total_usd_month_at_util": (b["summary"] or {}).get("total_usd_month_at_util")} if b else None
+                     "total_usd_month_at_util": (b["summary"] or {}).get("total_usd_month_at_util"),
+                     **baselines.cost_change(d["summary"], b["summary"])} if b else None
     return d
 
 
@@ -481,6 +464,9 @@ def compare(a: str, b: str, _: dict = user_dep):
     if "warnings" in out and ra["baseline_group"]["key"] != rb["baseline_group"]["key"]:
         out["warnings"].append(f"The runs are in different baseline groups ({ra['baseline_group']['label']} vs "
                                f"{rb['baseline_group']['label']}); baselines and the savings ledger are kept per model per machine.")
+    note = baselines.coverage_note(rb.get("summary") or {}, ra.get("summary") or {}, (rb["id"], ra["id"])) if "warnings" in out else None
+    if note:
+        out["warnings"].append(note + " Their totals aren't the same thing, so the cost change says little.")
     return out
 
 

@@ -374,6 +374,12 @@ secret in the server's environment or secret store, never in this repo). A Googl
 account on a domain in `BENCH_GOOGLE_DOMAINS` (default: `BENCH_EMPLOYEE_DOMAINS`) gets an
 account on first sign-in; anyone else needs an account an admin added first (leave the password
 blank to make it Google-only). The first admin is still created with the setup code.
+Each account is bound to one Google account (Google's account id, `sub`), not to its email
+address. The first Google sign-in links an existing account only when Google vouches for the
+address: a Gmail address or a Google Workspace account. Anyone else signs in with their
+password. After that only the linked Google account can sign in to it with Google. If a
+person's Google account really changes, an admin uses **unlink Google** on the Users page, and
+their next Google sign-in links again.
 
 **Settings** (environment variables for `scripts/run_app.sh`): `BENCH_HOST`, `BENCH_PORT`,
 `BENCH_MACHINE`, `BENCH_EMPLOYEE_DOMAINS`, `BENCH_COOKIE_SECURE=1` (when served over HTTPS),
@@ -382,8 +388,9 @@ before exposing it beyond a trusted network.
 
 **Develop the UI:** `scripts/run_app.sh` in one shell, `cd web && npm run dev` in another
 (http://localhost:5173, API calls are forwarded to port 8000). Test without a GPU:
-`python tests/test_app.py`, `python tests/test_nightly.py`, `python tests/test_tutor_judge.py`
-and `cd web && npm test`.
+`python tests/test_app.py`, `python tests/test_nightly.py`, `python tests/test_scheduling.py`,
+`python tests/test_tutor_judge.py` and `cd web && npm test`. They use their own temporary data
+folder and run index, whatever `scripts/env.sh` exported.
 
 ### Tutor quality: the judge model
 
@@ -407,10 +414,13 @@ output is written to `<run folder>/tts_intelligibility/`.
 ### Nightly run with alerts
 
 `scripts/nightly.sh` runs one plan (default `plans/nightly.yaml`, about 30 minutes), then checks
-the result. It sends one message to the alert channel when the run failed, a line missed its
-latency target, a quality number is on the wrong side of its floor, or the cost per
-student-month rose against the baseline by more than `nightly.max_cost_increase` in
-`config/spec.yaml` (default 10%).
+the result. It sends one message to the alert channel when the run failed, a tutor line had no
+load level that met its targets, a line missed its latency target, a quality number is on the
+wrong side of its floor, or the cost per student-month rose against the baseline by more than
+`nightly.max_cost_increase` in `config/spec.yaml` (default 10%). Costs are compared only when
+both reports cover the same workloads, as on the History and Results pages. The run is priced
+like one started from the app: as this server's machine (`BENCH_MACHINE`, else `config/spec.yaml`)
+at the price saved on the Machine page.
 
 ```bash
 # crontab on the benchmark server: every night at 01:00
@@ -427,9 +437,12 @@ The nightly run is in the web app's run index from the moment it starts:
   running, both marked `nightly`.
 - **Cancel** on either page (or on its run page) stops it; the alert then says the run ended as
   cancelled.
-- A run started from the app while it is going waits in the queue for the GPUs it holds, and
-  the Run page asks for confirmation before starting a run when another is active.
+- A run started from the app while it is going waits in the queue for the GPUs and model
+  servers it holds, and the Run page asks for confirmation before starting a run when another
+  is active.
 - The nightly run is skipped, with a message, when another run is already queued or running.
+  The check and the start are one step, so a run started from the app at the same moment
+  can't take its GPUs.
 
 For this, run it as the same OS user as the web app, with the same `BENCH_MACHINE`,
 `BENCH_RESULTS` and `BENCH_DB`.

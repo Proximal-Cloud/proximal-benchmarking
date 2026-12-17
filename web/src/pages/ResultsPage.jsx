@@ -163,8 +163,13 @@ export default function ResultsPage() {
           <Stat label="Per student-day" value={usd(day, 3)} sub={`at ${Math.round(u * 100)}% utilization`} />
           <Stat label="Per student-month, pure compute" value={usd(pure)} sub="100% utilization" />
           <Stat label="vs target" value={verdict === "within" || verdict === "over" ? `${num(month / target, 1)}×` : "–"} sub={verdictText} tone={targetTone} />
-          {baseline?.total_usd_month_at_util && !changed && (
-            <Stat label="vs baseline" value={signedPct(s.total_usd_month_at_util / baseline.total_usd_month_at_util - 1)} sub={<Link to={`/compare/${baseline.id}/${id}`}>compare with {baseline.id}</Link>} />
+          {/* Against the recorded total only: a recalculation at another price or utilization isn't what the baseline measured. */}
+          {baseline && showingRecorded && (baseline.delta != null || baseline.note) && (
+            <Stat
+              label="vs baseline"
+              value={baseline.delta != null ? signedPct(baseline.delta) : "–"}
+              sub={<>{baseline.note && <span title={baseline.note}>different workloads · </span>}<Link to={`/compare/${baseline.id}/${id}`}>compare with {baseline.id}</Link></>}
+            />
           )}
         </div>
         {!showingRecorded && (

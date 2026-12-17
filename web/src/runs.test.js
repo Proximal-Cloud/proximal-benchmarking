@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeRuns, isActive, startConfirmText, startedBy } from "./runs.js";
+import { activeRuns, isActive, startConfirmText, startedBy, waitingFor } from "./runs.js";
 
 const nightly = { id: "cdac-20261216-0100-nightly", status: "running", source: "nightly", user: "nightly" };
 const queued = { id: "cdac-20261216-0930", status: "queued", source: "app", user: "sam@example.com" };
@@ -10,6 +10,14 @@ test("queued and running runs are active, whoever started them", () => {
   assert.deepEqual(activeRuns([done, nightly, queued]), [nightly, queued]);
   for (const status of ["done", "partial", "failed", "cancelled"]) assert.equal(isActive({ status }), false);
   assert.deepEqual(activeRuns(undefined), []);
+});
+
+test("a queued run says which GPUs and model servers it waits for", () => {
+  assert.equal(waitingFor({ status: "queued" }), "");
+  assert.equal(waitingFor({ waiting_for: ["0"] }), " for GPU 0 (another job is using it)");
+  assert.equal(waitingFor({ waiting_for: [], waiting_for_servers: ["gemma31b-w4"] }), " for the gemma31b-w4 model server (another job is using it)");
+  assert.equal(waitingFor({ waiting_for: ["0", "1"], waiting_for_servers: ["gemma31b-w4"] }),
+    " for GPU 0, 1 and the gemma31b-w4 model server (another job is using them)");
 });
 
 test("a run says who started it", () => {

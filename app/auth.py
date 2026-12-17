@@ -79,12 +79,13 @@ def public(u: dict) -> dict:
         return admin or (bool(u[col]) if u[col] is not None else emp)
     return {"id": u["id"], "email": u["email"], "name": u["name"], "role": u["role"], "active": bool(u["active"]),
             "employee": emp, "can_run": eff("can_run"), "can_view_datasets": eff("can_view_datasets"),
-            "sso": u["pw_hash"] == SSO_HASH,
+            "sso": u["pw_hash"] == SSO_HASH, "google_linked": bool(u.get("google_sub")),
             "grants": {"can_run": u["can_run"], "can_view_datasets": u["can_view_datasets"]}}
 
 
-def create_user(email: str, password: str | None, name: str = "", role: str = "user") -> dict:
-    """password None = a Google sign-in account (only when Google sign-in is on)."""
+def create_user(email: str, password: str | None, name: str = "", role: str = "user", google_sub: str | None = None) -> dict:
+    """password None = a Google sign-in account (only when Google sign-in is on). google_sub links
+    the account to that Google account from the start (an account Google sign-in creates)."""
     email = (email or "").strip().lower()
     if "@" not in email or len(email) > 200:
         raise HTTPException(400, "Enter a valid email address.")
@@ -94,8 +95,9 @@ def create_user(email: str, password: str | None, name: str = "", role: str = "u
         check_password_rules(password)
     if db.query_one("SELECT id FROM users WHERE email=?", (email,)):
         raise HTTPException(409, "That email already has an account.")
-    db.execute("INSERT INTO users (email, name, pw_hash, role, created) VALUES (?,?,?,?,?)",
-          (email, (name or "").strip()[:100], SSO_HASH if password is None else hash_password(password), role, db.timestamp_now()))
+    db.execute("INSERT INTO users (email, name, pw_hash, google_sub, role, created) VALUES (?,?,?,?,?,?)",
+          (email, (name or "").strip()[:100], SSO_HASH if password is None else hash_password(password), google_sub, role,
+           db.timestamp_now()))
     return public(db.query_one("SELECT * FROM users WHERE email=?", (email,)))
 
 
@@ -173,25 +175,53 @@ def google_claims(code: str, nonce: str) -> dict:
     if (c.get("iss") not in GOOGLE_ISSUERS or config.GOOGLE_CLIENT_ID not in (aud if isinstance(aud, list) else [aud])
             or float(c.get("exp") or 0) < time.time() or not hmac.compare_digest(str(c.get("nonce") or ""), nonce)):
         raise HTTPException(401, "Google sign-in failed: the ID token didn't check out. Try again.")
+    if not str(c.get("sub") or "").strip():
+        raise HTTPException(401, "Google sign-in failed: the ID token names no Google account.")
     if c.get("email_verified") not in (True, "true") or "@" not in str(c.get("email") or ""):
         raise HTTPException(403, "Your Google account has no verified email address.")
     return c
 
 
+def google_vouches(c: dict) -> bool:
+    """True when Google is the authority for the token's email address, so the person signing in
+    owns it now: a Gmail address, or a Google Workspace account (the `hd` claim). For any other
+    address, a verified email only means its owner confirmed it once, perhaps long ago.
+    https://developers.google.com/identity/gsi/web/guides/verify-google-id-token"""
+    email = str(c.get("email") or "").strip().lower()
+    return email.endswith("@gmail.com") or bool(str(c.get("hd") or "").strip())
+
+
 def google_login(c: dict) -> tuple[str, dict]:
-    """Sign in the account for a verified Google identity, creating it for allowed Workspace domains."""
+    """Sign in the account for a verified Google identity, creating it for allowed Workspace domains.
+
+    An account is bound to one Google account, by its `sub` (Google's id for it, which never changes
+    or moves to another person, unlike an email address). The first Google sign-in to an existing
+    account links it, and only when Google vouches for the email (google_vouches). After that only
+    the linked Google account signs in to it: another one with the same email is refused, and an
+    admin can unlink the account when its owner's Google account has really changed."""
     if not db.query_one("SELECT id FROM users LIMIT 1"):
         raise HTTPException(403, "Create the admin account first, with the setup code from the server log.")
-    email = c["email"].strip().lower()
-    u = db.query_one("SELECT * FROM users WHERE email=?", (email,))
-    if u and not u["active"]:
-        raise HTTPException(403, "This account is deactivated. Ask an admin.")
-    if not u:
-        hd = str(c.get("hd") or "").lower()     # set only for Google Workspace accounts
-        if not hd or hd not in config.GOOGLE_DOMAINS:
-            raise HTTPException(403, f"{email} has no account here. Ask an admin to add it.")
-        create_user(email, None, str(c.get("name") or ""))
-        u = db.query_one("SELECT * FROM users WHERE email=?", (email,))
+    sub, email = str(c["sub"]).strip(), c["email"].strip().lower()
+    with db.transaction():          # a check and a link that two sign-ins at once can't interleave
+        u = db.query_one("SELECT * FROM users WHERE google_sub=?", (sub,))
+        if not u:
+            u = db.query_one("SELECT * FROM users WHERE email=?", (email,))
+            if u and u["google_sub"]:
+                raise HTTPException(403, f"{email} is linked to a different Google account. Sign in with that one, "
+                                         "or ask an admin to unlink it.")
+            if u and not google_vouches(c):
+                raise HTTPException(403, f"Google can't confirm you own {email} (it isn't a Gmail or Google Workspace "
+                                         "address). Sign in with your password, or ask an admin.")
+        if u and not u["active"]:
+            raise HTTPException(403, "This account is deactivated. Ask an admin.")
+        if not u:
+            hd = str(c.get("hd") or "").lower()     # set only for Google Workspace accounts
+            if not hd or hd not in config.GOOGLE_DOMAINS:
+                raise HTTPException(403, f"{email} has no account here. Ask an admin to add it.")
+            create_user(email, None, str(c.get("name") or ""), google_sub=sub)
+            u = db.query_one("SELECT * FROM users WHERE email=?", (email,))
+        elif not u["google_sub"]:
+            db.execute("UPDATE users SET google_sub=? WHERE id=?", (sub, u["id"]))
     return start_session(u)
 
 

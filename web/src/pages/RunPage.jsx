@@ -307,11 +307,11 @@ export default function RunPage() {
               <Field key={w} label={`${reg.workloads[w].label}: load levels`} hint={`${LEVEL_HINT[w]}; blank = ${m.levels[plan.mode][w].join(", ")}`}>
                 <input
                   placeholder={m.levels[plan.mode][w].join(", ")}
-                  value={(plan.levels[w] || []).join(", ")}
+                  value={Array.isArray(plan.levels[w]) ? plan.levels[w].join(", ") : (plan.levels[w] ?? "")}
                   onChange={(e) => {
-                    const v = e.target.value.split(/[,\s]+/).map(Number).filter((x) => x > 0);
-                    const levels = { ...plan.levels, [w]: v };
-                    if (!v.length) delete levels[w];
+                    // Keep the text as typed ("2," on the way to "2, 8"); the plan check turns it into numbers.
+                    const levels = { ...plan.levels, [w]: e.target.value };
+                    if (!e.target.value.trim()) delete levels[w];
                     up({ levels });
                   }}
                 />

@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useSession } from "../App.jsx";
 import { Card, ErrorNote, Loading, LogView, Notice, Status, useLoad } from "../ui.jsx";
-import { startedBy } from "../runs.js";
+import { startedBy, waitingFor } from "../runs.js";
 
 const MARK = { done: "✓", failed: "✕", running: "●", skipped: "–", cancelled: "–", pending: "○" };
 
@@ -37,7 +37,7 @@ export default function RunStatus() {
       <ErrorNote error={error} />
       {r.status === "queued" && (
         <Notice tone="info">
-          Waiting in the queue{r.waiting_for?.length ? ` for GPU ${r.waiting_for.join(", ")} (another job is using it)` : ""}.
+          Waiting in the queue{waitingFor(r)}.
         </Notice>
       )}
       {r.cancelling && <Notice tone="warn">Cancelling: stopping the benchmark and its model servers…</Notice>}

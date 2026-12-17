@@ -50,7 +50,7 @@ export default function UsersPage() {
           <tbody>
             {users.data.users.map((u) => (
               <tr key={u.id} className={u.active ? "" : "muted"}>
-                <td>{u.email} {u.employee && <Badge tone="info">employee</Badge>} {u.sso && <Badge title="Signs in with Google; no password">Google</Badge>} {!u.active && <Badge>deactivated</Badge>}</td>
+                <td>{u.email} {u.employee && <Badge tone="info">employee</Badge>} {u.sso && <Badge title="Signs in with Google; no password">Google</Badge>} {u.google_linked && <Badge title="Linked to one Google account; only that account can sign in with Google">Google linked</Badge>} {!u.active && <Badge>deactivated</Badge>}</td>
                 <td>{u.name}</td>
                 <td>
                   <select value={u.role} disabled={u.id === me.id} onChange={(e) => patch(u.id, { role: e.target.value })}>
@@ -62,6 +62,11 @@ export default function UsersPage() {
                 <td><Grant user={u} col="can_view_datasets" onChange={(b) => patch(u.id, b)} /></td>
                 <td className="nowrap">
                   <button className="link" onClick={() => resetPassword(u)}>reset password</button>{" "}
+                  {u.google_linked && (
+                    <button className="link" title="Use when the person's Google account has changed: the next Google sign-in with this email links again" onClick={() => patch(u.id, { google_unlink: true })}>
+                      unlink Google
+                    </button>
+                  )}{" "}
                   {u.id !== me.id && <button className="link" onClick={() => patch(u.id, { active: !u.active })}>{u.active ? "deactivate" : "reactivate"}</button>}
                 </td>
               </tr>

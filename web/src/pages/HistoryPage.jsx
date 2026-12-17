@@ -71,8 +71,12 @@ export default function HistoryPage() {
                       <td>{r.machine || "–"}{s && <span className="muted"> · {usd(s.usd_per_gpu_hour)}/GPU-h</span>}</td>
                       <td>{r.tier ?? "–"}</td>
                       <td className="right">{s ? usd(s.total_usd_month_at_util) : r.status === "running" && r.progress ? <span className="muted">{r.progress.done}/{r.progress.total}</span> : "–"}</td>
-                      <td className={`right ${r.vs_baseline ? (r.vs_baseline.delta < 0 ? "good-text" : r.vs_baseline.delta > 0 ? "bad-text" : "") : ""}`}>
-                        {r.vs_baseline ? <Link to={`/compare/${r.vs_baseline.baseline}/${r.id}`}>{signedPct(r.vs_baseline.delta)}</Link> : "–"}
+                      <td className={`right ${r.vs_baseline?.cheaper === true ? "good-text" : r.vs_baseline?.cheaper === false ? "bad-text" : ""}`}>
+                        {r.vs_baseline?.delta != null ? (
+                          <Link to={`/compare/${r.vs_baseline.baseline}/${r.id}`}>{signedPct(r.vs_baseline.delta)}</Link>
+                        ) : r.vs_baseline?.note ? (
+                          <Link to={`/compare/${r.vs_baseline.baseline}/${r.id}`} title={r.vs_baseline.note}>not comparable</Link>
+                        ) : "–"}
                       </td>
                       <td className="note">{r.note} {user.can_run && <button className="link" onClick={() => editNote(r)}>edit</button>}</td>
                       <td className="nowrap">
@@ -95,6 +99,7 @@ export default function HistoryPage() {
           </div>
           <p className="muted small">
             "vs baseline" is the change in $ per student-month against the baseline run for the same model(s) on the same machine: the savings ledger for shipped changes.
+            Runs whose totals leave out different workloads are not compared, and changes under 1% are not coloured, as on the Compare page.
           </p>
         </Card>
       )}

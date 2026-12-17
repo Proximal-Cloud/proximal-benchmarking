@@ -14,7 +14,8 @@ export default function ComparePage() {
   const cost = rows[0];
   const groups = ["Cost", "Speed", "Quality"];
   const belowB = c.data.b.below_floor.length > 0;
-  const verdict = belowB ? "below the quality floor" : cost.delta == null ? "no cost to compare" : cost.delta < 0 ? "cheaper" : cost.delta > 0 ? "more expensive" : "same cost";
+  // cost.better follows the table's 1% rule: a smaller change gets no verdict here either.
+  const verdict = belowB ? "below the quality floor" : cost.delta == null ? "no cost to compare" : cost.better === "b" ? "cheaper" : cost.better === "a" ? "more expensive" : "about the same cost (under 1% apart)";
 
   return (
     <>
@@ -26,7 +27,7 @@ export default function ComparePage() {
       <div className="stats">
         <Stat label="A (before)" value={usd(cost.a)} sub={<><Link to={`/results/${a}`}>{a}</Link> · {runs.a.name}{runs.a.is_baseline ? " · baseline" : ""}{runs.a.note ? ` · ${runs.a.note}` : ""}</>} />
         <Stat label="B (after)" value={usd(cost.b)} sub={<><Link to={`/results/${b}`}>{b}</Link> · {runs.b.name}{runs.b.is_baseline ? " · baseline" : ""}{runs.b.note ? ` · ${runs.b.note}` : ""}</>} />
-        <Stat label="Change in $ per student-month" value={signedPct(cost.delta)} sub={`B is ${verdict}`} tone={belowB ? "bad" : cost.delta < 0 ? "ok" : cost.delta > 0 ? "bad" : ""} />
+        <Stat label="Change in $ per student-month" value={signedPct(cost.delta)} sub={`B is ${verdict}`} tone={belowB ? "bad" : cost.better === "b" ? "ok" : cost.better === "a" ? "bad" : ""} />
       </div>
       {warnings.map((w, i) => <Notice key={i} tone="warn">{w}</Notice>)}
       <p className="muted small">Two runs of the same setup differ by a few percent. Changes under 1% get no better/worse verdict; use three repeats when a difference is small.</p>

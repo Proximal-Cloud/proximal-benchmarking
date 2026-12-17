@@ -4,10 +4,15 @@ Runs one plan the same way the Run page does, then checks the result and sends o
 message to the team's alert channel when something needs attention:
 
   - the run failed, was cut short, or produced no cost report
+  - a tutor line had no load level that met its targets ("no qualified measurement")
   - a line missed its latency target
   - a quality number is on the wrong side of its floor (config/spec.yaml, quality_floors)
   - the cost per student-month rose against the baseline by more than
-    `nightly.max_cost_increase` (config/spec.yaml)
+    `nightly.max_cost_increase` (config/spec.yaml); compared only when both reports
+    cover the same workloads, as on the History and Results pages
+
+It is priced like a run started from the web app: as this server's machine
+(BENCH_MACHINE, or spec.yaml), at the price saved on the Machine page.
 
     python -m app.nightly                      # runs the plan named in spec.yaml (plans/nightly.yaml)
     python -m app.nightly plans/quick.yaml     # another plan
@@ -18,8 +23,8 @@ format). Its address is a secret: set it in the environment as BENCH_ALERT_WEBHO
 never in a file in this repo. Without it the message is only printed.
 
 While it runs, the run is in the web app's index like any other: the Run and History pages
-list it as active, a run started from the app waits for the GPUs it holds, and Cancel in
-the app stops it. For that, run this as the same OS user as the web app.
+list it as active, a run started from the app waits for the GPUs and model servers it holds,
+and Cancel in the app stops it. For that, run this as the same OS user as the web app.
 
 Schedule it with cron through scripts/nightly.sh (see the README).
 Exit code: 0 nothing to report, 1 an alert was raised, 2 the run could not start.
@@ -27,6 +32,7 @@ Exit code: 0 nothing to report, 1 an alert was raised, 2 the run could not start
 import argparse
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -38,7 +44,9 @@ from pathlib import Path
 
 import yaml
 
-from . import config, db, jobs, results
+from math import isclose
+
+from . import baselines, config, jobs, machine, results
 from . import plan as planmod
 
 DEFAULT_PLAN = "plans/nightly.yaml"
@@ -52,27 +60,29 @@ def settings() -> dict:
             "max_cost_increase": float(raw.get("max_cost_increase", DEFAULT_MAX_COST_INCREASE))}
 
 
-def active_runs() -> list[str]:
-    """Ids of the runs that are queued or running on this server, whoever started them. The
-    nightly run does not share the GPUs with them. A running entry whose process no longer
-    exists (the app was stopped while it ran) does not count."""
-    rows = db.query("SELECT id, status, pid FROM runs WHERE status IN ('queued', 'running')")
-    return [r["id"] for r in rows if not (r["status"] == "running" and jobs.process_gone(r["pid"]))]
-
-
-def run_plan(out: Path, plan: dict, need: list[int], machine_key: str | None) -> None:
-    """Run the plan in `out` and wait for it. The run is started in its own process group and
-    added to the web app's index as running, so the app lists it and can cancel it. If this
-    command itself is interrupted, the run is stopped too."""
+def run_plan(out: Path, plan: dict, need: list[int], machine_key: str | None) -> int:
+    """Run the plan in `out` and wait for it; returns its exit code. Checking that nothing else is
+    queued or running, starting the run in its own process group and entering it in the web app's
+    index as running are one step (jobs.JobRunner.start_reserved), so a run submitted from the app
+    at the same moment waits for this one's GPUs and model servers; the app lists the run and can
+    cancel it. If this command itself is interrupted, the run is stopped too.
+    Raises jobs.Busy, before starting anything, when another run is queued or running."""
     cmd = [sys.executable, "-m", "app.plan_run", str(out / "plan.yaml"), "--out", str(out)]
     if machine_key:
         cmd += ["--machine", machine_key]
-    with open(out / "job.log", "ab") as log:
-        proc = subprocess.Popen(cmd, cwd=config.ROOT, env=config.script_env(), stdout=log, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, start_new_session=True)
+    started: dict = {}
+
+    def launch() -> subprocess.Popen:
+        """Start the plan runner in its own process group, writing to the run's job.log."""
+        with open(out / "job.log", "ab") as log:
+            return subprocess.Popen(cmd, cwd=config.ROOT, env=jobs.job_env(machine_key), stdout=log, stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL, start_new_session=True)
 
     def stop_run(_signum, _frame):
-        """Signal handler: this command was interrupted, so stop the run it started."""
+        """Signal handler: this command was interrupted, so stop the run it started, or don't start it."""
+        proc = started.get("proc")
+        if proc is None:
+            raise KeyboardInterrupt
         try:
             os.killpg(proc.pid, signal.SIGTERM)
         except (ProcessLookupError, PermissionError):
@@ -80,23 +90,24 @@ def run_plan(out: Path, plan: dict, need: list[int], machine_key: str | None) ->
 
     handlers = {sig: signal.signal(sig, stop_run) for sig in (signal.SIGTERM, signal.SIGINT)}
     try:
-        jobs.runner.adopt(out.name, plan, out, need, proc.pid, user="nightly", source="nightly")
-        rc = proc.wait()
+        started["proc"] = jobs.runner.start_reserved(out.name, plan, out, need, planmod.servers_needed(plan), launch,
+                                                     user="nightly", source="nightly")
+        rc = started["proc"].wait()
     except BaseException:           # never leave a run behind that nothing lists
-        stop_run(None, None)
-        proc.wait()
+        if started.get("proc"):
+            stop_run(None, None)
+            started["proc"].wait()
         raise
     finally:
         for sig, handler in handlers.items():
             signal.signal(sig, handler)
     jobs.runner.close(out.name, rc)
+    return rc
 
 
 def baseline_for(plan: dict, machine_key: str | None) -> dict | None:
     """The baseline run this plan is compared with: the one for the same tutor model(s) on the same machine."""
-    from . import main as webapp      # the baseline grouping rule lives with the API that sets baselines
-    row = {"plan": plan, "machine": machine_key, "engine": plan.get("engine")}
-    return webapp._baselines().get(webapp.baseline_group(row)["key"])
+    return baselines.baseline_for({"plan": plan, "machine": machine_key, "engine": plan.get("engine")})
 
 
 def find_problems(state: str | None, summary: dict | None, baseline: dict | None, max_cost_increase: float) -> list[str]:
@@ -107,18 +118,28 @@ def find_problems(state: str | None, summary: dict | None, baseline: dict | None
     if not summary:
         problems.append("There is no cost report.")
         return problems
+    for row in summary.get("lines") or []:
+        if row.get("measured") == "no qualified measurement":       # bench/cost_report.py: no load level met its targets
+            problems.append(f"{row['line']} had no qualified measurement: no load level met its targets.")
     if summary.get("slo_missed"):
         problems.append("Missed latency target: " + ", ".join(summary["slo_missed"]) + ".")
     if summary.get("below_floor"):
         problems.append("Below the quality floor: " + ", ".join(summary["below_floor"]) + ".")
-    total = summary.get("total_usd_month_at_util")
-    base = ((baseline or {}).get("summary") or {}).get("total_usd_month_at_util")
-    if total is not None and base:
-        change = total / base - 1
-        if change > max_cost_increase:
-            problems.append(f"Cost per student-month is ${total:.2f}, up {change:.0%} on the baseline {baseline['id']} "
-                            f"(${base:.2f}); the alert level is {max_cost_increase:.0%}.")
+    previous = (baseline or {}).get("summary") or {}
+    change = baselines.cost_change(summary, previous)        # the History and Results pages' rule
+    if change["note"]:
+        problems.append(f"Cost not compared with the baseline {baseline['id']}: {change['note']}")
+    elif change["delta"] is not None and rises_above(change["delta"], max_cost_increase):
+        problems.append(f"Cost per student-month is ${summary['total_usd_month_at_util']:.2f}, up {change['delta']:.0%} on the "
+                        f"baseline {baseline['id']} (${previous['total_usd_month_at_util']:.2f}); the alert level is "
+                        f"{max_cost_increase:.0%}.")
     return problems
+
+
+def rises_above(change: float, limit: float) -> bool:
+    """True when a cost change is above the alert level. A change equal to it, give or take
+    floating-point rounding (110 against 100 is 0.10000000000000009), is not."""
+    return change > limit and not isclose(change, limit, abs_tol=1e-12)
 
 
 def message(run_id: str, plan_name: str, problems: list[str], summary: dict | None, baseline: dict | None) -> str:
@@ -150,6 +171,15 @@ def notify(text: str) -> bool:
     return ok
 
 
+def skipped(busy: list[str]) -> int:
+    """Report that the nightly run was skipped because other runs are in progress; returns exit code 2."""
+    text = (f"Nightly benchmark on {socket.gethostname().split('.')[0]} was skipped: "
+            f"another run is in progress ({', '.join(busy)}).")
+    print(text, flush=True)
+    notify(text)
+    return 2
+
+
 def main(argv=None) -> int:
     """Run the nightly plan, check the result and raise an alert if needed."""
     conf = settings()
@@ -166,13 +196,9 @@ def main(argv=None) -> int:
         print(text, flush=True)
         notify(text)
         return 2
-    busy = active_runs()
+    busy = jobs.active_runs()
     if busy:
-        text = (f"Nightly benchmark on {socket.gethostname().split('.')[0]} was skipped: "
-                f"another run is in progress ({', '.join(busy)}).")
-        print(text, flush=True)
-        notify(text)
-        return 2
+        return skipped(busy)
     try:
         need = jobs.gpus_for(plan)
     except planmod.PlanError as e:
@@ -181,17 +207,23 @@ def main(argv=None) -> int:
         notify(text)
         return 2
 
-    machine_key = plan.get("machine") or config.MACHINE
+    # Like a run from the web app: priced as this server, at the price saved on the Machine page.
+    machine_key = machine.this_machine(results.spec_now()) or plan.get("machine")
     stem = f"{machine_key or socket.gethostname().split('.')[0]}-{time.strftime('%Y%m%d-%H%M')}-nightly"
     out, i = config.RESULTS / stem, 1
     while out.exists():
         i += 1
         out = config.RESULTS / f"{stem}-{i}"
     out.mkdir(parents=True)
-    plan = {**plan, "note": plan.get("note") or "nightly run", **({"machine": machine_key} if machine_key else {})}
+    plan = jobs.with_saved_price({**plan, "note": plan.get("note") or "nightly run",
+                                  **({"machine": machine_key} if machine_key else {})})
     (out / "plan.yaml").write_text(yaml.safe_dump(plan, sort_keys=False), encoding="utf-8")
     print(f"== nightly run {out.name}", flush=True)
-    run_plan(out, plan, need, machine_key)
+    try:
+        run_plan(out, plan, need, machine_key)
+    except jobs.Busy as e:              # a run started from the app between the check above and now
+        shutil.rmtree(out, ignore_errors=True)
+        return skipped(e.runs)
 
     state = (results.load_json(out / "run.json") or {}).get("state")
     summary = results.summary(out)

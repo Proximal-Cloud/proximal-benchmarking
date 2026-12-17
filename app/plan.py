@@ -26,7 +26,10 @@ server it is installed on (one app per server).
 """
 from __future__ import annotations
 
+import math
+import os
 import re
+import urllib.parse
 from pathlib import Path
 
 import yaml
@@ -41,6 +44,9 @@ LEVELS = {
     "full": {"socratic": [2, 4, 8, 16], "chatbot_sharegpt": [2, 4, 8, 16], "tts": [1, 4, 8, 16, 32, 64], "ocr": [1, 2, 4, 8]},
 }
 SERVING = {"prefix_cache": True, "kv_fp8": False, "max_seqs": 64, "max_model_len": 40960}   # = scripts/serve_llm.sh defaults
+# The batched TTS benchmark serves Indic-Speak with scripts/serve_llm.sh, on this port
+# (bench/tts_bench.py --base-url default).
+TTS_SERVER, TTS_PORT = "indic-speak", 8004
 
 
 class PlanError(ValueError):
@@ -127,15 +133,45 @@ def normalize(raw: dict, reg: dict | None = None) -> dict:
                             f"context of {p['serving']['max_model_len']:,}: {fix} serving.max_model_len to at least {need:,}")
     levels = {}
     for w, lv in (raw.get("levels") or {}).items():
-        if w in LEVELS["full"] and lv:
-            lv = [int(x) for x in (str(lv).split(",") if isinstance(lv, (str, int)) else lv)]
-            if not lv or any(x < 1 or x > 4096 for x in lv):
-                raise PlanError(f"levels.{w} must be positive numbers")
-            levels[w] = lv
+        if w in LEVELS["full"]:
+            values = parse_levels(w, lv)
+            if values:
+                levels[w] = values
     p["levels"] = levels
     if raw.get("usd_per_gpu_hour") not in (None, ""):
-        p["usd_per_gpu_hour"] = float(raw["usd_per_gpu_hour"])
+        p["usd_per_gpu_hour"] = parse_price(raw["usd_per_gpu_hour"])
     return p
+
+
+def parse_levels(workload: str, raw) -> list[int]:
+    """Load levels as a list of whole numbers from 1 to 4096: a list, one number, or text such as
+    "2, 8" or "2 8" (what someone types on the Run page). Blank = []. Raises PlanError otherwise."""
+    if raw is None or raw == "" or raw == []:
+        return []
+    if isinstance(raw, str):
+        values = re.findall(r"[^,\s]+", raw)
+    elif isinstance(raw, (list, tuple)):
+        values = list(raw)
+    else:
+        values = [raw]
+    if any(isinstance(x, bool) or not re.fullmatch(r"[0-9]+", str(x).strip()) for x in values):
+        raise PlanError(f"levels.{workload} must be whole numbers separated by commas, like 2, 8")
+    numbers = [int(str(x).strip()) for x in values]
+    if any(not 1 <= x <= 4096 for x in numbers):
+        raise PlanError(f"levels.{workload} must be between 1 and 4096")
+    return numbers
+
+
+def parse_price(raw) -> float:
+    """A plan's own $ per GPU-hour: a number above 0 and below 1000, the range the Machine page
+    accepts. Raises PlanError otherwise."""
+    try:
+        price = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        raise PlanError("usd_per_gpu_hour must be a number of US$ per GPU-hour") from None
+    if not math.isfinite(price) or not 0 < price < 1000:
+        raise PlanError("usd_per_gpu_hour must be above 0 and below 1000")
+    return price
 
 
 def llm_models(plan: dict) -> list[str]:
@@ -155,21 +191,68 @@ def has_speech(plan: dict) -> bool:
 
 
 def gpu_ids(plan: dict, n_gpus: int) -> dict:
-    """GPU indices each half of the plan uses (run_all.sh defaults: LLM on 0, the rest on the last GPU)."""
+    """GPU indices each half of the plan asks for (run_all.sh defaults: LLM on 0, the rest on the last GPU).
+    The GPUs an LLM actually uses can be more: see llm_gpu_ids()."""
     return {"llm": plan["gpus"].get("llm", "0"), "speech": plan["gpus"].get("speech", str(max(1, n_gpus) - 1))}
 
 
-def gpus_needed(plan: dict, n_gpus: int) -> list[int]:
+def model_gpus(model: str, requested: str, n_gpus: int, backend: str) -> str:
+    """The GPUs a model is served on, as model_gpus in scripts/env.sh decides: on Intel (xpu) one
+    32 GB card can't hold gemma31b-w4 with its 40K context, so a single index becomes that card
+    and the next one, when the machine has a next one (TP=1 keeps one card)."""
+    if backend == "xpu" and model == "gemma31b-w4" and os.environ.get("TP", "auto") != "1" and "," not in requested:
+        nxt = int(requested) + 1
+        if n_gpus > nxt:
+            return f"{requested},{nxt}"
+    return requested
+
+
+def llm_gpu_ids(plan: dict, n_gpus: int, backend: str) -> dict[str, str]:
+    """For each LLM in the plan, the GPU indices it is served on, e.g. {"gemma31b-w4": "0,1"}.
+    The scheduler reserves these, serve_llm.sh gets them as GPU_IDS, and the benchmarks
+    charge for that many GPUs."""
+    requested = gpu_ids(plan, n_gpus)["llm"]
+    return {m: model_gpus(m, requested, n_gpus, backend) for m in llm_models(plan)}
+
+
+def gpus_needed(plan: dict, n_gpus: int, backend: str = "cuda") -> list[int]:
     """The GPU indices the plan occupies while it runs, sorted. Empty for the demo engine,
     which needs no GPU."""
     if plan["engine"] == "demo":
         return []
-    ids, need = gpu_ids(plan, n_gpus), set()
-    if llm_models(plan):
-        need |= {int(x) for x in ids["llm"].split(",")}
+    need = set()
+    for ids in llm_gpu_ids(plan, n_gpus, backend).values():
+        need |= {int(x) for x in ids.split(",")}
     if has_speech(plan):
-        need |= {int(x) for x in ids["speech"].split(",")}
+        need |= {int(x) for x in gpu_ids(plan, n_gpus)["speech"].split(",")}
     return sorted(need)
+
+
+def _port(base_url: str | None) -> int | None:
+    """The port in a server address such as http://localhost:8001/v1, or None."""
+    try:
+        return urllib.parse.urlsplit(base_url or "").port
+    except ValueError:
+        return None
+
+
+def servers_needed(plan: dict, reg: dict | None = None) -> list[str]:
+    """The model servers the plan starts with scripts/serve_llm.sh, and their ports, as resources
+    to reserve: "service:<name>" and "port:<n>". serve_llm.sh gives each model one service name
+    and one port, so two runs that start the same model must not overlap even on different GPUs.
+    Empty for the demo engine, whose mock servers take a free port each."""
+    if plan["engine"] == "demo":
+        return []
+    reg = reg or registry.load_registry()
+    out = []
+    for m in llm_models(plan):
+        out.append(f"service:{m}")
+        port = _port(reg["models"].get(m, {}).get("base_url"))
+        if port:
+            out.append(f"port:{port}")
+    if "tts" in plan["cells"]:
+        out += [f"service:{TTS_SERVER}", f"port:{TTS_PORT}"]
+    return sorted(set(out))
 
 
 def estimate_minutes(plan: dict, reg: dict | None = None) -> float:
