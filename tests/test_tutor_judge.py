@@ -82,6 +82,20 @@ class JudgeTests(unittest.TestCase):
                 self.assertAlmostEqual(d["score"], 0.75)
                 self.assertEqual(len(d["samples"]), 2)
                 self.assertTrue(d["rubric"]["draft"])
+                saved = Path(tmp) / "replies.json"
+                args = [sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo",
+                        "--conversations", str(conv)]
+                subprocess.run(args + ["--tutor-base-url", url, "--tutor-model", "tutor",
+                               "--save-replies", str(saved), "--out", str(Path(tmp)/"first.json")],
+                               env=env, check=True)
+                again = Path(tmp)/"again.json"
+                subprocess.run(args + ["--regrade", str(saved), "--out", str(again)],
+                               env=env, check=True)
+                result = json.loads(again.read_text())
+                self.assertTrue(result["regraded"])
+                self.assertEqual(result["score"], d["score"])
+                self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(result["samples"], [])
                 env.pop("JUDGE_MODEL")
                 missing = subprocess.run([sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo", "--tutor-base-url", url,
                                           "--tutor-model", "tutor", "--conversations", str(conv), "--out", str(out)],

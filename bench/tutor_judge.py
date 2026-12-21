@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence.records import digest
 from common import CONFIG_DIR, load_yaml, write_result  # noqa: E402
 
 N_SAMPLES = 8
@@ -128,17 +129,28 @@ def aggregate(rows: list[dict], rubric: dict) -> dict:
     return out
 
 
-def score_one(conv: dict, rubric: dict, tutor: dict, judge: dict) -> dict:
-    """Get the tutor's reply to one conversation and have the judge score it. Errors are recorded, not raised."""
-    row = {"id": conv["id"], "input": conv["messages"][-1]["content"][:600]}
+CALL_ERRORS = (urllib.error.URLError, OSError, KeyError, IndexError, ValueError)
+
+
+def generate(conv, tutor):
     try:
-        reply = chat(tutor["base_url"], tutor["model"], conv["messages"], tutor["max_tokens"], tutor.get("api_key"))
-        row["output"] = reply[:1500]
+        return {"id": conv["id"], "reply": chat(tutor["base_url"], tutor["model"], conv["messages"],
+                                                tutor["max_tokens"], tutor.get("api_key"))}
+    except CALL_ERRORS as e:
+        return {"id": conv["id"], "error": f"tutor: {type(e).__name__}"}
+
+
+def grade(conv, result, rubric, judge):
+    row = {"id": conv["id"], "input": conv["messages"][-1]["content"][:600]}
+    if "error" in result:
+        return {**row, "error": result["error"]}
+    reply = result["reply"]
+    row["output"] = reply[:1500]
+    try:
         answer = chat(judge["base_url"], judge["model"], judge_messages(rubric, conv["messages"], reply),
                       judge["max_tokens"], judge.get("api_key"), judge.get("temperature", 0.0))
-    except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError) as e:
-        row["error"] = f"{type(e).__name__}: {e}"[:300]
-        return row
+    except CALL_ERRORS as e:
+        return {**row, "error": f"judge: {type(e).__name__}"}
     parsed = parse_scores(answer, rubric)
     if parsed is None:
         row["error"] = "the judge's answer had no complete set of in-range scores"
@@ -159,7 +171,17 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=None, help="score only the first N conversations")
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--out", required=True)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--save-replies", type=Path, help="new private file for approved evaluation outputs")
+    mode.add_argument("--regrade", type=Path, help="grade saved replies without contacting the tutor")
+    ap.add_argument("--judge-cost-usd", type=float, help="known judge cost for this invocation")
     a = ap.parse_args()
+    if (a.regrade or a.save_replies) and Path(a.out).exists():
+        ap.error("choose a new output for each grade")
+    if a.save_replies and a.save_replies.resolve() == Path(a.out).resolve():
+        ap.error("keep private replies separate from scores")
+    if a.judge_cost_usd is not None and a.judge_cost_usd < 0:
+        ap.error("judge cost cannot be negative")
 
     judge_url, judge_model = os.environ.get("JUDGE_BASE_URL"), os.environ.get("JUDGE_MODEL")
     if not judge_url or not judge_model:
@@ -171,7 +193,7 @@ def main() -> int:
         a.conversations = Path(os.environ["INPUTS"]) / rubric.get("conversations", "tutor_judge/conversations.jsonl")
     if not a.conversations.is_file():
         sys.exit(f"no test conversations at {a.conversations} (see config/judge.yaml for the format)")
-    if not a.tutor_base_url or not a.tutor_model:
+    if not a.regrade and (not a.tutor_base_url or not a.tutor_model):
         target = (load_yaml("llm_targets.yaml").get("models") or {}).get(a.target)
         if not target:
             sys.exit(f"{a.target!r} is not in config/llm_targets.yaml: pass --tutor-base-url and --tutor-model")
@@ -181,22 +203,37 @@ def main() -> int:
     if not conversations:
         sys.exit(f"{a.conversations} has no conversations")
     settings = rubric.get("judge") or {}
-    tutor = {"base_url": a.tutor_base_url, "model": a.tutor_model, "max_tokens": int(rubric.get("tutor_max_tokens", 400)),
-             "api_key": os.environ.get("TUTOR_API_KEY")}
     judge = {"base_url": judge_url, "model": judge_model, "max_tokens": int(settings.get("max_tokens", 300)),
              "temperature": float(settings.get("temperature", 0)), "api_key": os.environ.get("JUDGE_API_KEY")}
-
-    print(f"[judge] {len(conversations)} conversations, tutor {a.tutor_model}, judge {judge_model}, rubric {rubric['name']} {rubric['version']}")
+    identity = {"version": 1, "target": a.target, "inputs_sha256": digest(conversations)}
     with ThreadPoolExecutor(max_workers=max(1, a.concurrency)) as pool:
-        rows = list(pool.map(lambda c: score_one(c, rubric, tutor, judge), conversations))
+        if a.regrade:
+            artifact = json.loads(a.regrade.read_text())
+            if any(artifact.get(k) != v for k, v in identity.items()):
+                ap.error("saved target or conversation set differs")
+            replies = artifact["replies"]
+            if [r["id"] for r in replies] != [c["id"] for c in conversations]:
+                ap.error("saved reply IDs differ")
+        else:
+            tutor = {"base_url": a.tutor_base_url, "model": a.tutor_model,
+                     "max_tokens": int(rubric.get("tutor_max_tokens", 400)), "api_key": os.getenv("TUTOR_API_KEY")}
+            replies = list(pool.map(lambda c: generate(c, tutor), conversations))
+            artifact = {**identity, "model": a.tutor_model, "replies": replies}
+            if a.save_replies:
+                with os.fdopen(os.open(a.save_replies, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+                    json.dump(artifact, f)
+        rows = list(pool.map(lambda c, r: grade(c, r, rubric, judge), conversations, replies))
     totals = aggregate(rows, rubric)
     errors = sorted({r["error"] for r in rows if r.get("error")})[:3]
     write_result(a.out, {
-        "bench": "tutor_judge", "target_name": a.target, "tutor_model": a.tutor_model, "judge_model": judge_model,
+        "bench": "tutor_judge", "target_name": a.target, "tutor_model": artifact["model"], "judge_model": judge_model,
+        "judge_revision": os.getenv("JUDGE_REVISION"), "judge_cost_usd": a.judge_cost_usd,
+        "regraded": bool(a.regrade), "replies_sha256": digest(artifact),
+        "grades": [{k: r[k] for k in ("id", "scores", "score", "error") if k in r} for r in rows],
         "rubric": {k: rubric.get(k) for k in ("name", "version", "draft", "sha256")}, "scale": rubric["scale"],
         "conversations_sha256": hashlib.sha256(a.conversations.read_bytes()).hexdigest(),
         **totals, "error_samples": errors,
-        "samples": [{k: r[k] for k in ("id", "input", "output", "scores", "reason", "score") if k in r}
+        "samples": [] if a.regrade or a.save_replies else [{k: r[k] for k in ("id", "input", "output", "scores", "reason", "score") if k in r}
                     for r in rows if r.get("scores")][:N_SAMPLES],
     })
     if totals["score"] is None:
