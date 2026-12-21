@@ -86,6 +86,16 @@ before exposing it beyond a trusted network.
 `python tests/test_tutor_judge.py` and `cd web && npm test`. They use their own temporary data
 folder and run index, whatever `scripts/env.sh` exported.
 
+## Inspect a trajectory
+
+Open **Results** and select a run.
+In **Inference trajectories**, choose a benchmark.
+The table shows up to 20 steps per page.
+It shows only outcomes and numeric metrics.
+Use **Previous** and **Next** to inspect more steps.
+The first load is 1 in the table and 0 in the [ATIF manifest](../methods.md#atif-v2-trajectories).
+Older runs and stored demo fixtures without request evidence have no trajectory table.
+
 ## Tutor quality: the judge model
 
 `bench/workloads/llm/judge.py` has the tutor model answer a set of test conversations, then a judge

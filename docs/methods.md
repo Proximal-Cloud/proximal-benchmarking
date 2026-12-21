@@ -117,16 +117,72 @@ Keep the same target and conversations.
 Check failed grades, rubric hash, judge revision and cost before using a quality score.
 Follow the [retention decision](decisions.md) for deletion.
 
-## Export a multi-call session
+## ATIF v2 trajectories
 
-Use this optional adapter only for an actual call ledger or the [synthetic fixture](../tests/fixtures/agent/session.json).
+Each inference benchmark publishes [ATIF v2](https://atif.harborframework.com/spec/v2.0) after measurement.
+The benchmark client and the app require Python 3.12 or later and install the pinned SDK.
+For an existing machine, update the benchmark environment from the repository root.
+
+```sh
+source scripts/env.sh
+uv pip install --python "$VENVS/bench/bin/python" -r requirements-atif.txt
+```
+
+Separate model environments can keep Python 3.11.
+Workers that cannot load the SDK use the benchmark interpreter for the export.
+The exporter validates both files before it publishes the directory.
+If validation fails, the benchmark command fails and keeps the native result for diagnosis.
+
+Find the trial ID in `run.id` in the workload result.
+Look under `traces/<trial-id>/` beside that result.
+
+| File | Contents |
+| --- | --- |
+| `events.atif-e.jsonl` | Redacted events reconstructed after the run |
+| `trajectories.atif.jsonl` | Consolidated trajectories for interchange |
+| `manifest.json` | Schema, trajectory and step counts, export seconds, unavailable load indices and any supplied judge cost |
+
+Keep the original result, request journal and device logs for scoring and crash recovery.
+Export time is outside the measured window.
+The native files can contain private content.
+Review the model identifiers and metadata before sharing any trace.
+
+| Workload | Trace coverage |
+| --- | --- |
+| Tutoring | One trajectory per simulated student and load, with measured attempts and retry links |
+| ShareGPT and random prompts | Individual calls when the client provides consistent timing and token arrays |
+| Full context | Issued burst requests and recorded retrieval probes |
+| Tutor judge | Tutor and judge calls grouped by conversation. Regrading records only the new judge calls. |
+| ASR | Upload attempts or individual latency trials. Batch throughput stays in the native result. |
+| TTS | Measured streams, waveform requests and individual synthesis calls. Intelligibility records each uncached transcription. |
+| OCR and Bodhan evaluation | Recorded page or item attempts, including available quality counts |
+
+The `com.proximal.benchmark` extension carries load indices, outcome, timing and workload metrics.
+Media steps use source `system` and extension metrics so that they contribute zero LLM calls.
+Missing costs stay unknown.
+A whole-run judge cost stays in the manifest.
+When the original request clock is missing, `timestamp_basis=export` identifies the export timestamp.
+Use the recorded duration for latency.
+Load indices in the manifest start at zero.
+If a load has no request evidence, the manifest lists it under `unavailable`.
+A trial with no recorded steps contains only the manifest.
+Replaying an aggregate report cannot recover its individual calls.
+
+To re-export a saved result, keep its original request files beside it and choose a new output directory.
+
+```sh
+python -m bench.evidence.atif results/demo/socratic_gemma31b-w4.json --result --out results/replayed-trace
+```
+
+### Export an agent call ledger
+
+Use an actual call ledger or the [synthetic fixture](../tests/fixtures/agent/session.json).
 Use public opaque identifiers.
 Exclude prompts, completions and credentials.
 Give each attempt a unique ID and link a retry to an earlier call.
 Input totals include cached tokens and output totals include reasoning tokens.
 
 ```sh
-python -m pip install -r requirements-atif.txt
 python -m bench.evidence.atif tests/fixtures/agent/session.json --out results/agent-example
 ```
 
@@ -136,7 +192,7 @@ It does not infer missing helper calls from an aggregate benchmark.
 ## Verify a change
 
 ```sh
-python -m pip install numpy -r requirements-app.txt -r requirements-atif.txt
+python -m pip install numpy -r requirements-app.txt
 python -m unittest discover -s tests
 bash tests/test_end_to_end.sh
 npm --prefix web ci

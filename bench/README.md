@@ -37,6 +37,9 @@ Keep model dependencies inside the functions that need them.
 This lets the web app and offline reports use shared code without a GPU environment.
 Put workload-specific input handling and scoring beside the client.
 Use [evidence records](evidence/records.py) to write results.
+Map observed requests in [the ATIF exporter](evidence/atif/mapping.py).
+Keep prompts, replies and file paths out of traces.
+See [ATIF v2 trajectories](../docs/methods.md#atif-v2-trajectories) for the files and coverage.
 
 For a workload that the app can launch, set its `module` in [models.yaml](../config/models.yaml)
 and add the run step in [plan_run.py](../app/plan_run.py).
