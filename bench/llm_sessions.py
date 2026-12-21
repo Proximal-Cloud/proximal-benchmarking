@@ -38,7 +38,10 @@ from pathlib import Path
 import aiohttp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GpuSampler, measurement, run_record, load_yaml, summarize, write_result  # noqa: E402
+from workloads.llm.scoring import score
+from evidence.journal import Journal, request
+from evidence.records import digest
+from common import GpuSampler, file_sha256, run_record, load_yaml, summarize, write_result  # noqa: E402
 
 # Ordinary classroom vocabulary, so the tokenizer sees realistic English text.
 WORDS = """
@@ -212,6 +215,7 @@ async def one_turn(http, target, headers, messages, out_tokens, force_len, extra
     body.update(extra_body or {})
     rec = {"t_start": time.time(), "ok": False}
     t0 = time.perf_counter()
+    last_chunk = gap = None
     done = False
     ttft, pieces, usage, err = None, [], None, None
     try:
@@ -241,13 +245,17 @@ async def one_turn(http, target, headers, messages, out_tokens, force_len, extra
                         if (c or rc) and ttft is None:
                             ttft = time.perf_counter() - t0
                         if c:
+                            now = time.perf_counter()
+                            if last_chunk is not None:
+                                gap = max(gap or 0, now - last_chunk)
+                            last_chunk = now
                             pieces.append(c)
     except asyncio.TimeoutError:
         err = "request_timeout"
     except Exception as e:
         err = f"{type(e).__name__}: {e}"
     e2e = time.perf_counter() - t0
-    rec.update({"t_end": rec["t_start"] + e2e, "e2e_s": e2e, "ttft_s": ttft, "error": err})
+    rec.update({"max_chunk_gap_s": gap, "t_end": rec["t_start"] + e2e, "e2e_s": e2e, "ttft_s": ttft, "error": err})
     if usage:
         details = usage.get("prompt_tokens_details") or {}
         rec.update({
@@ -273,7 +281,7 @@ def overlap(a0, a1, b0, b1):
 
 async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf,
                     system_text, system_tokens, force_len, extra_body, gpu, seed, grace_s,
-                    slo, warmup_turns=2):
+                    slo, journal, load_id, warmup_turns=2):
     """Run one load level and measure it in steady state.
 
     The measured window starts only after every student has finished
@@ -307,26 +315,32 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
         if prof.get("keep_history", True):
             await asyncio.gather(*[prime(s) for s in sessions])
 
+        def finish(rec, identity):
+            rec.update(identity)
+            records.append(rec)
+            journal.write("finished", **request(rec))
+
         async def worker(i: int, s: Session):
             attempt = 0
             while not stop.is_set():
                 attempt += 1
                 msgs, compacted = s.next_messages()
+                identity = dict(session=s.sid, attempt=attempt,
+                                request_id=f"{load_id}/{s.sid}/{attempt}")
                 start = time.time()
+                journal.write("started", load_id=load_id, t_start=start, **identity)
                 try:
                     rec = await one_turn(http, target, headers, msgs, prof["turn_output_tokens"], force_len, extra_body)
                 except asyncio.CancelledError:
-                    records.append({"session": s.sid, "attempt": attempt, "ok": False, "error": "drain_timeout",
-                                    "t_start": start, "t_end": time.time()})
+                    finish({"ok": False, "error": "drain_timeout", "t_start": start, "t_end": time.time()}, identity)
                     raise
-                rec.update(session=s.sid, attempt=attempt)
                 rec["compacted"] = compacted
                 reply = rec.pop("reply", "")
                 if rec["ok"] and st["t_warm"] is not None and len(samples) < 5:   # for the detailed-results page
                     samples.append({"student": s.sid, "turn": s.turn, "input": msgs[-1]["content"][:600],
                                     "output": reply[:1500], "ttft_s": rec.get("ttft_s"),
                                     "prompt_tokens": rec.get("prompt_tokens"), "completion_tokens": rec.get("completion_tokens")})
-                records.append(rec)
+                finish(rec, identity)
                 if not rec["ok"]:
                     failure_streaks[i] += 1
                     if min(failure_streaks) >= 3:
@@ -358,12 +372,14 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
         st["warm_turns_reached"] = min(turns_done) >= warmup_turns
         m0 = await scrape_metrics(http, target)
         t_warm = st["t_warm"] = time.time()
+        journal.write("window_start", load_id=load_id, at=t_warm, clients=concurrency)
         # 3) measure
         try:
             await asyncio.wait_for(endpoint_failed.wait(), timeout=duration_s)
         except asyncio.TimeoutError:
             pass
         t_stop = time.time()
+        journal.write("window_end", load_id=load_id, at=t_stop)
         stop.set()
         snapshot = asyncio.create_task(scrape_metrics(http, target))
         done, pending = await asyncio.wait(tasks, timeout=grace_s)
@@ -379,17 +395,10 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
     ok = [r for r in records if r["ok"]]
     cohort = [r for r in records if t_warm <= r["t_start"] < t_stop]
     in_win = [r for r in cohort if r["ok"]]
-    passed = [r for r in in_win if r["ttft_s"] <= slo["llm_ttft_p95_s"]
-              and r.get("tpot_ms") is not None and r["tpot_ms"] <= slo["llm_tpot_p95_ms"]]
+    requests = [request(r) for r in cohort]
+    evidence = score(requests, concurrency, W, slo, available=not endpoint_failed.is_set(),
+                     warm=True if st["warm_turns_reached"] else None)
     errors = len(cohort) - len(in_win)
-    checks = {"endpoint_available": not endpoint_failed.is_set(),
-              "warmup_completed": True if st["warm_turns_reached"] else None,
-              "joint_latency": len(passed) / len(cohort) >= slo["llm_min_joint_pass_fraction"] if cohort else None,
-              "error_fraction": errors / len(cohort) < slo["llm_max_error_fraction_exclusive"] if cohort else None}
-    evidence = measurement(f"concurrency {concurrency}", len(cohort), len(in_win), W, checks=checks,
-                           stop_reason="endpoint_failed" if endpoint_failed.is_set() else "duration_elapsed")
-    evidence["joint_passed"] = len(passed)
-    evidence["joint_passes_per_min"] = 60 * len(passed) / W
     out_tok = prompt_tok = uncached_tok = turns = 0.0
     for r in ok:
         dec0 = r["t_start"] + (r["ttft_s"] or 0)
@@ -410,15 +419,6 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
     pre_end = pick(m1, "num_preemptions")
     kv_vals = [v for g in gauges for v in [pick(g, "kv_cache_usage") or pick(g, "cache_usage_perc")] if v is not None]
     waiting = [pick(g, "num_requests_waiting") for g in gauges if pick(g, "num_requests_waiting") is not None]
-
-    requests = []
-    for r in cohort:
-        row = {k: r[k] for k in ("session", "attempt", "t_start", "t_end", "ttft_s", "tpot_ms",
-                                 "prompt_tokens", "completion_tokens") if k in r}
-        row["outcome"] = "completed" if r["ok"] else {
-            "request_timeout": "timeout", "drain_timeout": "cancelled",
-        }.get(r["error"], "failed")
-        requests.append(row)
 
     level = {
         "measurement": evidence,
@@ -506,6 +506,14 @@ async def main_async(a):
     system_text = ("You are a patient Socratic tutor. Never hand out final answers; ask guiding questions. "
                    + tf.text(random.Random(12345), prof["system_prompt_tokens"], "SYSTEM-PROMPT-v1"))
 
+    out = a.out or f"results/{a.profile}_{a.target}.json"
+    run.update(devices=a.gpus, model_revision=os.getenv("GEMMA_REVISION") if a.target=="gemma31b-w4" else None,
+               serving=json.loads(os.environ.get("BENCH_SERVING", "{}")),
+               input_origin=run["input_origin"] or ("corpus" if a.corpus else "generated"),
+               workload_sha256=digest([prof, a.seed, force_len, a.think_time, extra_body,
+                                       file_sha256(a.corpus) if a.corpus else WORDS, system_text]),
+               seed=a.seed)
+    journal = Journal(out, run)
     gpu = GpuSampler(a.gpus.split(",") if a.gpus else None).start()
     levels = []
     concurrencies = [int(value) for value in a.concurrency.split(",")]
@@ -514,7 +522,8 @@ async def main_async(a):
             print(f"\n=== {a.profile}:{a.target}  concurrency={c}  warmup={a.warmup}s  window={a.duration}s ===")
             lv = await run_level(target, prof, c, a.warmup, a.duration, a.think_time, tf, system_text,
                                  prof["system_prompt_tokens"], force_len, extra_body, gpu, a.seed + c, a.grace,
-                                 slo=slo, warmup_turns=a.warmup_turns)
+                                 slo=slo, warmup_turns=a.warmup_turns, journal=journal,
+                                 load_id=f"{run['id']}/{len(levels)}")
             levels.append(lv)
             print(f"  warm-up {lv['warmup_s_used']:.0f}s ({'ok' if lv['warmup_turns_reached'] else 'CAPPED before every student finished its warm-up turns'}), "
                   f"{lv['turns_per_student_in_window']:.1f} measured turns per student")
@@ -532,9 +541,8 @@ async def main_async(a):
                 print("  endpoint failed or no turn completed; stopping. First errors:", lv["error_samples"])
                 break
     finally:
+        journal.file.close()
         gpu.stop()
-
-    out = a.out or f"results/{a.profile}_{a.target}.json"
     write_result(out, {
         "bench": "llm_sessions", "run": run, "seed": a.seed, "profile_name": a.profile, "target_name": a.target,
         "target": {k: v for k, v in target.items() if k != "api_key_env"},

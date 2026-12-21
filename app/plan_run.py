@@ -83,6 +83,10 @@ class Runner:
         self.reg = registry.load_registry()
         self.demo = plan["engine"] == "demo"
         self.env = config.script_env()
+        self.env["BENCH_RUN_ID"] = out.name
+        self.env["BENCH_SERVING"] = json.dumps(plan["serving"])
+        if self.demo:
+            self.env["BENCH_INPUT_ORIGIN"] = "demo"
         self.env["HF_HUB_OFFLINE"] = "1"            # everything is pre-downloaded; never wait on the network
         if plan.get("machine"):
             self.env["TF_MACHINE"] = plan["machine"]
@@ -133,7 +137,7 @@ class Runner:
     def save(self):
         """Write run.json in the run folder: the plan, state, start and end times, setup and steps.
         It is written to a temporary file and then renamed, so a reader never sees half a file."""
-        doc = {"id": self.out.name, "plan": self.plan, "state": self.state, "started": self.started,
+        doc = {"schema_version": 2, "id": self.out.name, "plan": self.plan, "state": self.state, "started": self.started,
                "ended": now() if self.state != "running" else None, "setup": self.setup, "steps": self.steps}
         tmp = self.out / "run.json.tmp"
         tmp.write_text(json.dumps(doc, indent=1, default=str), encoding="utf-8")

@@ -1,0 +1,61 @@
+"""One timing rule for live tutoring and saved request cohorts."""
+from collections import defaultdict
+from statistics import median
+
+from common import measurement
+
+
+def score(requests, concurrency, seconds, policy, *, available, warm):
+    def passes(r):
+        return (r["outcome"] == "completed" and r.get("ttft_s") is not None
+                and r["ttft_s"] <= policy["llm_ttft_p95_s"]
+                and r.get("tpot_ms") is not None and r["tpot_ms"] <= policy["llm_tpot_p95_ms"])
+
+    issued = len(requests)
+    completed = sum(r["outcome"] == "completed" for r in requests)
+    joint = sum(map(passes, requests))
+    checks = dict(endpoint_available=available, warmup_completed=warm,
+                  joint_latency=joint / issued >= policy["llm_min_joint_pass_fraction"] if issued else None,
+                  error_fraction=(issued-completed) / issued < policy["llm_max_error_fraction_exclusive"] if issued else None)
+    row = measurement(f"concurrency {concurrency}", issued, completed, seconds, checks=checks,
+                      stop_reason="endpoint_failed" if available is False else "duration_elapsed")
+    row.update(joint_passed=joint, joint_passes_per_min=60*joint/seconds if seconds else None)
+    groups = defaultdict(list)
+    for turn in requests:
+        groups[turn["session"]].append(turn)
+    clients = []
+    for session, turns in sorted(groups.items()):
+        ok = [r for r in turns if r["outcome"] == "completed"]
+        durations = [r["t_end"]-r["t_start"] for r in ok if "t_end" in r and "t_start" in r]
+        gaps = [r["max_chunk_gap_s"] for r in ok if r.get("max_chunk_gap_s") is not None]
+        client = dict(session=session, issued=len(turns), joint_passed=sum(map(passes, turns)),
+                      median_e2e_s=median(durations) if durations else None, max_chunk_gap_s=max(gaps, default=None))
+        for key in ("ttft_s", "tpot_ms"):
+            values = [r[key] for r in ok if r.get(key) is not None]
+            client["median_"+key] = median(values) if values else None
+        clients.append(client)
+    row["clients"] = clients
+    row["worst_client"] = min(clients, key=lambda c: c["joint_passed"]/c["issued"], default=None)
+    return row
+
+
+def rescore(level, policy):
+    """A percentile or a partial list cannot establish a joint pass rate."""
+    recorded = level.get("measurement", {})
+    requests = level.get("requests") or []
+    checks = recorded.get("checks", {})
+    seconds = recorded.get("duration_s")
+    if (not requests or len(requests) != recorded.get("issued") or not seconds or seconds <= 0
+            or any(not r.get("session") or not r.get("outcome") or
+                   (r["outcome"] == "completed" and
+                    (r.get("ttft_s") is None or (r.get("tpot_ms") is None and r.get("completion_tokens") != 1)))
+                   for r in requests)
+            or len({(r["session"], r.get("attempt")) for r in requests}) != len(requests)
+            or sum(r["outcome"] == "completed" for r in requests) != recorded.get("completed")):
+        return {"status": "insufficient evidence", "stop_reason": "incomplete request records"}
+    row = score(requests, level["concurrency"], seconds, policy,
+                available=checks.get("endpoint_available"), warm=checks.get("warmup_completed"))
+    row["stop_reason"] = recorded.get("stop_reason")
+    if row["stop_reason"] != "duration_elapsed":
+        row["status"] = "failed"
+    return row

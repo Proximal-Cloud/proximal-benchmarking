@@ -15,7 +15,7 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
+from evidence.records import index_result, run_record as run_record, save_json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -413,21 +413,11 @@ def measurement(name, issued, completed, duration_s, *, checks, stop_reason, pla
             "checks": checks, "status": status, "stop_reason": stop_reason}
 
 
-def run_record(workload, criteria, stop_condition):
-    return {"version": 1, "id": str(uuid.uuid4()), "started_at": time.time(),
-            "workload": workload, "criteria": criteria, "stop_condition": stop_condition}
-
-
 def write_result(path: str | os.PathLike, payload: dict) -> Path:
-    p = Path(path)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    if "run" in payload:
-        payload["run"]["finished_at"] = time.time()
-    payload = {"machine": machine_info(), **payload}
-    with open(p, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, ensure_ascii=False)
-    print(f"[saved] {p}")
-    return p
+    index_result(path, payload)
+    save_json(path, {"machine": machine_info(), **payload})
+    print(f"[saved] {path}")
+    return Path(path)
 
 
 def edit_distance(a: list, b: list) -> int:

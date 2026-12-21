@@ -4,27 +4,12 @@ from __future__ import annotations
 
 import csv
 import json
-import os
 import re
-import tempfile
+from evidence.records import index_result, save_json as save_json
 import time
 from pathlib import Path
 
 from common import machine_info
-
-
-def save_json(path, data):
-    """Publish complete checkpoints, including when a reader is polling the file."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False)
-    try:
-        with temp as f:
-            json.dump(data, f, indent=2, allow_nan=False)
-            f.write("\n")
-        os.replace(temp.name, path)
-    finally:
-        Path(temp.name).unlink(missing_ok=True)
 
 
 def event(file, **fields):
@@ -287,6 +272,7 @@ class RunEvidence:
         self.checkpoint()
 
     def checkpoint(self):
+        index_result(self.output, self.data, final=False)
         self.data["run"]["updated_at"] = time.time()
         save_json(self.root / "result.json", self.data)
         save_json(self.output, self.data)
