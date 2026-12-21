@@ -39,7 +39,7 @@ import aiohttp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workloads.llm.scoring import score
-from evidence.journal import Journal, request
+from evidence.journal import Journal, request, retryable
 from evidence.records import digest
 from common import GpuSampler, file_sha256, run_record, load_yaml, summarize, write_result  # noqa: E402
 
@@ -281,7 +281,7 @@ def overlap(a0, a1, b0, b1):
 
 async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf,
                     system_text, system_tokens, force_len, extra_body, gpu, seed, grace_s,
-                    slo, journal, load_id, warmup_turns=2):
+                    slo, journal, load_id, warmup_turns=2, retry_timeouts=False):
     """Run one load level and measure it in steady state.
 
     The measured window starts only after every student has finished
@@ -322,11 +322,15 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
 
         async def worker(i: int, s: Session):
             attempt = 0
+            retry_of = None
             while not stop.is_set():
                 attempt += 1
-                msgs, compacted = s.next_messages()
+                if retry_of is None:
+                    msgs, compacted = s.next_messages()
                 identity = dict(session=s.sid, attempt=attempt,
                                 request_id=f"{load_id}/{s.sid}/{attempt}")
+                if retry_of:
+                    identity["retry_of"] = retry_of
                 start = time.time()
                 journal.write("started", load_id=load_id, t_start=start, **identity)
                 try:
@@ -341,6 +345,7 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
                                     "output": reply[:1500], "ttft_s": rec.get("ttft_s"),
                                     "prompt_tokens": rec.get("prompt_tokens"), "completion_tokens": rec.get("completion_tokens")})
                 finish(rec, identity)
+                retry_of = identity["request_id"] if retry_timeouts and retryable(rec) else None
                 if not rec["ok"]:
                     failure_streaks[i] += 1
                     if min(failure_streaks) >= 3:
@@ -467,7 +472,8 @@ async def main_async(a):
     slo = spec["slo"]
     run = run_record(a.profile, {k: v for k, v in slo.items() if k.startswith("llm_")},
                      {"concurrency": a.concurrency, "duration_s": a.duration, "warmup_cap_s": a.warmup,
-                      "warmup_turns": a.warmup_turns, "grace_s": a.grace, "stop_on_slo": a.stop_on_slo})
+                      "warmup_turns": a.warmup_turns, "grace_s": a.grace, "stop_on_slo": a.stop_on_slo,
+                      "retry_timeouts": a.retry_timeouts})
     target = targets["models"][a.target]
     prof = dict(targets["profiles"][a.profile])
     for k in ("system_prompt_tokens", "turn_new_input_tokens", "turn_output_tokens", "compact_at_tokens"):
@@ -522,7 +528,7 @@ async def main_async(a):
             print(f"\n=== {a.profile}:{a.target}  concurrency={c}  warmup={a.warmup}s  window={a.duration}s ===")
             lv = await run_level(target, prof, c, a.warmup, a.duration, a.think_time, tf, system_text,
                                  prof["system_prompt_tokens"], force_len, extra_body, gpu, a.seed + c, a.grace,
-                                 slo=slo, warmup_turns=a.warmup_turns, journal=journal,
+                                 slo=slo, warmup_turns=a.warmup_turns, journal=journal, retry_timeouts=a.retry_timeouts,
                                  load_id=f"{run['id']}/{len(levels)}")
             levels.append(lv)
             print(f"  warm-up {lv['warmup_s_used']:.0f}s ({'ok' if lv['warmup_turns_reached'] else 'CAPPED before every student finished its warm-up turns'}), "
@@ -566,6 +572,7 @@ def main():
     ap.add_argument("--duration", type=float, default=300, help="measured seconds per level")
     ap.add_argument("--warmup", type=float, default=1200, help="max unmeasured seconds per level (safety cap)")
     ap.add_argument("--warmup-turns", type=int, default=2, help="turns every student completes before measuring")
+    ap.add_argument("--retry-timeouts", action="store_true", help="retry each timed-out turn once and count both attempts")
     ap.add_argument("--grace", type=float, default=180, help="seconds to let in-flight turns finish")
     ap.add_argument("--think-time", type=float, default=None, help="mean seconds a student pauses between turns (default: the profile's think_time_s, else 0)")
     ap.add_argument("--gpus", default=None, help="GPU indices to sample, e.g. 0 or 1,2")

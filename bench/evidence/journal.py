@@ -14,9 +14,14 @@ def outcome(record):
     return {"request_timeout": "timeout", "drain_timeout": "cancelled"}.get(record.get("error"), "failed")
 
 
+def retryable(record):
+    """Only a timed-out attempt with no prior retry can be repeated."""
+    return outcome(record) == "timeout" and not record.get("retry_of")
+
+
 def request(record):
     return {**{k: record[k] for k in FIELDS if k in record},
-            "request_id": record["request_id"], "outcome": outcome(record)}
+            "request_id": record["request_id"], "outcome": outcome(record), "retry_eligible": retryable(record)}
 
 
 class Journal:
@@ -45,6 +50,9 @@ def reconcile(path):
             if row["phase"] == "started":
                 if key in attempts:
                     raise ValueError("duplicate request start")
+                parent = row.get("retry_of")
+                if parent and (parent not in attempts or attempts[parent]["outcome"] in {"unfinished", "completed"}):
+                    raise ValueError("retry must follow a failed attempt")
                 attempts[key] = dict(row, outcome="unfinished")
             elif key not in attempts or attempts[key]["outcome"] != "unfinished":
                 raise ValueError("unmatched request finish")

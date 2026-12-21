@@ -48,3 +48,6 @@ class EvidenceTests(unittest.TestCase):
             rows = reconcile(path)
             self.assertEqual([r["outcome"] for r in rows], ["timeout", "unfinished"])
             self.assertEqual(rows[1]["retry_of"], "1")
+            self.assertTrue(rows[0]["retry_eligible"])
+            self.assertFalse(request(dict(request_id="2", retry_of="1", ok=False,
+                                          error="request_timeout"))["retry_eligible"])
