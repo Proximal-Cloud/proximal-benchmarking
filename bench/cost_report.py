@@ -26,6 +26,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import load_yaml, machine_price  # noqa: E402
+from reporting.decision import decision_text, session_point
+from reporting.protocol import protocol
 from html_report import render  # noqa: E402
 
 
@@ -43,15 +45,6 @@ def first(R: Path, *names):
         if d:
             return d
     return None
-
-
-def session_point(res, slo):
-    criteria = {k: v for k, v in slo.items() if k.startswith("llm_")}
-    if res.get("run", {}).get("criteria") != criteria:
-        return None, False
-    good = [lv for lv in res["levels"] if lv.get("measurement", {}).get("status") == "qualified"
-            and lv.get("output_tok_per_s", 0) > 0]
-    return (max(good, key=lambda lv: lv["output_tok_per_s"]), True) if good else (None, False)
 
 
 def public_point(res, slo):
@@ -130,6 +123,7 @@ def main():
     rows, notes, units, glance, public = [], [], [], [], []
     raw = {"sessions": []}
     evidence = []
+    protocols = {}
     trials = {}
     trail = R / "trials.tsv"
     if trail.is_file():
@@ -151,6 +145,8 @@ def main():
     def collect(result):
         if result:
             run = result.get("run", {})
+            key = "/".join(str(result.get(k, "")) for k in ("bench", "target_name", "mode", "dataset"))
+            protocols[key] = protocol(result)
             for row in result.get("measurements", []):
                 evidence.append({"run_id": run["id"], "workload": run["workload"],
                                  "target": result.get("target_name", result["bench"]), **row})
@@ -162,6 +158,10 @@ def main():
                       "market": market, "note": note})
 
     def add(line, model, measured, throughput, gpu_s, api_usd_day=None, slo_ok=True, kind="speech", extra=None):
+        extra = extra or {}
+        if extra.get("input_origin") in ("synthetic", "placeholder"):
+            notes.append(f"{line} used fallback inputs. Excluded from the deployment cost.")
+            slo_ok = None
         c_day = None if gpu_s is None else gpu_s * usd_per_gpu_s
         rows.append({"line": line, "kind": kind, "model": model, "measured": measured, "throughput": throughput,
                      "gpu_s_per_student_day": gpu_s, "usd_day_compute": c_day,
@@ -180,7 +180,7 @@ def main():
              60 / best["rtfx"], mref.get("asr_usd_per_min"))
         add("1. ASR (10 min)", "Indic-Transcribe-core", f"batch {best['batch_size']}, {asr['backend']}",
             f"RTFx {best['rtfx']:.0f}", day["asr_minutes"] * 60 / best["rtfx"], asr_api, ok,
-            extra={"latency_p95_s": asr["latency_batch1_s"].get("p95"), "wer": asr.get("wer"),
+            extra={"throughput_value": best["rtfx"], "input_origin": asr.get("input_origin"), "latency_p95_s": asr["latency_batch1_s"].get("p95"), "wer": asr.get("wer"),
                    "checks": [chk(f"p95 latency, ~{asr.get('utterance_s', 20):.0f} s utterance",
                                   asr["latency_batch1_s"].get("p95"), slo["asr_latency_p95_s"], "s")]})
     else:
@@ -201,7 +201,7 @@ def main():
              1e6 / cps / pick["audio_s_per_s"], mref.get("tts_usd_per_m_chars"))
         add("2. TTS (10 min)", "Indic-Speak (LM on vLLM)", f"{pick['concurrency']} streams",
             f"{pick['audio_s_per_s']:.0f} s audio / GPU-s", day["tts_minutes"] * 60 / pick["audio_s_per_s"], tts_api, None,
-            extra={"stream_speed_p5_x": pick["stream_speed_x_realtime"].get("p5"),
+            extra={"throughput_value": pick["audio_s_per_s"], "stream_speed_p5_x": pick["stream_speed_x_realtime"].get("p5"),
                    "share_hit_max_tokens": pick.get("share_hit_max_tokens"),
                    "checks": [chk("slowest 5% of streams vs playback speed", pick["stream_speed_x_realtime"].get("p5"),
                                   margin, "× real time", "min")]})
@@ -215,7 +215,7 @@ def main():
              1e6 / cps / tts_h["rtfx_single_stream"], mref.get("tts_usd_per_m_chars"))
         add("2. TTS (10 min)", "Indic-Speak (transformers)", "single stream, end to end",
             f"RTFx {tts_h['rtfx_single_stream']:.1f}", day["tts_minutes"] * 60 / tts_h["rtfx_single_stream"], tts_api,
-            tts_h["rtfx_single_stream"] >= slo["tts_realtime_margin"])
+            tts_h["rtfx_single_stream"] >= slo["tts_realtime_margin"], extra={"throughput_value": tts_h["rtfx_single_stream"]})
         notes.append("TTS uses the measured single-stream waveform rate. Batched token rates are listed separately.")
     else:
         add("2. TTS (10 min)", "Indic-Speak", "not run yet", "-", None, tts_api, None)
@@ -233,7 +233,7 @@ def main():
              1000 / pick["pages_per_s"], mref.get("ocr_usd_per_1k_pages"))
         add("3. OCR (10 pages)", "IndicOCR", f"{pick['workers']} model cop{'y' if pick['workers'] == 1 else 'ies'}",
             f"{pick['pages_per_s']:.2f} pages/s", day["ocr_pages"] / pick["pages_per_s"], ocr_api, bool(good),
-            extra={"latency_p95_s": pick["latency_s"].get("p95"),
+            extra={"throughput_value": pick["pages_per_s"], "input_origin": ocr.get("input_origin"), "latency_p95_s": pick["latency_s"].get("p95"),
                    "checks": [chk("p95 page latency", pick["latency_s"].get("p95"), slo["ocr_page_latency_p95_s"], "s")]})
         if ocr.get("n_inputs", 99) < 50:
             notes.append(f"OCR ran on only {ocr.get('n_inputs')} distinct pages; add more to {'$INPUTS/pages'} for a steadier number.")
@@ -258,6 +258,8 @@ def main():
             api_day = (llm_day["cached_input_tokens"] * pr.get("usd_per_m_cached", pr["usd_per_m_input"])
                        + llm_day["uncached_input_tokens"] * pr["usd_per_m_input"] + out_day * pr["usd_per_m_output"]) / 1e6
         collect(res)
+        if res:
+            notes.extend(decision_text(res, price))
         lv, ok = session_point(res, slo) if res and res.get("levels") else (None, None)
         if lv is None:
             reason = "no qualified measurement" if res else "not run yet"
@@ -292,7 +294,7 @@ def main():
                      (1 - share) * gpu_s_turn / mix["completion_tokens"] * 1e6, mref.get("llm_usd_per_m_output"), "approximate split")
             add(line, label, f"Socratic, {lv['concurrency']} {plural} x {gpus} GPU", f"{lv['output_tok_per_s']:.0f} out tok/s",
                 gpu_s, api_day, ok, kind="llm",
-                extra={"target": tname, "ttft_p95_s": lv["ttft_s"].get("p95"), "tpot_p95_ms": lv["tpot_ms"].get("p95"),
+                extra={"target": tname, "load_id": lv.get("load_id"), "throughput_value": lv["output_tok_per_s"], "ttft_p95_s": lv["ttft_s"].get("p95"), "tpot_p95_ms": lv["tpot_ms"].get("p95"),
                        "checks": [chk("wait for first token, p95", lv["ttft_s"].get("p95"), slo["llm_ttft_p95_s"], "s"),
                                   chk("time per output token, p95", lv["tpot_ms"].get("p95"), slo["llm_tpot_p95_ms"], "ms")],
                        "cache_hit_rate": lv.get("cache_hit_rate_usage") or lv.get("cache_hit_rate_metrics"),
@@ -410,7 +412,7 @@ def main():
     html_path.write_text(page, encoding="utf-8")
     out = Path(a.out or R / "report.md")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (R / "report.json").write_text(json.dumps({"trials": trials, "evidence": evidence, "pricing": pricing, "lines": rows, "units": units, "llm_comparison": glance,
+    (R / "report.json").write_text(json.dumps({"schema_version": 2, "protocols": protocols, "gpu_seconds_per_day": pure_day * 3600 / price if price else sum(r["gpu_s_per_student_day"] for r in chosen), "trials": trials, "evidence": evidence, "pricing": pricing, "lines": rows, "units": units, "llm_comparison": glance,
                                                "total_usd_month_pure_compute": pure_day * dpm, "total_usd_month_at_util": total,
                                                "missing": missing, "notes": notes, "spec": spec}, indent=2, default=str),
                                    encoding="utf-8")

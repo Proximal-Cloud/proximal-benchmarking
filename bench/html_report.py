@@ -382,7 +382,7 @@ def render(ctx: dict) -> str:
     out.append(f"<li><b>Price of one GPU-second</b> = {P} per GPU-hour ÷ 3,600 = "
                f'<span class="price-s">${price / 3600:.6f}</span>. (From {e(pricing["source"])}; try other prices at the top.)</li>')
     out.append("<li><b>GPU-seconds per unit</b> = units ÷ measured throughput, × the number of GPUs the model occupies. "
-               "Throughput is measured at the operating point: the highest load that still met the latency targets.</li>")
+               "Throughput is measured at the operating point: the selected load for each workload.</li>")
     out.append("<li><b>$ per unit</b> = GPU-seconds per unit × price of one GPU-second. This assumes the GPU is never idle.</li>")
     out.append("<li><b>$ per student-day</b> = Σ (daily volume × $ per unit) ÷ utilization. Utilization is the share of the "
                "day the GPU does useful work.</li>")
@@ -439,8 +439,8 @@ def render(ctx: dict) -> str:
     out.append(f'<div id="chart">{bar_chart(items, target)}</div>')
 
     out.append("<h2>Operating points</h2>")
-    out.append('<p class="small muted">The load level each cost is based on: the highest that met every latency target, '
-               "or, if none did, the one closest to them. Targets are in <code>slo</code> in spec.yaml.</p>")
+    out.append('<p class="small muted">Tutor cost uses the highest qualified aggregate output rate. '
+               "Rows outside the total are shown for diagnosis. Targets are in <code>slo</code> in spec.yaml.</p>")
     trs = []
     for r in rows:
         checks = r.get("checks") or []
