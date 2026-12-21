@@ -21,7 +21,7 @@ from common import (
     summarize,
     write_result,
 )
-from tts_workload import Prompt, playback, speech_onset, workload
+from workloads.tts.inputs import Prompt, playback, speech_onset, workload
 
 SAMPLE_RATE = 24_000
 TOKENS_PER_FRAME = 7

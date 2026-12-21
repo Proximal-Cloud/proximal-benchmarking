@@ -11,7 +11,7 @@ from pathlib import Path
 from asr_bench import norm_words
 from common import edit_distance
 from ocr_workers import use_checkpoint_decoder
-from ocr_workload import IMG_EXT, normalized
+from workloads.ocr.inputs import IMG_EXT, normalized
 
 OCR_MAX_NEW_TOKENS = 128
 OCR_CROP_BATCH_SIZE = 8

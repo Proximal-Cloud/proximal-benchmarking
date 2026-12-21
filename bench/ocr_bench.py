@@ -20,7 +20,7 @@ from common import (
     write_result,
 )
 from ocr_workers import run_level
-from ocr_workload import load_pages, markdown_artifacts, text_score
+from workloads.ocr.inputs import load_pages, markdown_artifacts, text_score
 
 
 def coverage(jobs, records):

@@ -13,7 +13,7 @@ from itertools import product
 import aiohttp
 
 from common import load_yaml, measurement, run_record, summarize
-from context_inputs import ShareGPT, fingerprint, retrieval_cases
+from workloads.llm.context_inputs import ShareGPT, fingerprint, retrieval_cases
 from device_journal import DeviceJournal
 from llm_stream import Endpoint, burst
 from llm_evidence import RunEvidence, SweepBudget, decode_peak, joint_latency, save_json, verdict

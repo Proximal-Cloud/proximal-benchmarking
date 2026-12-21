@@ -8,7 +8,7 @@ from itertools import zip_longest
 from pathlib import Path
 
 from common import file_sha256
-from tts_workload import identity
+from workloads.tts.inputs import identity
 
 REVISION = "c68a26f375d4b2ef310017310ef81405ca7695b0"
 VOICES = {"hi": "Amit", "en": "Kavya", "kn": "Deepika"}

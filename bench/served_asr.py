@@ -19,7 +19,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 from workloads.asr.scoring import served_pass
-from asr_batch import SpeechBatcher
+from workloads.asr.batch import SpeechBatcher
 from asr_bench import Backend, norm_words
 from common import (
     GpuSampler,
