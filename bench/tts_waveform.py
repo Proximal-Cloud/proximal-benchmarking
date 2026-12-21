@@ -7,14 +7,14 @@ import math
 import random
 import sys
 import time
-import uuid
+from workloads.tts.scoring import meets_speed, usable
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from pathlib import Path
 
 from common import (
-    GpuSampler,
+    GpuSampler, run_record,
     file_sha256,
     load_yaml,
     resolve_model_dir,
@@ -286,12 +286,7 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
             row["scheduled_audible_start_s"] = (
                 audible + delay if audible is not None else None
             )
-            row["usable"] = (
-                not row.get("error")
-                and audible is not None
-                and audible + delay <= args.audible_budget_s
-                and row["stall_s"] <= args.stall_budget_s
-            )
+            row["usable"] = usable(row, args.audible_budget_s, args.stall_budget_s)
             row.update(index=i, users=users, **vars(p))
             rows.append(row)
             with (args.out / "requests.jsonl").open("a") as f:
@@ -301,10 +296,6 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
     await asyncio.gather(*(worker() for _ in range(users)))
     wall = time.perf_counter() - start
     ok = [r for r in rows if "error" not in r]
-
-    def meets_speed(row):
-        speed = row["after_start_speed"]
-        return (speed if speed is not None else row["speed"]) >= margin
 
     level = {
         "timed_start_unix": wall_start,
@@ -325,8 +316,8 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
         ),
         "audio_s_per_s": sum(r["audio_s"] for r in ok) / wall,
         "within_margin": sum(r["speed"] >= margin for r in ok),
-        "service_target_met": sum(meets_speed(r) and r["stall_s"] == 0 for r in ok),
-        "live_passed": sum(r["usable"] and meets_speed(r) for r in ok),
+        "service_target_met": sum(meets_speed(r, margin) and r["stall_s"] == 0 for r in ok),
+        "live_passed": sum(r["usable"] and meets_speed(r, margin) for r in ok),
         "after_start_speed": summarize(
             r["after_start_speed"] for r in ok if r["after_start_speed"] is not None
         ),
@@ -377,8 +368,11 @@ async def run(args):
                 if args.engine == "hf"
                 else VLLM(model, args, session, executor)
             )
+            run = run_record("live TTS", {"margin": margin, "audible_budget_s": args.audible_budget_s,
+                                          "stall_budget_s": args.stall_budget_s},
+                             {"users": args.users, "repeats": args.repeats})
             report = {
-                "run_id": str(uuid.uuid4()),
+                "bench": "tts_waveform", "run": run, "run_id": run["id"], "input_origin": "text_manifest",
                 "workload_sha256": file_sha256(manifest),
                 "arrival_pattern": args.arrival_pattern
                 if args.arrival_rate

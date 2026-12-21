@@ -32,7 +32,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GpuSampler, measurement, run_record, load_yaml, edit_distance, summarize, write_result, resolve_model_dir  # noqa: E402
+from common import file_sha256, GpuSampler, measurement, run_record, load_yaml, edit_distance, summarize, write_result, resolve_model_dir  # noqa: E402
 
 
 def read_inputs(a):
@@ -265,6 +265,8 @@ def main():
         gpu.stop()
 
     write_result(a.out, {
+        "manifest_sha256": file_sha256(a.manifest) if a.manifest else None,
+        "input_origin": "synthetic" if "tts_wavs" in str(a.manifest) else "audio",
         "bench": "asr", "run": run, "measurements": measurements, "backend": a.backend, "device": device, "model_dir": be.model_dir, "load_s": load_s,
         "utterance_s": a.utt_seconds, "latency_batch1_s": latency,
         "latency_samples_by_language": dict(Counter(u["lang"] for u in latency_inputs)),

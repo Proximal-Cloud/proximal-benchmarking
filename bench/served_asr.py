@@ -18,6 +18,7 @@ from pathlib import Path
 
 import aiohttp
 from aiohttp import web
+from workloads.asr.scoring import served_pass
 from asr_batch import SpeechBatcher
 from asr_bench import Backend, norm_words
 from common import (
@@ -196,7 +197,7 @@ async def measure(client, url, cohort, users, limit, out):
         key: summarize(row[key] for row in ok)
         for key in ("e2e_s", "queue_s", "service_s")
     }
-    return {
+    level = {
         "users": users,
         "sent": len(rows),
         "completed": len(ok),
@@ -209,8 +210,9 @@ async def measure(client, url, cohort, users, limit, out):
         / wall,
         "quality": quality(ok, cohort),
         "requests_by_batch_size": dict(Counter(row["batch_size"] for row in ok)),
-        "latency_pass": len(ok) == len(rows) and timings["e2e_s"]["p95"] <= limit,
     }
+    level["latency_pass"] = served_pass(level, limit)
+    return level
 
 
 async def sweep(args, service, cohort, golden, report, sampler):
@@ -317,7 +319,7 @@ def main():
     (golden,) = backend.transcribe([str(cohort[0].path)], cohort[0].language, 1)
     limit = load_yaml("spec.yaml")["slo"]["asr_latency_p95_s"]
     report = {
-        "bench": "served_asr",
+        "bench": "served_asr", "input_origin": "synthetic" if "tts_wavs" in str(args.manifest) else "manifest",
         "run": run_record("served ASR", {"p95_s": limit}, {"requests": args.requests}),
         "limit_s": limit,
         "model": model,

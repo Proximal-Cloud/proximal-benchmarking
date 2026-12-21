@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence.records import digest
 from common import GpuSampler, measurement, run_record, load_yaml, summarize, write_result, resolve_model_dir  # noqa: E402
 
 from tts_texts import SAMPLES  # noqa: E402  default sentences; --texts replaces them
@@ -288,7 +289,7 @@ def main():
                                             checks={"all_completed": not lv["errors"],
                                                     "estimated_realtime": p5 >= margin if p5 is not None else None},
                                             stop_reason="duration_elapsed"))
-    write_result(a.out or f"results/tts_{a.mode}.json", {"bench": "tts", "run": run,
+    write_result(a.out or f"results/tts_{a.mode}.json", {"bench": "tts", "run": run, "input_origin": "text", "workload_sha256": digest(texts),
                                                         "measurements": measurements, **res})
 
 
