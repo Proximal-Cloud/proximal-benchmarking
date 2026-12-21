@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class DocumentationTests(unittest.TestCase):
     def test_navigation(self):
         for name in ("README.md", "docs/README.md", "docs/methods.md",
-                     "docs/guides/web.md", "docs/guides/comparisons.md"):
+                     "docs/guides/report.md", "docs/guides/web.md", "docs/guides/comparisons.md"):
             page = ROOT / name
             for link in re.findall(r"\]\(([^)]+)\)", page.read_text()):
                 if "://" in link:

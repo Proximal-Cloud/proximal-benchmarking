@@ -22,6 +22,28 @@ For a complete replay of the Intel sweep, add `--ledger docs/benchmark-reports/i
 This lists all faults for the selected workloads separately from the completed loads.
 Only supply a ledger for the same study.
 
+## Repeat the B70 tutoring study
+
+The [Intel trial ledger](benchmark-reports/intel-serving.csv) covers completed and interrupted trials.
+For the December 15 archive, point this command at the directory that contains the `trial-NNN-llm` directories.
+Use the original tree or the extracted audit.
+The example uses a hypothetical GPU price.
+
+```sh
+python scripts/replay_intel.py "$TRIAL_ROOT" --out results/b70-replay --usd-per-gpu-hour 0.23
+```
+
+| Per-token limit | Passing loads out of 61 | Passing loads where a client missed every turn |
+| --- | ---: | ---: |
+| 60 ms | 51 | 9 |
+| 80 ms | 58 | 0 |
+
+Both calculations include the same 20,600 issued turns.
+Trials 2 and 8 remain in the fault list.
+In trial 115 at 23 clients, 2,419 of 2,530 turns passed at 60 ms.
+One client passed zero of 110 turns.
+Use this observation to review the service target before buying capacity.
+
 ## Read the evidence
 
 Each new trial records its policy and stop condition.
