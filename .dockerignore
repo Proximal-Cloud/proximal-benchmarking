@@ -1,11 +1,13 @@
 # Only the app, benchmark clients, shipped configuration and demo assets.
 **
 !requirements-app.txt
+!requirements-atif.txt
 !app/*.py
 !bench/*.py
 !bench/core/*.py
 !bench/datasets/*.py
 !bench/evidence/*.py
+!bench/evidence/atif/*.py
 !bench/execution/*.py
 !bench/reporting/*.py
 !bench/workloads/*.py

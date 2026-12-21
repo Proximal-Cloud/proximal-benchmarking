@@ -10,7 +10,7 @@ from bench.core.config import ROOT, load_yaml
 def command_modules():
     for source in sorted((ROOT / "bench").rglob("*.py")):
         if 'if __name__ == "__main__"' in source.read_text(encoding="utf-8"):
-            yield ".".join(source.relative_to(ROOT).with_suffix("").parts)
+            yield ".".join(source.relative_to(ROOT).with_suffix("").parts).removesuffix(".__main__")
 
 
 class PackageTests(unittest.TestCase):

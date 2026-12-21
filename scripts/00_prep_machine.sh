@@ -77,7 +77,7 @@ fi
 
 echo "== Benchmark client env ($VENVS/bench)"
 uv venv -q --python 3.12 "$VENVS/bench" 2>/dev/null || true
-VIRTUAL_ENV="$VENVS/bench" uv pip install -q aiohttp pyyaml numpy pillow huggingface_hub
+VIRTUAL_ENV="$VENVS/bench" uv pip install -q -r requirements-atif.txt aiohttp pyyaml numpy pillow huggingface_hub
 
 runtime=venv
 if [ "${USE_DOCKER:-0}" = "1" ]; then

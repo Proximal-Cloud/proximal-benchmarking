@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends bash curl git c
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /app
-COPY requirements-app.txt ./
+COPY requirements-app.txt requirements-atif.txt ./
 RUN uv pip install --system --no-cache -r requirements-app.txt
 COPY app/ app/
 COPY bench/ bench/

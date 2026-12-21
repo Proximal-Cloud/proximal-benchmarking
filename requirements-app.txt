@@ -1,4 +1,5 @@
 # The benchmark web app (app/). The GPU benchmarks keep their own environments under $VENVS.
+-r requirements-atif.txt
 fastapi>=0.115
 uvicorn>=0.30
 pyyaml>=6
