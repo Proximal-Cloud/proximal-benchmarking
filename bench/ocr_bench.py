@@ -35,7 +35,6 @@ def coverage(jobs, records):
         {
             "language": lang,
             "source": source,
-        "input_origin": "placeholder" if any(Path(page.path).name.startswith("synthetic_") for page in pages) else source,
             **{key: c[key] for key in ("planned", "issued", "completed")},
         }
         for (lang, source), c in sorted(groups.items())
@@ -158,6 +157,7 @@ def main():
         "n_inputs": len(pages),
         "workload_sha256": digest,
         "source": source,
+        "input_origin": "placeholder" if any(Path(page.path).name.startswith("synthetic_") for page in pages) else source,
         "manifest": manifest,
         "profile_stages": a.profile_stages,
         "decoder": "checkpoint" if a.checkpoint_decoder else "processor",
