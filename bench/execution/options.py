@@ -1,12 +1,10 @@
 """Load levels and exposure for both shell and plan runs."""
 import re
 import sys
-from pathlib import Path
 
-import yaml
+from bench.core.config import load_yaml
 
-CONFIG = Path(__file__).resolve().parents[2] / "config" / "llm_targets.yaml"
-_PUBLIC = yaml.safe_load(CONFIG.read_text())["standard_bench"]["concurrency"]
+_PUBLIC = load_yaml("llm_targets.yaml")["standard_bench"]["concurrency"]
 LEVELS = {
     "quick": {"socratic": [2, 8], "chatbot_sharegpt": [2, 8], "tts": [1, 8, 32], "ocr": [1, 4]},
     "full": {"socratic": [2, 4, 8, 16], "chatbot_sharegpt": _PUBLIC, "tts": [1, 4, 8, 16, 32, 64], "ocr": [1, 2, 4, 8]},

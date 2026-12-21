@@ -1,7 +1,7 @@
 """Project native media results without equating offline speed and live service."""
-from evidence.records import digest
-from workloads.asr.scoring import served_pass
-from workloads.ocr.scoring import checks
+from bench.evidence.records import digest
+from bench.workloads.asr.scoring import served_pass
+from bench.workloads.ocr.scoring import checks
 
 
 def media_rows(data):

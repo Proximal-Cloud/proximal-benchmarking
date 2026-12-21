@@ -5,8 +5,18 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from tts_bench import load_texts
-from tts_texts import SAMPLES
+from bench.workloads.tts.texts import SAMPLES
+
+
+def load_texts(path: str | None):
+    if not path:
+        return SAMPLES
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            lang, spk, text = line.split("\t", 2)
+            rows.append((lang, spk, text))
+    return rows
 
 
 @dataclass(frozen=True)

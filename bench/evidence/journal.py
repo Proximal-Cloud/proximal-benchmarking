@@ -1,8 +1,13 @@
 """Append-only attempt log with no prompts, responses or error text."""
 import json
+import time
 from pathlib import Path
 
-from llm_evidence import event
+
+def event(file, **fields):
+    file.write(json.dumps({"time": time.time(), **fields}) + "\n")
+    file.flush()
+
 
 FIELDS = ("session", "attempt", "retry_of", "t_start", "t_end", "ttft_s", "tpot_ms",
           "prompt_tokens", "completion_tokens", "cached_tokens", "compacted", "max_chunk_gap_s")

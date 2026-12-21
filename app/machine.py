@@ -6,7 +6,7 @@ its name, so a card we haven't seen still lands in a tier. The name is only a
 fallback when the capability can't be read.
 
 NVIDIA (CUDA, nvidia-smi) and Intel (XPU, xpu-smi) machines are both recognised. Which
-one a machine is comes from bench/common.py, the same check the benchmark scripts use.
+one a machine is comes from bench/core/hardware.py, the same check the benchmark scripts use.
 The tiers are defined for CUDA GPUs, so an Intel GPU is tier 0 (any GPU) for now."""
 from __future__ import annotations
 
@@ -17,9 +17,10 @@ import re
 import shutil
 import subprocess
 
+from bench.core import hardware
+from bench.workloads.ocr.inputs import IMG_EXT as PAGE_EXT
+
 from . import config, registry
-import common  # noqa: E402  (bench/common.py: importing config puts bench/ on sys.path)
-from ocr_workload import IMG_EXT as PAGE_EXT  # noqa: E402  page types the OCR benchmark reads
 
 TIERS = {
     0: "Tier 0: any GPU",
@@ -75,13 +76,7 @@ def _run_command(cmd, timeout=15):
 
 
 def gpu_backend() -> str:
-    """Which GPU stack this machine has: "cuda" (NVIDIA), "xpu" (Intel) or "none".
-    Uses bench/common.py's detection when it has one, so the app and the benchmark scripts
-    agree (GPU_BACKEND from scripts/env.sh overrides it there)."""
-    detect = getattr(common, "gpu_backend", None)
-    if detect:
-        return detect()
-    return "cuda" if shutil.which("nvidia-smi") else "none"
+    return hardware.gpu_backend()
 
 
 def detect_gpus() -> list[dict]:
@@ -137,11 +132,10 @@ def _nvidia_gpus() -> list[dict]:
 
 
 def _intel_gpus() -> list[dict]:
-    """Intel XPU GPUs from xpu-smi, through bench/common.py's xpu_device_lines(), whose lines
+    """Intel XPU GPUs from xpu-smi, through bench/core/hardware.py's xpu_device_lines(), whose lines
     are 'id, name, memory, driver'. Memory in use, utilization and a tier above 0 are not reported."""
-    device_lines = getattr(common, "xpu_device_lines", None)
     found = []
-    for line in (device_lines() if device_lines else []):
+    for line in hardware.xpu_device_lines():
         p = [x.strip() for x in line.split(",")]
         if len(p) < 4:
             continue

@@ -1,12 +1,11 @@
 """Construct exact-length, private ShareGPT histories and deterministic retrieval probes."""
 
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 import hashlib
 import json
 import random
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
-
 
 Tokenize = Callable[[str], Awaitable[list[int]]]
 DISTINCT_PREFIX_TOKENS = 32

@@ -1,6 +1,6 @@
 """Derive comparable operating points without changing saved measurements."""
-from evidence.records import digest
-from workloads.llm.scoring import rescore
+from bench.evidence.records import digest
+from bench.workloads.llm.scoring import rescore
 
 SCORER_VERSION = 1
 

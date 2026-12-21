@@ -11,8 +11,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bench"))
-import tutor_judge  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from bench.workloads.llm import judge as tutor_judge
 
 RUBRIC = {"scale": {"min": 1, "max": 5}, "criteria": [{"key": "correct", "description": "x"}, {"key": "guides", "description": "y"}]}
 
@@ -73,7 +73,7 @@ class JudgeTests(unittest.TestCase):
                                         for i in ("c001", "c002", "c003")))
                 out = Path(tmp) / "tutor_judge_demo.json"
                 env = {**os.environ, "JUDGE_BASE_URL": url, "JUDGE_MODEL": "judge"}
-                done = subprocess.run([sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo", "--tutor-base-url", url,
+                done = subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo", "--tutor-base-url", url,
                                        "--tutor-model", "tutor", "--conversations", str(conv), "--out", str(out)],
                                       env=env, capture_output=True, text=True, timeout=120)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -83,7 +83,7 @@ class JudgeTests(unittest.TestCase):
                 self.assertEqual(len(d["samples"]), 2)
                 self.assertTrue(d["rubric"]["draft"])
                 saved = Path(tmp) / "replies.json"
-                args = [sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo",
+                args = [sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo",
                         "--conversations", str(conv)]
                 subprocess.run(args + ["--tutor-base-url", url, "--tutor-model", "tutor",
                                "--save-replies", str(saved), "--out", str(Path(tmp)/"first.json")],
@@ -97,7 +97,7 @@ class JudgeTests(unittest.TestCase):
                 self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(result["samples"], [])
                 env.pop("JUDGE_MODEL")
-                missing = subprocess.run([sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo", "--tutor-base-url", url,
+                missing = subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo", "--tutor-base-url", url,
                                           "--tutor-model", "tutor", "--conversations", str(conv), "--out", str(out)],
                                          env=env, capture_output=True, text=True, timeout=60)
                 self.assertNotEqual(missing.returncode, 0)

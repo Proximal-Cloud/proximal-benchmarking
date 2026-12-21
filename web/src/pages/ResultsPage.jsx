@@ -148,7 +148,7 @@ export default function ResultsPage() {
   const dpm = s.days_per_month;
   const target = s.target_usd_per_student_month;
   const perGpuS = p == null ? null : p / 3600;
-  // The saved total already follows bench/cost_report.py: a speech row counts only when slo_met is true.
+  // The saved total already follows bench/reporting/cost.py: a speech row counts only when slo_met is true.
   const month = monthlyTotal(s, p, u);
   const pure = pureMonth(s, p);
   const day = month == null || !dpm ? null : month / dpm;
@@ -287,7 +287,7 @@ export default function ResultsPage() {
               </tr>
             ))}
             {["TTS", "Socratic tutor"].filter((w) => !Object.values(s.quality).some((q) => q.workload === w)).map((w) => (
-              <tr key={w} className="muted"><td>{w}</td><td colSpan={4}>Not scored in this run{w === "TTS" ? " (bench/tts_intelligibility.py)" : " (tick \"Judge the tutor's replies\" on the Run page)"}</td></tr>
+              <tr key={w} className="muted"><td>{w}</td><td colSpan={4}>Not scored in this run{w === "TTS" ? " (run python -m bench.workloads.tts.intelligibility)" : " (tick \"Judge the tutor's replies\" on the Run page)"}</td></tr>
             ))}
             <tr className="muted"><td>Chatbot</td><td colSpan={4}>No quality measure yet (roadmap 1.2)</td></tr>
           </tbody>

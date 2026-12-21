@@ -1,13 +1,14 @@
 """Render all public study formats from the same sanitized numeric rows."""
+import argparse
 import csv
 import json
+import math
 from html import escape
 from pathlib import Path
 
-from evidence.records import digest, save_json
-from reporting.decision import SCORER_VERSION, selections, tutor_rows
-from reporting.media import media_rows
-
+from bench.evidence.records import digest, save_json
+from bench.reporting.decision import SCORER_VERSION, selections, tutor_rows
+from bench.reporting.media import media_rows
 
 WORKLOADS = {"llm_sessions": "llm", "served_asr": "asr", "tts_waveform": "tts", "ocr": "ocr"}
 
@@ -124,3 +125,26 @@ def publish(study, output):
                 html.append(f'<details><summary>Clients for {escape(row["load_id"])}</summary><pre>{escape(details)}</pre></details>')
     (output/"report.md").write_text("\n".join(markdown))
     (output/"report.html").write_text("\n".join(html)+"</html>\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("results", nargs="+", type=Path)
+    parser.add_argument("--tpot-ms", type=float, help="override only the tutoring time per token")
+    parser.add_argument("--usd-per-gpu-hour", type=float)
+    parser.add_argument("--ledger", type=Path, help="list faults for these workloads from the matching trial CSV")
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    for value in (args.tpot_ms, args.usd_per_gpu_hour):
+        if value is not None and (not math.isfinite(value) or value < 0):
+            parser.error("specify finite nonnegative values")
+    try:
+        study = collect(args.results, args.usd_per_gpu_hour, args.tpot_ms, args.ledger)
+        publish(study, args.out)
+    except (ValueError, OSError, KeyError) as e:
+        parser.error(str(e))
+    print(args.out/"report.html")
+
+
+if __name__ == "__main__":
+    main()

@@ -58,7 +58,7 @@ VIRTUAL_ENV="$VENVS/tts" uv pip install "transformers>=5" accelerate snac $COMMO
 
 echo "== OCR env (runs the repo's own installer)"
 uv venv -q --python 3.11 "$VENVS/ocr" 2>/dev/null || true
-OCR_DIR=$("$VENVS/bench/bin/python" -c "import sys; sys.path.insert(0, 'bench'); from common import resolve_model_dir; print(resolve_model_dir('bodhan-ai/indic-ocr'))")
+OCR_DIR=$("$VENVS/bench/bin/python" -c "from bench.core.config import resolve_model_dir; print(resolve_model_dir('bodhan-ai/indic-ocr'))")
 ( source "$VENVS/ocr/bin/activate" && cd "$OCR_DIR" && ./install.sh )
 VIRTUAL_ENV="$VENVS/ocr" uv pip install pillow $COMMON
 

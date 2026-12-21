@@ -1,5 +1,5 @@
 """Keep comparison inputs separate from deployment settings and price scenarios."""
-from evidence.records import digest
+from bench.evidence.records import digest
 
 
 def protocol(data):

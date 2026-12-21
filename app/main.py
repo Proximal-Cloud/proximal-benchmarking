@@ -1,4 +1,4 @@
-"""Benchmark web app: a thin FastAPI service over bench/*.py (roadmap 1.1).
+"""Benchmark web app: a thin FastAPI service over the bench package (roadmap 1.1).
 
     source scripts/env.sh
     scripts/run_app.sh                 # http://<host>:8000
@@ -8,7 +8,6 @@ and serves the React UI from web/dist."""
 from __future__ import annotations
 
 import hmac
-import json
 import time
 import urllib.parse
 from contextlib import asynccontextmanager
@@ -18,8 +17,10 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, baselines, config, datasets, db, jobs, machine, plan as planmod, registry, results
-from common import load_yaml  # noqa: E402
+from bench.core.config import load_yaml
+
+from . import auth, baselines, config, datasets, db, jobs, machine, registry, results
+from . import plan as planmod
 
 WEB = config.ROOT / "web" / "dist"
 

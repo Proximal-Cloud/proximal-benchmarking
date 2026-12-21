@@ -40,11 +40,12 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from math import isclose
 from pathlib import Path
 
 import yaml
 
-from math import isclose
+from bench.evidence.records import load_json
 
 from . import baselines, config, jobs, machine, results
 from . import plan as planmod
@@ -119,7 +120,7 @@ def find_problems(state: str | None, summary: dict | None, baseline: dict | None
         problems.append("There is no cost report.")
         return problems
     for row in summary.get("lines") or []:
-        if row.get("measured") == "no qualified measurement":       # bench/cost_report.py: no load level met its targets
+        if row.get("measured") == "no qualified measurement":       # bench/reporting/cost.py: no load level met its targets
             problems.append(f"{row['line']} had no qualified measurement: no load level met its targets.")
     if summary.get("slo_missed"):
         problems.append("Missed latency target: " + ", ".join(summary["slo_missed"]) + ".")
@@ -225,7 +226,7 @@ def main(argv=None) -> int:
         shutil.rmtree(out, ignore_errors=True)
         return skipped(e.runs)
 
-    state = (results.load_json(out / "run.json") or {}).get("state")
+    state = (load_json(out / "run.json") or {}).get("state")
     summary = results.summary(out)
     baseline = baseline_for(plan, machine_key)
     problems = find_problems(state, summary, baseline, conf["max_cost_increase"])

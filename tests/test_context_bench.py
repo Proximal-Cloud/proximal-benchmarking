@@ -2,21 +2,21 @@
 
 import asyncio
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestServer
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from context_bench import summarize_burst
-from device_journal import DeviceJournal
-from llm_stream import Endpoint, burst
-from standard_bench import PublicLoadPolicy
-from llm_evidence import SweepBudget, decode_peak, public_outcomes, read_metrics
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.evidence.devices import DeviceJournal
+from bench.workloads.llm.context import summarize_burst
+from bench.workloads.llm.evidence import SweepBudget, decode_peak, public_outcomes, read_metrics
+from bench.workloads.llm.standard import PublicLoadPolicy
+from bench.workloads.llm.stream import Endpoint, burst
 
 SLO = {"llm_ttft_p95_s": 3, "llm_tpot_p95_ms": 100, "llm_min_joint_pass_fraction": 0.95}
 
@@ -34,7 +34,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_budget_uses_previous_level_and_remaining_wall_time(self):
         budget = SweepBudget(20, start=0)
-        with patch("llm_evidence.time.monotonic", return_value=11):
+        with patch("bench.workloads.llm.evidence.time.monotonic", return_value=11):
             self.assertTrue(budget.allows(4, "first level"))
             budget.completed(work=2, elapsed=6)
             self.assertTrue(budget.allows(3, "fits"))

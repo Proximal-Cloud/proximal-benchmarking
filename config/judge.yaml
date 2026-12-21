@@ -1,4 +1,4 @@
-# Tutor judge (roadmap 1.2): how bench/tutor_judge.py scores tutor replies.
+# Tutor judge (roadmap 1.2): how bench/workloads/llm/judge.py scores tutor replies.
 #
 # DRAFT. The rubric, the ~200 test conversations and the judge model are still to be
 # defined by the benchmarking team (docs/decisions.md, "Still open"). Everything here

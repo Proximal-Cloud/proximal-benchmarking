@@ -11,7 +11,7 @@ class AtifTests(unittest.TestCase):
         self.session = json.loads(Path(__file__).with_name("fixtures").joinpath("agent/session.json").read_text())
 
     def test_retry_and_helper(self):
-        from bench.export_atif import export
+        from bench.evidence.atif import export
 
         with tempfile.TemporaryDirectory() as tmp:
             output = export(self.session, Path(tmp) / "trace")
@@ -26,7 +26,7 @@ class AtifTests(unittest.TestCase):
             self.assertEqual(steps[0]["stop_reason"], "timed_out")
 
     def test_reject_untrusted_fields(self):
-        from bench.export_atif import events
+        from bench.evidence.atif import events
 
         for invalid in (dict(prompt="private"), dict(cache_read_tokens=101), dict(id="a"), dict(retry_of="missing")):
             call = dict(self.session["calls"][1], **invalid)

@@ -12,7 +12,7 @@ unset HF_HUB_OFFLINE
 PY="$VENVS/bench/bin/python"; [ -x "$PY" ] || PY="$VENVS/vllm/bin/python"
 
 # ---- models
-repos=$("$PY" -c "import sys; sys.path.insert(0, 'bench'); from common import load_yaml; print(' '.join(m['repo'] for m in load_yaml('llm_targets.yaml')['models'].values()))")
+repos=$("$PY" -c "from bench.core.config import load_yaml; print(' '.join(m['repo'] for m in load_yaml('llm_targets.yaml')['models'].values()))")
 repos="$repos bodhan-ai/indic-transcribe-core bodhan-ai/indic-speak hubertsiuzdak/snac_24khz bodhan-ai/indic-ocr"
 missing=()
 for r in $repos; do

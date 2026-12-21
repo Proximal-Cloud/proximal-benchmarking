@@ -1,7 +1,7 @@
 """Benchmark data page (roadmap 1.1): for each workload, the datasets, their
 source and licence, record counts and a few sample records.
 
-Reads what bench/prep_public_inputs.py wrote under $INPUTS. Some of these
+Reads what bench/datasets/public.py wrote under $INPUTS. Some of these
 datasets are research-only, so every route that uses this needs the
 `can_view_datasets` permission."""
 from __future__ import annotations
@@ -11,8 +11,10 @@ import random
 import re
 from pathlib import Path
 
+from bench.workloads.llm.conversation import TextFactory
+from bench.workloads.ocr.inputs import IMG_EXT as PAGE_EXT
+
 from . import config, registry
-from ocr_workload import IMG_EXT as PAGE_EXT  # noqa: E402  page types the OCR benchmark reads (bench/ is on sys.path via config)
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".ogg"}
@@ -113,12 +115,6 @@ def sharegpt() -> dict:
 
 def socratic() -> dict:
     """The synthetic Socratic tutor workload: its session profiles and a few generated prompts."""
-    import sys
-    sys.path.insert(0, str(config.ROOT / "bench"))
-    try:
-        from llm_sessions import TextFactory
-    except Exception as e:   # aiohttp missing in this environment
-        return {"available": False, "hint": f"Can't load bench/llm_sessions.py here ({type(e).__name__})."}
     profiles = registry.load_registry()["profiles"]
     tf = TextFactory(1.33)
     samples = [{"prompt": tf.text(random.Random(i), 120, f"c8s{i}-t1"),
@@ -132,9 +128,9 @@ def tts() -> dict:
     """The default TTS sentences: count, language, speaker and sample text.
 
     These are defaults. A CLI run can replace them with --texts. The list lives in
-    bench/tts_texts.py so this screen does not import the TTS model runtime.
+    bench/workloads/tts/texts.py so this screen does not import the TTS model runtime.
     """
-    from tts_texts import SAMPLES
+    from bench.workloads.tts.texts import SAMPLES
     by_lang, by_speaker = {}, {}
     for lang, speaker, _text in SAMPLES:
         by_lang[lang] = by_lang.get(lang, 0) + 1
@@ -153,13 +149,13 @@ def overview() -> dict:
         {"key": "asr", "label": "ASR", "kind": "audio", **asr(), "sources": _sources_for("audio", rows) or [
             {"files": "audio/*", "source": "ReadNet (children's read speech), FLEURS (adult read speech)", "licence": "see $INPUTS/SOURCES.md"}]},
         {"key": "tts", "label": "TTS", "kind": "text", **tts(),
-         "sources": [{"files": "bench/tts_texts.py", "source": "default sentences (override with --texts)", "licence": "ours"}]},
+         "sources": [{"files": "bench/workloads/tts/texts.py", "source": "default sentences (override with --texts)", "licence": "ours"}]},
         {"key": "ocr", "label": "OCR", "kind": "image", **ocr(), "sources": _sources_for("pages", rows)},
         {"key": "chatbot_sharegpt", "label": "Chatbot (ShareGPT)", "kind": "text", **sharegpt(),
          "sources": [{"files": "datasets/ShareGPT_V3_unfiltered_cleaned_split.json",
                       "source": "ShareGPT (huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered)", "licence": "see the dataset page; internal benchmarking only"}]},
         {"key": "socratic", "label": "Socratic tutor", "kind": "text", **socratic(),
-         "sources": [{"files": "bench/llm_sessions.py + config/llm_targets.yaml", "source": "generated at run time", "licence": "ours"}]},
+         "sources": [{"files": "bench/workloads/llm/conversation.py + config/llm_targets.yaml", "source": "generated at run time", "licence": "ours"}]},
     ]}
 
 

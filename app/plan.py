@@ -34,14 +34,15 @@ from pathlib import Path
 
 import yaml
 
+from bench.execution.options import LEVELS
+
 from . import config, registry
-from execution.options import LEVELS
 
 MODES = ("quick", "full")
 ENGINES = ("vllm", "demo")
 SERVING = {"prefix_cache": True, "kv_fp8": False, "max_seqs": 64, "max_model_len": 40960}   # = scripts/serve_llm.sh defaults
 # The batched TTS benchmark serves Indic-Speak with scripts/serve_llm.sh, on this port
-# (bench/tts_bench.py --base-url default).
+# (bench/workloads/tts/run.py --base-url default).
 TTS_SERVER, TTS_PORT = "indic-speak", 8004
 
 

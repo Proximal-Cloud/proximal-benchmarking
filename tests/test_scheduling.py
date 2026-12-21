@@ -234,9 +234,9 @@ class OwnServers(unittest.TestCase):
         self.assertEqual(r.owned, [])
         cmd, env = self.command("serve_llm.sh gemma31b-w4")
         self.assertEqual(env["GPU_IDS"], "0")
-        cmd, _ = self.command("bench/llm_sessions.py")
+        cmd, _ = self.command("bench.workloads.llm.sessions")
         self.assertEqual(cmd[cmd.index("--gpus"):cmd.index("--gpus") + 4], ["--gpus", "0", "--gpu-count", "1"])
-        _, env = self.command("bench/asr_bench.py")
+        _, env = self.command("bench.workloads.asr.offline")
         self.assertEqual((env["CUDA_VISIBLE_DEVICES"], env["ZE_AFFINITY_MASK"]), ("1", None))
 
     def test_an_asr_run_stops_no_server_at_all(self):
@@ -244,7 +244,7 @@ class OwnServers(unittest.TestCase):
         self.assertEqual(self.stops, [])
 
     def test_a_cancelled_run_stops_only_the_servers_it_started(self):
-        r = self.runner(cancel_at="bench/llm_sessions.py", cells={"socratic": ["gemma31b-w4"], "tts": ["indic-speak"]})
+        r = self.runner(cancel_at="bench.workloads.llm.sessions", cells={"socratic": ["gemma31b-w4"], "tts": ["indic-speak"]})
         self.assertEqual(self.execute(r), "cancelled")
         self.assertEqual(self.stops, ["gemma31b-w4"])                     # Indic-Speak was never started here
         r = self.runner(cancel_at="--mode vllm", cells={"socratic": ["gemma31b-w4"], "tts": ["indic-speak"]})
@@ -279,10 +279,10 @@ class OwnServers(unittest.TestCase):
         self.execute(r)
         _, env = self.command("serve_llm.sh gemma31b-w4")
         self.assertEqual(env["GPU_IDS"], "0,1")
-        for script in ("bench/llm_sessions.py", "bench/standard_bench.py"):     # both charge for the two cards
+        for script in ("bench.workloads.llm.sessions", "bench.workloads.llm.standard"):     # both charge for the two cards
             cmd, _ = self.command(script)
             self.assertEqual(cmd[cmd.index("--gpus"):cmd.index("--gpus") + 4], ["--gpus", "0,1", "--gpu-count", "2"], script)
-        _, env = self.command("bench/ocr_bench.py")
+        _, env = self.command("bench.workloads.ocr.run")
         self.assertEqual((env["ZE_AFFINITY_MASK"], env["CUDA_VISIBLE_DEVICES"]), ("2", None))
         self.assertEqual(r.setup["gpu_ids"]["llm"], "0,1")
 

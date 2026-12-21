@@ -11,7 +11,7 @@ class ExecutionTests(unittest.TestCase):
             for workload in workloads:
                 with self.subTest(mode=mode, workload=workload):
                     shell = subprocess.check_output(
-                        [sys.executable, "bench/execution/options.py", mode, workload, ""], text=True)
+                        [sys.executable, "-m", "bench.execution.options", mode, workload, ""], text=True)
                     self.assertEqual(shell.split(), arguments(mode, workload))
                     if workload == "socratic":
                         self.assertIn("--no-stop-on-slo", shell)

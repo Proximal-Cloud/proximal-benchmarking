@@ -3,11 +3,9 @@ environment variables scripts/env.sh sets, so the app and the command line agree
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "bench"))   # reuse bench/common.py
+from bench.core.config import ROOT
 
 DATA_ROOT = Path(os.environ.get("DATA_ROOT", "/data"))
 TF_HOME = Path(os.environ.get("TF_HOME", DATA_ROOT / "tokenfactory"))

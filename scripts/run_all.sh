@@ -59,11 +59,11 @@ echo "== run $STAMP on ${TF_MACHINE:-hostname $(hostname -s)}; results in $RES; 
 NGPU=$(gpu_count); NGPU=${NGPU:-0}; [ "$NGPU" -ge 1 ] || NGPU=1
 LLM_GPU=${LLM_GPU:-0}
 BODHAN_GPU=${BODHAN_GPU:-$((NGPU - 1))}    # cn14: GPU 2
-cfg() { "$PY" -c "import sys; sys.path.insert(0, 'bench'); from common import load_yaml; c = load_yaml('llm_targets.yaml'); $1"; }
+cfg() { "$PY" -c "from bench.core.config import load_yaml; c = load_yaml('llm_targets.yaml'); $1"; }
 
 mode=full
 [ "${QUICK:-0}" = 1 ] && mode=quick
-run_options() { "$PY" bench/execution/options.py "$mode" "$1" "${2:-}"; }
+run_options() { "$PY" -m bench.execution.options "$mode" "$1" "${2:-}"; }
 soc=$(run_options socratic "${SOCRATIC_CONCURRENCY:-}") || exit 1
 pub=$(run_options chatbot_sharegpt "${PUBLIC_CONCURRENCY:-}") || exit 1
 tts=$(run_options tts) || exit 1
@@ -110,7 +110,7 @@ if [ "${SKIP_LLM:-0}" != "1" ]; then
     if [ "$started" = "1" ]; then
       if [ "${SKIP_SOCRATIC:-0}" != "1" ]; then
         echo "   Socratic sessions (~45 min; log: $RES/socratic_$name.log)"
-        run_trial "socratic_$name" "$PY" bench/llm_sessions.py --target "$name" --base-url "$base" --gpus "$serve_gpus" --gpu-count "$gpu_n" \
+        run_trial "socratic_$name" "$PY" -m bench.workloads.llm.sessions --target "$name" --base-url "$base" --gpus "$serve_gpus" --gpu-count "$gpu_n" \
           "${SOC_ARGS[@]}" \
           --out "$RES/socratic_$name.json" > "$RES/socratic_$name.log" 2>&1 || sweep_status=1
         tail -n 6 "$RES/socratic_$name.log"
@@ -118,7 +118,7 @@ if [ "${SKIP_LLM:-0}" != "1" ]; then
       if [ "${SKIP_PUBLIC:-0}" != "1" ]; then
         if [ -s "$INPUTS/datasets/ShareGPT_V3_unfiltered_cleaned_split.json" ]; then
           echo "   public benchmark, ShareGPT (~20 min; log: $RES/public_${name}_sharegpt.log)"
-          run_trial "public_${name}_sharegpt" "$PY" bench/standard_bench.py --target "$name" --dataset sharegpt --base-url "$base" "${PUBLIC_CLIENT[@]}" "${TOKENIZER[@]}" --gpus "$serve_gpus" --gpu-count "$gpu_n" \
+          run_trial "public_${name}_sharegpt" "$PY" -m bench.workloads.llm.standard --target "$name" --dataset sharegpt --base-url "$base" "${PUBLIC_CLIENT[@]}" "${TOKENIZER[@]}" --gpus "$serve_gpus" --gpu-count "$gpu_n" \
             --request-rate "${PUBLIC_REQUEST_RATE:-inf}" "${PUB_ARGS[@]}" \
             --out "$RES/public_${name}_sharegpt.json" > "$RES/public_${name}_sharegpt.log" 2>&1 || sweep_status=1
           tail -n 4 "$RES/public_${name}_sharegpt.log"
@@ -148,25 +148,25 @@ if [ "${SKIP_BODHAN:-0}" != "1" ]; then
   # --gpu only tells the telemetry sampler which GPU to watch.
   # TTS first: it writes the WAVs the ASR benchmark replays when there are no recordings.
   echo "   TTS, one stream end to end"
-  run_trial tts_hf "$VENVS/tts/bin/python" bench/tts_bench.py --mode hf --gpu "$BODHAN_GPU" --save-wav-dir "$INPUTS/tts_wavs" \
+  run_trial tts_hf "$VENVS/tts/bin/python" -m bench.workloads.tts.run --mode hf --gpu "$BODHAN_GPU" --save-wav-dir "$INPUTS/tts_wavs" \
     --out "$RES/tts_hf.json" > "$RES/tts_hf.log" 2>&1 || sweep_status=1
   tail -n 3 "$RES/tts_hf.log"
 
   if [ -s "$INPUTS/audio/manifest.tsv" ]; then ASR_IN="--manifest $INPUTS/audio/manifest.tsv"   # public recordings
   else ASR_IN="--manifest $INPUTS/tts_wavs/manifest.tsv"; fi
   echo "   ASR"
-  { run_trial asr_nemo "$VENVS/asr/bin/python" bench/asr_bench.py $ASR_IN --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --out "$RES/asr.json" \
-    || run_trial asr_hf "$VENVS/asr/bin/python" bench/asr_bench.py $ASR_IN --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --backend hf --out "$RES/asr.json"; } \
+  { run_trial asr_nemo "$VENVS/asr/bin/python" -m bench.workloads.asr.offline $ASR_IN --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --out "$RES/asr.json" \
+    || run_trial asr_hf "$VENVS/asr/bin/python" -m bench.workloads.asr.offline $ASR_IN --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --backend hf --out "$RES/asr.json"; } \
     > "$RES/asr.log" 2>&1 || sweep_status=1
   tail -n 3 "$RES/asr.log"
 
   if [ -x "$VENVS/ocr/bin/python" ]; then
     if ! ls "$INPUTS/pages"/* >/dev/null 2>&1; then
       echo "!! no real pages in $INPUTS/pages; using placeholder pages (numbers will be optimistic)"
-      "$VENVS/ocr/bin/python" bench/prep_inputs.py --pages-dir "$INPUTS/pages" --n 12
+      "$VENVS/ocr/bin/python" -m bench.workloads.ocr.placeholders --pages-dir "$INPUTS/pages" --n 12
     fi
     echo "   OCR ($(ls "$INPUTS/pages" | wc -l) pages)"
-    run_trial ocr "$VENVS/ocr/bin/python" bench/ocr_bench.py --pages-dir "$INPUTS/pages" --gpu "$BODHAN_GPU" "${OCR_ARGS[@]}" \
+    run_trial ocr "$VENVS/ocr/bin/python" -m bench.workloads.ocr.run --pages-dir "$INPUTS/pages" --gpu "$BODHAN_GPU" "${OCR_ARGS[@]}" \
       --out "$RES/ocr.json" > "$RES/ocr.log" 2>&1 || sweep_status=1
     tail -n 5 "$RES/ocr.log"
   else
@@ -178,7 +178,7 @@ fi
 if [ "${SKIP_TTS_VLLM:-0}" != "1" ]; then
   echo "== TTS batched on vLLM, GPU $BODHAN_GPU"
   if PORT_OVERRIDE= LLM_ENGINE=vllm GPU_IDS=$BODHAN_GPU scripts/serve_llm.sh indic-speak; then
-    run_trial tts_vllm "$PY" bench/tts_bench.py --mode vllm --gpu "$BODHAN_GPU" "${TTS_ARGS[@]}" --out "$RES/tts_vllm.json" \
+    run_trial tts_vllm "$PY" -m bench.workloads.tts.run --mode vllm --gpu "$BODHAN_GPU" "${TTS_ARGS[@]}" --out "$RES/tts_vllm.json" \
       > "$RES/tts_vllm.log" 2>&1 || sweep_status=1
     tail -n 4 "$RES/tts_vllm.log"
   else
@@ -189,7 +189,7 @@ if [ "${SKIP_TTS_VLLM:-0}" != "1" ]; then
 fi
 
 # ---------------------------------------------------------------- report
-"$PY" bench/cost_report.py --results "$RES" > "$RES/report.log" 2>&1 || { cat "$RES/report.log"; exit 1; }
+"$PY" -m bench.reporting.cost --results "$RES" > "$RES/report.log" 2>&1 || { cat "$RES/report.log"; exit 1; }
 head -n 3 "$RES/report.log"
 cp "$RES/report.html" "results/report_$(basename "$RES").html"
 echo

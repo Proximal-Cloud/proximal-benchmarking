@@ -2,7 +2,7 @@
 from collections import defaultdict
 from statistics import median
 
-from common import measurement
+from bench.evidence.records import measurement
 
 
 def score(requests, concurrency, seconds, policy, *, available, warm):

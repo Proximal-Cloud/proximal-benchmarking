@@ -3,6 +3,8 @@
 !requirements-app.txt
 !app/*.py
 !bench/*.py
+!bench/core/*.py
+!bench/datasets/*.py
 !bench/evidence/*.py
 !bench/execution/*.py
 !bench/reporting/*.py

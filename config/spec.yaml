@@ -21,8 +21,8 @@ billing:
 # hostname the results came from against `hosts`, then falls back to default_machine.
 # The HTML report shows which price it used and lets you type another one;
 # to rewrite the report files at another price:
-#   python bench/cost_report.py --results <folder> --machine ryzen
-#   python bench/cost_report.py --results <folder> --usd-per-gpu-hour 0.35
+#   python -m bench.reporting.cost --results <folder> --machine ryzen
+#   python -m bench.reporting.cost --results <folder> --usd-per-gpu-hour 0.35
 machines:
   cdac:
     label: C-DAC Airawat (cn14, A100 40GB PCIe)

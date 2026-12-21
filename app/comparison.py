@@ -4,7 +4,7 @@ NOISE = 0.01
 
 def coverage_note(summary: dict, base: dict, names: tuple[str, str] = ("this run", "the baseline")) -> str | None:
     """Why two reports' costs can't be compared, or None when they can. Their totals must leave
-    out the same workloads (bench/cost_report.py lists them in `missing`). `names` are what the
+    out the same workloads (bench/reporting/cost.py lists them in `missing`). `names` are what the
     note calls the two runs."""
     ours, theirs = set(summary.get("missing") or []), set(base.get("missing") or [])
     if ours == theirs:

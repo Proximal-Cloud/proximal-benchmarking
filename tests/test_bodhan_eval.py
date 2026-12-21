@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from bodhan_eval import main, score
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.datasets.bodhan import main, score
 
 
 class BodhanDatasetsTest(unittest.TestCase):
@@ -60,7 +60,7 @@ class BodhanDatasetsTest(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.dict(sys.modules, indic_ocr=ocr),
-            patch("bodhan_eval.use_checkpoint_decoder") as decoder,
+            patch("bench.datasets.bodhan.use_checkpoint_decoder") as decoder,
         ):
             root = Path(tmp)
             groups = []

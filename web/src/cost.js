@@ -1,6 +1,6 @@
 // Headline cost for the Results page.
 //
-// bench/cost_report.py saves total_usd_month_at_util after dropping any speech
+// bench/reporting/cost.py saves total_usd_month_at_util after dropping any speech
 // row whose slo_met is not true. A measured OCR miss still has a numeric line
 // cost, so summing those lines would charge for a row the report lists as not
 // in the total. The default view uses the saved total. A different price or
@@ -52,7 +52,7 @@ export function priceChoice(summary, machines, chosen) {
   return { price: recorded, recorded, source: "recorded" };
 }
 
-// The LLM line the total uses: the cheapest one that ran (bench/cost_report.py's llm_pick).
+// The LLM line the total uses: the cheapest one that ran (bench/reporting/cost.py's llm_pick).
 // Compared on the recorded compute cost, as the report does; on a tie the first row wins.
 export function cheapestLlm(lines) {
   const llms = (lines || []).filter((line) => line.kind === "llm" && line.gpu_s_per_student_day != null);
@@ -64,7 +64,7 @@ export function cheapestLlm(lines) {
 // Whether the saved total counts this row. The report lists the speech rows it left out in
 // `missing` (by short label, "3. OCR"), so that list decides: an older report counted a measured
 // row even when it missed its latency target. Without the list, fall back to the current rule in
-// bench/cost_report.py (a speech row counts only when slo_met is exactly true). Of the LLM rows
+// bench/reporting/cost.py (a speech row counts only when slo_met is exactly true). Of the LLM rows
 // only the cheapest counts.
 export function inTotal(line, pick, missing) {
   if (line.gpu_s_per_student_day == null) return false;

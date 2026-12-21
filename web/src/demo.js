@@ -61,7 +61,7 @@ const DATA = {
         {"lang": "en", "speaker": "Amit", "text": "Let's break this problem into smaller steps. What do we already know about the speed of the train?", "default": true},
       ],
       note: "Default sentences. A CLI run can override them with --texts. The audio this benchmark writes is reused as ASR input when there are no recordings.",
-      sources: [{ files: "bench/tts_texts.py", source: "default sentences (override with --texts)", licence: "ours" }] },
+      sources: [{ files: "bench/workloads/tts/texts.py", source: "default sentences (override with --texts)", licence: "ours" }] },
     { key: "ocr", label: "OCR", kind: "image", available: true, records: 60, by: { source: { printed: 40, handwritten: 20 } }, samples: [], note: NO_MEDIA,
       sources: [{ files: "pages/*", source: "public page-image datasets", licence: "see $INPUTS/SOURCES.md" }] },
     { key: "chatbot_sharegpt", label: "Chatbot (ShareGPT)", kind: "text", available: true, records: null, size_gb: 0.63, samples: [], note: NO_MEDIA,
@@ -70,7 +70,7 @@ const DATA = {
       profiles: { socratic: { system_prompt_tokens: 12000, turn_new_input_tokens: 1000, turn_output_tokens: 1000, compact_at_tokens: 32000, summary_tokens: 1500, turns_per_student_day: 100 } },
       samples: [{ prompt: "[c8s0-t1] then inside that trade model since paragraph data prove circuit school idea cost idea every river theory story most will letter observation less check wrong reading weight data large war why is each if the test sound star word how height cell moon concept short", note: "student message + retrieved text (synthetic filler, unique per turn)" }],
       note: "Synthetic: every student shares one long system prompt and re-sends a growing history, so the prefix cache is exercised the way real tutoring exercises it. Text is filler words at the profile's token counts.",
-      sources: [{ files: "bench/llm_sessions.py + config/llm_targets.yaml", source: "generated at run time", licence: "ours" }] },
+      sources: [{ files: "bench/workloads/llm/conversation.py + config/llm_targets.yaml", source: "generated at run time", licence: "ours" }] },
   ],
 };
 

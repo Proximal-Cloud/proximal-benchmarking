@@ -24,14 +24,17 @@ from pathlib import Path
 
 import yaml
 
-from . import config, db, machine, plan as planmod, results
+from bench.evidence.records import load_json
+
+from . import config, db, machine, results
+from . import plan as planmod
 
 SETUP_JOBS = {
     "prep_machine": ("Install the Python environments", ["bash", "scripts/00_prep_machine.sh"]),
     "download_models": ("Download models and ShareGPT", ["bash", "scripts/01_download_models.sh"]),
     "setup_bodhan": ("Set up the ASR / TTS / OCR environments", ["bash", "scripts/02_setup_bodhan_envs.sh"]),
     "prep_inputs": ("Build the benchmark inputs from public datasets",
-                    ["bash", "-c", '"$VENVS/tts/bin/python" bench/prep_public_inputs.py --out "$INPUTS" --cache "$TF_HOME/dataset-cache"']),
+                    ["bash", "-c", '"$VENVS/tts/bin/python" -m bench.datasets.public --out "$INPUTS" --cache "$TF_HOME/dataset-cache"']),
 }
 ACTIVE = ("queued", "running")
 KILL_AFTER_S = 90
@@ -197,7 +200,7 @@ class JobRunner:
 
     def progress(self, r: dict) -> dict:
         """Live step progress from the run folder's run.json."""
-        run = results.load_json(Path(r["dir"]) / "run.json") or {}
+        run = load_json(Path(r["dir"]) / "run.json") or {}
         steps = run.get("steps") or []
         done = sum(1 for s in steps if s["state"] in ("done", "failed", "skipped"))
         return {"steps": steps, "done": done, "total": len(steps),
@@ -312,7 +315,7 @@ class JobRunner:
             status = "cancelled" if was_cancelled else ("done" if rc == 0 else "failed")
             db.execute("UPDATE runs SET status=?, ended=?, pid=NULL WHERE id=?", (status, db.timestamp_now(), rid))
             return
-        state = (results.load_json(d / "run.json") or {}).get("state")
+        state = (load_json(d / "run.json") or {}).get("state")
         if was_cancelled or state == "cancelled":
             status = "cancelled"
         elif state in ("done", "partial", "failed"):
@@ -379,7 +382,7 @@ def process_gone(pid) -> bool:
 def index_run(rid: str, d: Path, status: str | None = None):
     """Store a run folder's summary in the index (after a job ends, or for a folder made on the command line)."""
     s = results.summary(d)
-    run = results.load_json(d / "run.json") or {}
+    run = load_json(d / "run.json") or {}
     sets, args = ["summary=?", "tier=?"], [json.dumps(s) if s else None, (run.get("setup") or {}).get("tier")]
     if status:
         sets.append("status=?")
@@ -395,7 +398,7 @@ def sync_index():
     for d in sorted(config.RESULTS.iterdir()):
         if not d.is_dir() or d.name in known or d.name.startswith("_") or not (d / "report.json").exists():
             continue
-        run = results.load_json(d / "run.json") or {}
+        run = load_json(d / "run.json") or {}
         if run.get("state") == "running":
             continue                      # a command-line run still in progress
         plan = run.get("plan") or {}

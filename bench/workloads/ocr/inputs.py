@@ -6,7 +6,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby, zip_longest
 
-from common import edit_distance, file_sha256
+from bench.core.metrics import edit_distance
+from bench.evidence.records import file_sha256
 
 REGION_MIN_IOU = 0.5
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}

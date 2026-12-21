@@ -54,20 +54,20 @@ case "$mode" in
   llm)
     # The session client used no internal GPU polling in the confirmation runs.
     export GPU_BACKEND=none ZE_AFFINITY_MASK=0,1,2,3
-    exec "$VENVS/bench/bin/python" bench/llm_sessions.py --profile socratic-b70-4k \
+    exec "$VENVS/bench/bin/python" -m bench.workloads.llm.sessions --profile socratic-b70-4k \
       --target gemma31b-w4 --base-url "$base" --gpu-count 4 --gpus 0,1,2,3 \
       --concurrency 21 --seed 12 --warmup-turns 1 --warmup 60 --duration 900 --grace 60 \
       --out "$out/sessions.json" "$@"
     ;;
   asr)
     export ZE_AFFINITY_MASK=3
-    exec "$VENVS/asr/bin/python" bench/served_asr.py --manifest "$INPUTS/audio/manifest.tsv" \
+    exec "$VENVS/asr/bin/python" -m bench.workloads.asr.served --manifest "$INPUTS/audio/manifest.tsv" \
       --model-dir "$asr" --device xpu --backend hf --dtype float16 --batch-size 20 \
       --batch-wait-ms 40 --users 20 --requests 5364 --seed 4 --out "$out/run" "$@"
     ;;
   ocr)
     export ZE_AFFINITY_MASK=2
-    exec "$VENVS/ocr/bin/python" bench/ocr_bench.py --repo "$ocr" \
+    exec "$VENVS/ocr/bin/python" -m bench.workloads.ocr.run --repo "$ocr" \
       --omnidoc-snapshot "$NAYANA_INPUT" --page-list "$NAYANA_INPUT/ids.txt" \
       --workers 1 --passes 1 --profile-stages --crop-batch-size 8 --worker-timeout-s 150 \
       --parser-kwargs '{"device":"xpu","max_new_tokens":256}' --checkpoint-decoder \
@@ -75,7 +75,7 @@ case "$mode" in
     ;;
   tts)
     export ZE_AFFINITY_MASK=1
-    exec "$VENVS/tts/bin/python" bench/tts_waveform.py --engine vllm --model-dir "$speak" \
+    exec "$VENVS/tts/bin/python" -m bench.workloads.tts.waveform --engine vllm --model-dir "$speak" \
       --base-url "$base" --decoder-device xpu --users 1 --repeats 1 \
       --flush-frames 2 --lookahead-frames 8 --buffer-s 0.25 --out "$out/wave" "$@"
     ;;

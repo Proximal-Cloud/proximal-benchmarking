@@ -9,10 +9,20 @@ import uuid
 from functools import lru_cache
 from pathlib import Path
 
+from bench.core.hardware import machine_info
+
 
 def digest(value):
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def load_json(path: Path):
+    """Return None for missing or malformed result files."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 def save_json(path, data):
@@ -64,3 +74,32 @@ def index_result(path, data, final=True):
         row.setdefault("load_id", f"{run['id']}/{i}")
     for i, level in enumerate(data.get("levels", [])):
         level.setdefault("load_id", f"{run['id']}/{i}")
+
+
+def file_sha256(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def measurement(name, issued, completed, duration_s, *, checks, stop_reason, planned=None,
+                unique_inputs=None, unit="requests"):
+    """Record one measured cohort. None represents evidence the runner could not collect."""
+    if False in checks.values():
+        status = "failed"
+    elif not issued or not completed or not checks or None in checks.values():
+        status = "insufficient evidence"
+    else:
+        status = "qualified"
+    return {"name": name, "unit": unit, "planned": planned, "issued": issued,
+            "completed": completed, "unique_inputs": unique_inputs, "duration_s": duration_s,
+            "checks": checks, "status": status, "stop_reason": stop_reason}
+
+
+def write_result(path: str | os.PathLike, payload: dict) -> Path:
+    index_result(path, payload)
+    save_json(path, {"machine": machine_info(), **payload})
+    print(f"[saved] {path}")
+    return Path(path)

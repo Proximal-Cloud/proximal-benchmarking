@@ -7,7 +7,7 @@ it works the same from the command line:
     python -m app.plan_run plans/quick.yaml                  # results in results/<machine>-<date-time>/
     python -m app.plan_run plans/quick.yaml --engine demo    # no GPU: mock server + fixtures, numbers are not real
 
-It keeps bench/*.py as the engine. It writes run.json in the run folder (the
+It keeps the bench package as the engine. It writes run.json in the run folder (the
 plan, the setup needed to repeat the run, and live step progress), then the
 usual report.html / report.md / report.json.
 """
@@ -29,9 +29,10 @@ from pathlib import Path
 
 import yaml
 
-from . import config, machine, plan as planmod, registry
+from bench.execution.options import arguments
 
-from execution.options import arguments
+from . import config, machine, registry
+from . import plan as planmod
 
 ROOT = config.ROOT
 
@@ -333,6 +334,9 @@ class Runner:
             raise RuntimeError(f"{repo} is not downloaded (run the model download on the Machine page)")
         self.base[m] = self.serve(m, self.llm_ids[m])
 
+    def workload_module(self, workload: str) -> str:
+        return self.reg["workloads"][workload]["module"]
+
     def llm_args(self, m: str) -> list:
         """Arguments every LLM benchmark gets: the GPUs the model is served on, to sample and to charge
         for (--gpu-count, as scripts/run_all.sh passes it), and the demo engine's mock server address."""
@@ -350,12 +354,12 @@ class Runner:
             args = arguments(self.plan["mode"], "socratic", lv)
         if not p["compaction"]:
             args.append("--no-compaction")
-        self.must([self.py, "bench/llm_sessions.py", "--target", m, "--profile", p["profile"], *self.llm_args(m),
+        self.must([self.py, "-m", self.workload_module("socratic"), "--target", m, "--profile", p["profile"], *self.llm_args(m),
                    *args, "--out", R / f"socratic_{m}.json"], R / f"socratic_{m}.log")
 
     def judge(self, m: str, R: Path):
         """The tutor judge on one LLM's replies, while that model is still being served."""
-        self.must([self.py, "bench/tutor_judge.py", "--target", m, "--out", R / f"tutor_judge_{m}.json"], R / f"tutor_judge_{m}.log")
+        self.must([self.py, "-m", "bench.workloads.llm.judge", "--target", m, "--out", R / f"tutor_judge_{m}.json"], R / f"tutor_judge_{m}.log")
 
     def sharegpt(self, m: str, R: Path):
         """The public ShareGPT chatbot benchmark on one LLM (the demo engine uses a fake vLLM client)."""
@@ -364,7 +368,7 @@ class Runner:
             tmp = R / "_demo"
             (tmp / "tok").mkdir(parents=True, exist_ok=True)
             (tmp / "sharegpt.json").write_text('[{"conversations":[]}]')
-            self.must([self.py, "bench/standard_bench.py", "--target", m, "--dataset", "sharegpt",
+            self.must([self.py, "-m", self.workload_module("chatbot_sharegpt"), "--target", m, "--dataset", "sharegpt",
                        "--dataset-path", tmp / "sharegpt.json", "--tokenizer", tmp / "tok",
                        "--vllm", f"{sys.executable} tests/fake_vllm.py", *(["--concurrency", csv(lv)] if lv else []),
                        *self.llm_args(m), "--out", R / f"public_{m}_sharegpt.json"], R / f"public_{m}_sharegpt.log")
@@ -374,7 +378,7 @@ class Runner:
         if not sharegpt.exists() or not sharegpt.stat().st_size:
             raise RuntimeError(f"ShareGPT isn't in {sharegpt.parent} (run the model download on the Machine page)")
         args = arguments(self.plan["mode"], "chatbot_sharegpt", lv)
-        self.must([self.py, "bench/standard_bench.py", "--target", m, "--dataset", "sharegpt", *self.llm_args(m),
+        self.must([self.py, "-m", self.workload_module("chatbot_sharegpt"), "--target", m, "--dataset", "sharegpt", *self.llm_args(m),
                    *args, "--out", R / f"public_{m}_sharegpt.json"], R / f"public_{m}_sharegpt.log")
 
     def speech_gpu(self) -> str:
@@ -398,7 +402,7 @@ class Runner:
         if self.demo:
             return self.fixture("tts_hf.json", R)
         G = self.speech_gpu()
-        self.must([self.venv("tts"), "bench/tts_bench.py", "--mode", "hf", "--gpu", G, "--save-wav-dir", config.INPUTS / "tts_wavs",
+        self.must([self.venv("tts"), "-m", self.workload_module("tts"), "--mode", "hf", "--gpu", G, "--save-wav-dir", config.INPUTS / "tts_wavs",
                    "--out", R / "tts_hf.json"], R / "tts_hf.log", self.device_env(G))
 
     def asr(self, R: Path):
@@ -409,7 +413,7 @@ class Runner:
         manifest = inputs / "audio" / "manifest.tsv"
         if not (manifest.exists() and manifest.stat().st_size):
             manifest = inputs / "tts_wavs" / "manifest.tsv"     # audio the TTS benchmark generated
-        cmd = [self.venv("asr"), "bench/asr_bench.py", "--manifest", manifest, "--work-dir", inputs / "asr_utts", "--gpu", G,
+        cmd = [self.venv("asr"), "-m", self.workload_module("asr"), "--manifest", manifest, "--work-dir", inputs / "asr_utts", "--gpu", G,
                "--out", R / "asr.json"]
         if self.run(cmd, R / "asr.log", self.device_env(G)) != 0:
             print("   NeMo backend failed; retrying with the hf backend", flush=True)
@@ -422,9 +426,9 @@ class Runner:
         G, pages, lv = self.speech_gpu(), config.INPUTS / "pages", self.levels("ocr")
         if not pages.exists() or not any(pages.iterdir()):
             print(f"!! no real pages in {pages}; using placeholder pages (numbers will be optimistic)", flush=True)
-            self.must([self.venv("ocr"), "bench/prep_inputs.py", "--pages-dir", pages, "--n", "12"], R / "ocr.log", self.device_env(G))
+            self.must([self.venv("ocr"), "-m", "bench.workloads.ocr.placeholders", "--pages-dir", pages, "--n", "12"], R / "ocr.log", self.device_env(G))
         args = arguments(self.plan["mode"], "ocr", lv)
-        self.must([self.venv("ocr"), "bench/ocr_bench.py", "--pages-dir", pages, "--gpu", G, *args, "--out", R / "ocr.json"],
+        self.must([self.venv("ocr"), "-m", self.workload_module("ocr"), "--pages-dir", pages, "--gpu", G, *args, "--out", R / "ocr.json"],
                   R / "ocr.log", self.device_env(G))
 
     def tts_vllm(self, R: Path):
@@ -436,7 +440,7 @@ class Runner:
                 args = ["--base-url", base, "--concurrency", _csv(lv or [1, 4]), "--duration", "10", "--warmup", "2", "--max-tokens", "100"]
             else:
                 args = arguments(self.plan["mode"], "tts", lv)
-            self.must([self.py, "bench/tts_bench.py", "--mode", "vllm", "--gpu", G, *args, "--out", R / "tts_vllm.json"],
+            self.must([self.py, "-m", self.workload_module("tts"), "--mode", "vllm", "--gpu", G, *args, "--out", R / "tts_vllm.json"],
                       R / "tts_vllm.log")
         finally:
             self.stop(planmod.TTS_SERVER)
@@ -445,13 +449,13 @@ class Runner:
         """Build the cost report from the results in R."""
         p = self.plan
         price = ["--usd-per-gpu-hour", str(p["usd_per_gpu_hour"])] if p.get("usd_per_gpu_hour") is not None else []
-        rc = self.run([self.py, "bench/cost_report.py", "--results", R, *price], R / "report.log")
+        rc = self.run([self.py, "-m", "bench.reporting.cost", "--results", R, *price], R / "report.log")
         if rc != 0 or not (R / "report.json").exists():
             raise RuntimeError("the cost report failed; see report.log")
 
     def fixture(self, name: str, R: Path):
         """Demo engine: a stored result from a real cn14 run stands in for the GPU benchmark."""
-        from common import machine_info
+        from bench.core.hardware import machine_info
         d = json.loads((ROOT / "tests" / "fixtures" / name).read_text(encoding="utf-8"))
         d["machine"] = machine_info()
         d["demo_fixture"] = True

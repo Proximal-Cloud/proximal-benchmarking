@@ -1,14 +1,13 @@
-"""Read a run folder (the JSON the bench/*.py scripts and cost_report.py already
-write) into what the Results, Detailed results, History and Compare pages show."""
+"""Read benchmark artifacts for Results, Detailed results, History and Compare."""
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
+from bench.core.config import load_yaml
+from bench.evidence.records import load_json
+
 from .comparison import NOISE, cost_change
-from . import config  # noqa: F401
-from common import load_yaml  # noqa: E402
 
 METRIC_NAMES = {
     "ttft_s": "Time to first token",
@@ -28,14 +27,6 @@ LEVEL_KEYS = (
     ("workers", "{} model copies"),
     ("batch_size", "batch {}"),
 )
-
-
-def load_json(path: Path):
-    """Read a JSON file; None when it is missing or not valid JSON."""
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
 
 
 def spec_now() -> dict:
@@ -159,7 +150,7 @@ def _quality_entry(workload: str, label: str, value: float, floor, lower_is_bett
 def _tts_intelligibility(R: Path) -> dict | None:
     """Word and character error rate of an ASR transcript of the TTS audio, over every scored clip.
 
-    Read from <run>/tts_intelligibility/quality.json, which bench/tts_intelligibility.py writes."""
+    Read from <run>/tts_intelligibility/quality.json, which bench/workloads/tts/intelligibility.py writes."""
     d = load_json(R / "tts_intelligibility" / "quality.json") or {}
     groups = [g for g in d.get("groups") or [] if g.get("words")]
     words, chars = sum(g["words"] for g in groups), sum(g.get("chars", 0) for g in groups)

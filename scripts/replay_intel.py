@@ -18,7 +18,7 @@ def main():
     args = parser.parse_args()
     with LEDGER.open(newline="") as stream:
         loads = [r for r in csv.DictReader(stream) if r["workload"] == "llm" and r["outcome"] == "done"]
-    files = [args.archive / f"trial-{int(r['trial']):03d}-llm" / (r["clients_or_workers"] + ".json") for r in loads]
+    files = [args.archive.resolve() / f"trial-{int(r['trial']):03d}-llm" / (r["clients_or_workers"] + ".json") for r in loads]
     for path, row in zip(files, loads):
         result = json.loads(path.read_text())
         level, = result["levels"]
@@ -29,9 +29,9 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     price = [] if args.usd_per_gpu_hour is None else ["--usd-per-gpu-hour", str(args.usd_per_gpu_hour)]
     for limit in ("60", "80"):
-        output = args.out / limit
-        subprocess.run([sys.executable, ROOT / "bench/study.py", *files, "--ledger", LEDGER,
-                        "--out", output, "--tpot-ms", limit, *price], check=True)
+        output = args.out.resolve() / limit
+        subprocess.run([sys.executable, "-m", "bench.reporting.study", *files, "--ledger", LEDGER,
+                        "--out", output, "--tpot-ms", limit, *price], check=True, cwd=ROOT)
         study = json.loads((output / "manifest.json").read_text())
         rows = study["rows"]
         passed = [r for r in rows if r["status"] == "qualified"]

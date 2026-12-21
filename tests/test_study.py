@@ -5,13 +5,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reporting.decision import selections
-from reporting.media import media_rows
-from reporting.protocol import protocol
-from reporting.study import collect, ledger_faults, publish
 from test_evidence import POLICY, fixture
+
+from bench.reporting.decision import selections
+from bench.reporting.media import media_rows
+from bench.reporting.protocol import protocol
+from bench.reporting.study import collect, ledger_faults, publish
 
 
 class StudyTests(unittest.TestCase):

@@ -3,11 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common import run_record
-from evidence.journal import Journal, reconcile, request
-from workloads.llm.scoring import rescore, score
+from bench.evidence.journal import Journal, reconcile, request
+from bench.evidence.records import run_record
+from bench.workloads.llm.scoring import rescore, score
 
 POLICY = dict(llm_ttft_p95_s=3, llm_tpot_p95_ms=60, llm_min_joint_pass_fraction=.95,
               llm_max_error_fraction_exclusive=.01)
