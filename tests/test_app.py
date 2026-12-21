@@ -192,13 +192,13 @@ with TestClient(main.app) as c:
 
     c.patch(f"/api/runs/{a['id']}", json={"is_baseline": True}).raise_for_status()
     runs = {r["id"]: r for r in c.get("/api/runs").json()["runs"]}
-    assert runs[a["id"]]["is_baseline"] and runs[b["id"]]["vs_baseline"]["delta"] > 0.5 and runs[b["id"]]["vs_baseline"]["cheaper"] is False
+    assert runs[a["id"]]["is_baseline"] and runs[b["id"]]["vs_baseline"]["delta"] is None and runs[b["id"]]["vs_baseline"]["cheaper"] is None
     base_card = c.get(f"/api/runs/{b['id']}/detail").json()["baseline"]       # the Results page's "vs baseline"
-    assert base_card["id"] == a["id"] and base_card["delta"] > 0.5 and base_card["note"] is None
+    assert base_card["id"] == a["id"] and base_card["delta"] is None and "profiles" in base_card["note"]
     assert runs[a["id"]]["baseline_group"]["label"] == "gemma31b-w4 on cdac (demo)"
     cmp_ = c.get("/api/compare", params={"a": a["id"], "b": b["id"]}).json()
     cost = cmp_["rows"][0]
-    assert cost["better"] == "a" and cost["delta"] > 0.5 and any("priced differently" in w for w in cmp_["warnings"])
+    assert cost["better"] is None and cost["delta"] is None and any("priced differently" in w for w in cmp_["warnings"])
     assert next(x for x in cmp_["setup"] if x["key"] == "history compaction")["changed"]
 
     # three repeats: the middle result is the one reported (ASR only, so it takes seconds)

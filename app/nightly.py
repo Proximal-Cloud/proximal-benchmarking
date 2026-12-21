@@ -130,7 +130,7 @@ def find_problems(state: str | None, summary: dict | None, baseline: dict | None
     if change["note"]:
         problems.append(f"Cost not compared with the baseline {baseline['id']}: {change['note']}")
     elif change["delta"] is not None and rises_above(change["delta"], max_cost_increase):
-        problems.append(f"Cost per student-month is ${summary['total_usd_month_at_util']:.2f}, up {change['delta']:.0%} on the "
+        problems.append(f"Cost per student-month at baseline prices is ${change.get('month', summary['total_usd_month_at_util']):.2f}, up {change['delta']:.0%} on the "
                         f"baseline {baseline['id']} (${previous['total_usd_month_at_util']:.2f}); the alert level is "
                         f"{max_cost_increase:.0%}.")
     return problems

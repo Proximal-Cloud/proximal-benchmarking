@@ -168,7 +168,7 @@ export default function ResultsPage() {
             <Stat
               label="vs baseline"
               value={baseline.delta != null ? signedPct(baseline.delta) : "–"}
-              sub={<>{baseline.note && <span title={baseline.note}>different workloads · </span>}<Link to={`/compare/${baseline.id}/${id}`}>compare with {baseline.id}</Link></>}
+              sub={<>{baseline.note && <span title={baseline.note}>not comparable · </span>}<Link to={`/compare/${baseline.id}/${id}`}>compare with {baseline.id}</Link></>}
             />
           )}
         </div>
@@ -261,7 +261,7 @@ export default function ResultsPage() {
             <tr className="muted"><td>Chatbot</td><td colSpan={4}>No quality measure yet (roadmap 1.2)</td></tr>
           </tbody>
         </table>
-        <p className="muted small">Floors come from <code>quality_floors</code> in config/spec.yaml; set them from the baseline run.</p>
+        <p className="muted small">Floors come from the settings saved with this run.</p>
       </Card>
 
       {benchmarks.map((b) => (

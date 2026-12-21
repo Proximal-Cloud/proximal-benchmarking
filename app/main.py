@@ -464,9 +464,6 @@ def compare(a: str, b: str, _: dict = user_dep):
     if "warnings" in out and ra["baseline_group"]["key"] != rb["baseline_group"]["key"]:
         out["warnings"].append(f"The runs are in different baseline groups ({ra['baseline_group']['label']} vs "
                                f"{rb['baseline_group']['label']}); baselines and the savings ledger are kept per model per machine.")
-    note = baselines.coverage_note(rb.get("summary") or {}, ra.get("summary") or {}, (rb["id"], ra["id"])) if "warnings" in out else None
-    if note:
-        out["warnings"].append(note + " Their totals aren't the same thing, so the cost change says little.")
     return out
 
 
