@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
 from reporting.decision import selections
 from reporting.media import media_rows
 from reporting.protocol import protocol
-from reporting.study import collect, publish
+from reporting.study import collect, ledger_faults, publish
 from test_evidence import POLICY, fixture
 
 
@@ -42,6 +42,10 @@ class StudyTests(unittest.TestCase):
                 text = file.read_text()
                 self.assertIn("sample/0", text)
                 self.assertNotIn("PRIVATE", text)
+
+    def test_ledger_faults(self):
+        ledger = Path(__file__).resolve().parents[1] / "docs/benchmark-reports/intel-serving.csv"
+        self.assertEqual(ledger_faults(ledger, {"llm"}), ["llm trial 2", "llm trial 8"])
 
     def test_judge_identity(self):
         grade = dict(bench="tutor_judge", conversations_sha256="input", score=.9,

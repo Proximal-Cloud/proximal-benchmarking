@@ -18,6 +18,9 @@ Demo data can check the workflow only.
 Use saved tutoring, served ASR, live TTS waveform or OCR result JSON files for a measured study.
 A run folder's `report.json` contains the cost summary.
 The study command takes individual workload files.
+For a complete replay of the Intel sweep, add `--ledger docs/benchmark-reports/intel-serving.csv`.
+This lists all faults for the selected workloads separately from the completed loads.
+Only supply a ledger for the same study.
 
 ## Read the evidence
 

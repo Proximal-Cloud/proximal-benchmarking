@@ -35,6 +35,8 @@ def tutor_rows(data, price, tpot_ms=None):
         passed = m.get("joint_passed")
         yield dict(load_id=level.get("load_id", f"{trial}/{i}"), clients=level["concurrency"],
                    recorded=recorded.get("status"), status=m["status"], reason=m["stop_reason"],
+                   ttft_p95_s=(level.get("ttft_s") or {}).get("p95"),
+                   tpot_p95_ms=(level.get("tpot_ms") or {}).get("p95"),
                    issued=recorded.get("issued"), completed=recorded.get("completed"), on_time=passed,
                    on_time_per_min=m.get("joint_passes_per_min"), worst_pass=worst.get("joint_passed"),
                    worst_issued=worst.get("issued"), output_tok_s=level.get("output_tok_per_s"),

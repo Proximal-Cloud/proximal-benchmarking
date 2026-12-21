@@ -9,7 +9,22 @@ from reporting.decision import SCORER_VERSION, selections, tutor_rows
 from reporting.media import media_rows
 
 
-def collect(paths, price=None, tpot_ms=None):
+WORKLOADS = {"llm_sessions": "llm", "served_asr": "asr", "tts_waveform": "tts", "ocr": "ocr"}
+
+
+def ledger_faults(path, workloads):
+    """Faults have no load denominator. Keep them separate from completed sweeps."""
+    if not path:
+        return []
+    with Path(path).open(newline="") as f:
+        reader = csv.DictReader(f)
+        if not {"trial", "outcome", "workload"} <= set(reader.fieldnames or []):
+            raise ValueError("ledger needs trial, outcome and workload columns")
+        return sorted({f"{r['workload']} trial {int(r['trial'])}" for r in reader
+                       if r["outcome"] == "fault" and r["workload"] in workloads})
+
+
+def collect(paths, price=None, tpot_ms=None, ledger=None):
     rows, sources, seen = [], [], set()
     for path in paths:
         data = json.loads(Path(path).read_text())
@@ -17,7 +32,7 @@ def collect(paths, price=None, tpot_ms=None):
         workload = data.get("bench")
         if workload == "llm_sessions":
             points = list(tutor_rows(data, price, tpot_ms))
-        elif workload in {"served_asr", "ocr", "tts_waveform"}:
+        elif workload in WORKLOADS:
             points = list(media_rows(data))
         else:
             raise ValueError(f"{path}: expected tutoring, served ASR, live TTS or OCR results")
@@ -32,9 +47,11 @@ def collect(paths, price=None, tpot_ms=None):
                 raise ValueError(f"duplicate load {point['load_id']}")
             seen.add(point["load_id"])
             point.update(workload=workload, source_sha256=source,
+                         target=data.get("target_name"), gpu_count=(data.get("target") or {}).get("gpus")
+                         if isinstance(data.get("target"), dict) else None,
                          tpot_ms=point["policy"].get("llm_tpot_p95_ms"),
                          input_origin=data.get("input_origin") or run.get("input_origin"))
-        chosen = selections(points) if workload == "llm_sessions" else {}
+        chosen = selections(points) if workload == "llm_sessions" and run.get("input_origin") != "demo" else {}
         for point in points:
             point["selected_for"] = ", ".join(k for k, v in chosen.items() if v == point["load_id"])
         sources.append(dict(sha256=source, workload=workload, selections=chosen,
@@ -42,9 +59,10 @@ def collect(paths, price=None, tpot_ms=None):
                             code_revision=run.get("code_revision"), seed=data.get("seed"),
                             input_sha256=run.get("workload_sha256") or run.get("manifest_sha256")))
         rows.extend(points)
-    key = digest([SCORER_VERSION, sources, [r["policy"] for r in rows], price])
+    faults = ledger_faults(ledger, {WORKLOADS[r["workload"]] for r in rows})
+    key = digest([SCORER_VERSION, sources, [r["policy"] for r in rows], price, faults])
     return dict(schema_version=1, scorer_version=SCORER_VERSION, study_id=key,
-                usd_per_gpu_hour=price, sources=sources, rows=rows)
+                usd_per_gpu_hour=price, sources=sources, rows=rows, faults=faults)
 
 
 def display(v):
@@ -68,6 +86,8 @@ def publish(study, output):
             "Timing alone cannot establish output quality. A dash indicates unavailable evidence.")
     if study["usd_per_gpu_hour"] is not None:
         note += f" GPU price assumption is USD {study['usd_per_gpu_hour']:g} per card-hour."
+    if study["faults"]:
+        note += " Faults in the supplied ledger, outside the load count: " + ", ".join(study["faults"]) + "."
     markdown = [f"# {heading}", "", note.replace(". ", ".\n"), "", "[Full evidence](manifest.json) · [Load data](loads.csv)", ""]
     html = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">',
             f'<title>{heading}</title><style>body{{font:16px system-ui;color:#183748;margin:4%}}'
@@ -77,20 +97,24 @@ def publish(study, output):
             f'<h1>{heading}</h1><p>{note}</p><a href="manifest.json">Full evidence</a> · <a href="loads.csv">Load data</a>']
     for workload in dict.fromkeys(r["workload"] for r in rows):
         group = [r for r in rows if r["workload"] == workload]
-        keys = ["load_id", "clients", "issued", "completed", "status", "on_time"]
+        keys = ["load_id", "target", "gpu_count", "clients", "issued", "completed", "status", "on_time"]
         if workload == "llm_sessions":
-            keys += ["recorded", "tpot_ms", "on_time_per_min", "worst_pass", "worst_issued", "output_tok_s",
+            keys += ["recorded", "ttft_p95_s", "tpot_p95_ms", "tpot_ms", "on_time_per_min", "worst_pass", "worst_issued", "output_tok_s",
                      "gpu_seconds", "usd_per_1000_on_time", "selected_for"]
         else:
             keys += ["planned", "timing", "p95_s", "rate", "unit", "wer", "region_cer"]
-        keys = [k for k in keys if any(k in row for row in group)]
-        headers = [k.replace("_", " ") for k in keys]
+        keys = [k for k in keys if any(row.get(k) is not None for row in group)]
+        labels = {"ttft_p95_s": "p95 first token (s)", "tpot_p95_ms": "p95 per token (ms)",
+                  "tpot_ms": "per-token limit (ms)", "output_tok_s": "output tokens/s",
+                  "worst_pass": "worst client on time", "worst_issued": "worst client issued",
+                  "usd_per_1000_on_time": "USD / 1,000 on time", "on_time_per_min": "on time/min"}
+        headers = [labels.get(k, k.replace("_", " ")) for k in keys]
         markdown += [f"## {workload}", "", "| "+" | ".join(headers)+" |", "|"+"---|"*len(keys)]
         html += [f"<h2>{workload}</h2><div><table><thead><tr>",
                  "".join(f"<th>{h}</th>" for h in headers), "</tr></thead><tbody>"]
         for row in group:
             values = [display(row.get(k)) for k in keys]
-            markdown.append("| "+" | ".join(v.replace("|", "&#124;") for v in values)+" |")
+            markdown.append("| "+" | ".join(escape(v).replace("|", "&#124;") for v in values)+" |")
             html.append("<tr>"+"".join(f"<td>{escape(v)}</td>" for v in values)+"</tr>")
         html.append("</tbody></table></div>")
         markdown.append("")
