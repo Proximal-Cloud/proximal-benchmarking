@@ -181,6 +181,18 @@ with TestClient(main.app) as c:
     s = d["summary"]
     assert s["total_usd_month_at_util"] > 0 and s["usd_per_gpu_hour"] == 0.2 and s["demo"]
     soc = next(x for x in d["benchmarks"] if x["workload"] == "socratic")
+    trace = soc["trace"]
+    assert trace["steps"] >= trace["trajectories"] > 0
+    url = f"/api/runs/{a['id']}/traces/{trace['trial']}"
+    page = c.get(url).json()
+    assert 0 < len(page["rows"]) <= page["page_size"]
+    assert page["rows"][0]["duration_ms"] > 0
+    following = c.get(url, params={"offset": page["page_size"]}).json()
+    assert following["rows"] and following["rows"][0] != page["rows"][0]
+    assert TestClient(main.app).get(url).status_code == 401
+    assert not {"text", "content", "extensions", "model"} & page["rows"][0].keys()
+    assert c.get(url + "?offset=-1").status_code == 422
+    assert c.get(url.replace(a['id'], b['id'])).status_code == 404
     m = next(x for x in soc["levels"][0]["metrics"] if x["key"] == "ttft_s")
     assert all(m[k] is not None for k in ("p50", "p95", "p99", "mean", "max")) and m["p99_low_confidence"]
     assert soc["samples"] and soc["samples"][0]["output"]

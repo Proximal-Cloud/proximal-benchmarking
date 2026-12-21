@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import Trajectories from "../Trajectories.jsx";
 import { isDemo } from "../api.js";
 import { cheapestLlm, inTotal, monthlyTotal, priceChoice, pureMonth, targetVerdict } from "../cost.js";
 import { Badge, Card, ErrorNote, Loading, Notice, RunFlags, Stat, num, pct, signedPct, useLoad, usd } from "../ui.jsx";
@@ -294,6 +295,8 @@ export default function ResultsPage() {
         </table>
         <p className="muted small">Floors come from the settings saved with this run.</p>
       </Card>
+
+      <Trajectories key={id} run={id} benchmarks={benchmarks} />
 
       {benchmarks.map((b) => (
         <Card key={b.file} title={`Latency percentiles: ${b.title}${b.model ? ` · ${b.model}` : ""}`} actions={b.demo_fixture ? <Badge tone="warn">stored result</Badge> : null}>

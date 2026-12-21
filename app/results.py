@@ -7,6 +7,7 @@ from pathlib import Path
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
 
+from . import trajectories
 from .comparison import NOISE, cost_change
 
 METRIC_NAMES = {
@@ -135,6 +136,7 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
         if d.get("bench") == "tutor_judge" and d.get("score") is not None:
             quality["judge_score"] = d["score"]
         out.append({"file": f.name, "workload": workload, "title": title, "model": model, "levels": levels,
+                    "trace": trajectories.summary(R, d),
                     "samples": samples, "quality": quality, "quality_by_lang": d.get("quality_by_lang"),
                     "demo_fixture": bool(d.get("demo_fixture")), "log": f.with_suffix(".log").name if f.with_suffix(".log").exists() else None})
     return out

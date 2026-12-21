@@ -12,14 +12,15 @@ import time
 import urllib.parse
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import UUID
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from bench.core.config import load_yaml
 
-from . import auth, baselines, config, datasets, db, jobs, machine, registry, results
+from . import auth, baselines, config, datasets, db, jobs, machine, registry, results, trajectories
 from . import plan as planmod
 
 WEB = config.ROOT / "web" / "dist"
@@ -442,6 +443,18 @@ def run_detail(rid: str, user: dict = user_dep):
                      "total_usd_month_at_util": (b["summary"] or {}).get("total_usd_month_at_util"),
                      **baselines.cost_change(d["summary"], b["summary"])} if b else None
     return d
+
+
+@app.get("/api/runs/{rid}/traces/{trial}")
+def trace_page(rid: str, trial: UUID, offset: int = Query(0, ge=0), _: dict = user_dep):
+    """Only return the numeric fields used by the Results table."""
+    root = Path(_run_or_404(rid)["dir"])
+    try:
+        return trajectories.page(root, trial, offset)
+    except FileNotFoundError:
+        raise HTTPException(404, "No trajectory for this trial.")
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, "The trajectory file is incomplete.")
 
 
 @app.get("/api/runs/{rid}/report")
