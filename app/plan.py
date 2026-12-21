@@ -35,14 +35,10 @@ from pathlib import Path
 import yaml
 
 from . import config, registry
+from execution.options import LEVELS
 
 MODES = ("quick", "full")
 ENGINES = ("vllm", "demo")
-# Same arguments scripts/run_all.sh uses for QUICK=1 and for the full run.
-LEVELS = {
-    "quick": {"socratic": [2, 8], "chatbot_sharegpt": [2, 8], "tts": [1, 8, 32], "ocr": [1, 4]},
-    "full": {"socratic": [2, 4, 8, 16], "chatbot_sharegpt": [2, 4, 8, 16], "tts": [1, 4, 8, 16, 32, 64], "ocr": [1, 2, 4, 8]},
-}
 SERVING = {"prefix_cache": True, "kv_fp8": False, "max_seqs": 64, "max_model_len": 40960}   # = scripts/serve_llm.sh defaults
 # The batched TTS benchmark serves Indic-Speak with scripts/serve_llm.sh, on this port
 # (bench/tts_bench.py --base-url default).

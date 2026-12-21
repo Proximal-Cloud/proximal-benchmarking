@@ -31,6 +31,8 @@ import yaml
 
 from . import config, machine, plan as planmod, registry
 
+from execution.options import arguments
+
 ROOT = config.ROOT
 
 
@@ -344,11 +346,8 @@ class Runner:
         if self.demo:   # the shape tests/test_end_to_end.sh uses
             args = ["--concurrency", csv(lv or [2, 8]), "--duration", "25", "--warmup-turns", "2", "--grace", "60",
                     "--turn-output-tokens", "80", "--think-time", "0"]
-        elif p["mode"] == "quick":
-            args = ["--concurrency", csv(lv or planmod.LEVELS["quick"]["socratic"]), "--duration", "120", "--warmup-turns", "1"]
         else:
-            args = ["--concurrency", csv(lv or planmod.LEVELS["full"]["socratic"]), "--duration", "300",
-                    "--warmup-turns", "2", "--no-stop-on-slo"]
+            args = arguments(self.plan["mode"], "socratic", lv)
         if not p["compaction"]:
             args.append("--no-compaction")
         self.must([self.py, "bench/llm_sessions.py", "--target", m, "--profile", p["profile"], *self.llm_args(m),
@@ -374,8 +373,7 @@ class Runner:
         sharegpt = config.INPUTS / "datasets" / "ShareGPT_V3_unfiltered_cleaned_split.json"
         if not sharegpt.exists() or not sharegpt.stat().st_size:
             raise RuntimeError(f"ShareGPT isn't in {sharegpt.parent} (run the model download on the Machine page)")
-        args = ["--concurrency", csv(lv or planmod.LEVELS["quick"]["chatbot_sharegpt"]), "--num-prompts", "40"] \
-            if self.plan["mode"] == "quick" else (["--concurrency", csv(lv)] if lv else [])
+        args = arguments(self.plan["mode"], "chatbot_sharegpt", lv)
         self.must([self.py, "bench/standard_bench.py", "--target", m, "--dataset", "sharegpt", *self.llm_args(m),
                    *args, "--out", R / f"public_{m}_sharegpt.json"], R / f"public_{m}_sharegpt.log")
 
@@ -425,8 +423,7 @@ class Runner:
         if not pages.exists() or not any(pages.iterdir()):
             print(f"!! no real pages in {pages}; using placeholder pages (numbers will be optimistic)", flush=True)
             self.must([self.venv("ocr"), "bench/prep_inputs.py", "--pages-dir", pages, "--n", "12"], R / "ocr.log", self.device_env(G))
-        args = ["--workers", _csv(lv or planmod.LEVELS["quick"]["ocr"]), "--pages-per-worker", "5"] if self.plan["mode"] == "quick" \
-            else (["--workers", _csv(lv)] if lv else [])
+        args = arguments(self.plan["mode"], "ocr", lv)
         self.must([self.venv("ocr"), "bench/ocr_bench.py", "--pages-dir", pages, "--gpu", G, *args, "--out", R / "ocr.json"],
                   R / "ocr.log", self.device_env(G))
 
@@ -437,10 +434,8 @@ class Runner:
         try:
             if self.demo:
                 args = ["--base-url", base, "--concurrency", _csv(lv or [1, 4]), "--duration", "10", "--warmup", "2", "--max-tokens", "100"]
-            elif self.plan["mode"] == "quick":
-                args = ["--concurrency", _csv(lv or planmod.LEVELS["quick"]["tts"]), "--duration", "40", "--warmup", "10"]
             else:
-                args = ["--concurrency", _csv(lv or planmod.LEVELS["full"]["tts"]), "--duration", "120", "--warmup", "20"]
+                args = arguments(self.plan["mode"], "tts", lv)
             self.must([self.py, "bench/tts_bench.py", "--mode", "vllm", "--gpu", G, *args, "--out", R / "tts_vllm.json"],
                       R / "tts_vllm.log")
         finally:
