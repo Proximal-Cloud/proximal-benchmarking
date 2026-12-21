@@ -6,6 +6,20 @@ repo because of them. Newest first.
 **Master Plan:** <https://docs.google.com/document/d/1B3BOJzw-5uOxpHmwi_YuzxGkm2REKXSCsD_AQa5c5Lw/edit>
 (the source for the session shape, the ~200 test conversations and the three-repeat rule).
 
+## 2026-12-21 · Open decisions before further GPU runs
+
+| Decision | Proposed reviewers | Evidence needed |
+| --- | --- | --- |
+| Tutoring capacity | Product and performance | Choose the per-token limit and whether any individual client can miss all turns. Compare the historical 60 ms and configured 80 ms policies first. |
+| Student demand | Product and infrastructure | Resolve 100,000 versus 9,000 daily output tokens. Confirm peak traffic, input mix, cache reuse, helper calls, utilization, GPU price and price date. |
+| Quality and retention | Evaluation and data owners | Approve held-out conversations, rubric, quality floors, score coverage and retention terms before saving replies. |
+
+At $2 per student-month, $0.20 per GPU-hour, 30% utilization and 30 days, the four workloads share 360 GPU-seconds per student-day.
+Treat these values as planning assumptions.
+Set a minimum useful improvement, a GPU-hour budget and a stop condition for each hardware experiment.
+Include warmup, failures and retries in study cost.
+Calculate payback only when study cost and savings at equal service and quality are known.
+
 ## 2026-11-18
 
 ### Decided
