@@ -143,7 +143,7 @@ svg{width:100%;height:auto}
 <tr><td>5,364 requests</td><td>18 passes over the set</td><td>Sustained service</td></tr>
 <tr><td>3 long runs</td><td>Different shuffle orders</td><td>Repeatability under load</td></tr>
 </table></div><aside>A confidence interval describes uncertainty in an estimate across repetitions. A p95 describes the spread of requests within a run. Keep both separate from variation across datasets.</aside>
-<footer><span><a href="#evidence">Evidence</a> · README · Matched repetitions, bench/paired_stats.py and N 1, 7</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · README · Matched repetitions, bench/reporting/paired.py and N 1, 7</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-5" data-group="Essentials" data-page="5"><div class="kicker">05 &nbsp; / &nbsp; Essentials</div><h2>Percentiles and pass rules</h2><p class="lead">Read a latency table from the middle to the slow end. Check how many requests are absent before deciding that the service was fast.</p>
 <section id="def-5-1" data-terms="Average Mean and median p50"><h3>Mean and median</h3> <p>Mean is the sum divided by the count. Median, or p50, is the middle after sorting. For waits of 1, 1 and 10 seconds, the mean is 4 seconds and the median is 1.</p></section>
 <section id="def-5-2" data-terms="p95 p95 and p99 p99 Tail latency"><h3>p95 and p99</h3> <p>About 95% or 99% of observations fall at or below these values. Lower is better for delay. The common helper interpolates. The Intel gap chart uses the nearest rank. A small trial gives little evidence about rare delays.</p></section>
@@ -158,7 +158,7 @@ svg{width:100%;height:auto}
 <tr><td>OCR and ASR</td><td>p95 page ≤15 s or transcript ≤2 s</td><td>Lower is better</td></tr>
 <tr><td>Live TTS</td><td>Onset ≤1.5 s, no stalls, speed ≥1.2×</td><td>All on one valid stream</td></tr>
 </table></div><aside>2,419 of 2,530 issued turns passed both Intel timing rules in trial 115. That is 95.6%. The remaining 111 missed at least one rule. This count alone cannot tell you which one.</aside>
-<footer><span><a href="#evidence">Evidence</a> · config/spec.yaml, bench/common.py and N 1–2</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · config/spec.yaml, bench/core/metrics.py and N 1–2</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-6" data-group="LLM" data-page="6"><div class="kicker">06 &nbsp; / &nbsp; LLM</div><h2>Models and token budgets</h2><p class="lead">A large language model reads tokens and predicts the next one. The number of tokens and how much text repeats drive much of the cost.</p>
 <section id="def-6-1" data-terms="31B Gemma Gemma 4 IT LLM LLM and inference Parameters Qwen"><h3>LLM and inference</h3> <p>A large language model uses learned numbers called parameters to generate text. Inference applies a trained model. Gemma 4 31B has about 31 billion parameters. IT indicates instruction tuning.</p></section>
 <section id="def-6-2" data-terms="Checkpoint"><h3>Checkpoint</h3> <p>A saved version of a model. Its configuration and tokenizer determine how inputs and outputs are represented. A revision identifies which copy was tested.</p></section>
@@ -298,7 +298,7 @@ svg{width:100%;height:auto}
 <label>Total time (s) <input id="elapsed" type="number" min="0" step="any" value="7.7"></label>
 <output id="turn" aria-live="polite"></output>
 <p>This checks a single hypothetical turn. To qualify a load, also check the full set of requests and errors.</p></details>
-<footer><span><a href="#evidence">Evidence</a> · bench/llm_sessions.py, C 2–3 and N 2 · 115, 124, 125, 127</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · bench/workloads/llm/sessions.py, C 2–3 and N 2 · 115, 124, 125, 127</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-15" data-group="OCR" data-page="15"><div class="kicker">15 &nbsp; / &nbsp; OCR</div><h2>From a page to words</h2><p class="lead">Optical character recognition turns a page image into text. First find the text, then read the pieces, convert IDs to characters and arrange them in order.</p>
 <section id="def-15-1" data-terms="Bounding box Layout detection OCR Region"><h3>Layout detection</h3> <p>Find rectangles containing text. A missed paragraph never reaches the reader. A box around two columns can mix their words.</p></section>
 <section id="def-15-2" data-terms="Crop and block Isolated block"><h3>Crop and block</h3> <p>A crop is the image inside a rectangle. Isolated blocks give the recognizer a prepared input. A full page also tests box detection and ordering.</p></section>
@@ -329,7 +329,7 @@ svg{width:100%;height:auto}
 <tr><td>Prediction “read that page”</td><td>3</td><td>2 substitutions</td><td>66.7%</td></tr>
 <tr><td>Four extra words</td><td>3</td><td>4 insertions</td><td>133.3%</td></tr>
 </table></div><aside>Error can exceed 100% because predictions can add unlimited text. On the Intel Nayana sample, 75 of 143 regions matched. A recognizer score on those matches alone would hide the other 68.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 4, I 7–9 and 15, N 3 and bench/ocr_bench.py</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 4, I 7–9 and 15, N 3 and bench/workloads/ocr/run.py</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-17" data-group="OCR" data-page="17"><div class="kicker">17 &nbsp; / &nbsp; OCR</div><h2>Page speed and output limits</h2><p class="lead">A short output limit can stop repeated text quickly. It can also cut off a long paragraph. Compare caps within each set. C-DAC used English OmniDocBench pages. Intel used ten Hindi and ten Kannada Nayana pages.</p>
 <section id="def-17-1" data-terms="max_new_tokens OmniDocBench Output cap Truncation"><h3>Output cap</h3> <p>The maximum number of new tokens per crop. Increasing it can rescue cut-off lines or give repeated text more room. Score the entire page at each limit.</p></section>
 <section id="def-17-2" data-terms="Crop batch"><h3>Crop batch</h3> <p>How many regions the recognizer processes together. Eight crops per batch can all belong to one page. The number is independent of the page count.</p></section>
@@ -357,7 +357,7 @@ svg{width:100%;height:auto}
 <tr><th>Same 154 calls</th><th>CPU · 1 thread</th><th>CPU · 4 threads</th><th>GPU 3</th></tr>
 <tr><td>Total decode time</td><td>55.92–57.01 s</td><td>15.38–15.70 s</td><td>0.90–1.97 s</td></tr>
 </table></div><aside>A GPU made sound conversion much faster in the replay. A listener still depends on when new tokens arrive. In the Intel streaming tests, GPU 2 ran the BF16 generator and GPU 1 ran the FP32 decoder.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 8–9, I 12 and N 4 · bench/tts_waveform.py</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, C 8–9, I 12 and N 4 · bench/workloads/tts/waveform.py</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-19" data-group="TTS" data-page="19"><div class="kicker">19 &nbsp; / &nbsp; TTS</div><h2>When a listener hears speech</h2><p class="lead">One measured response contained 4.608 seconds of audio. Follow its clock from the request to the last sound. The player waited for a 250 ms buffer.</p>
 <section id="def-19-1" data-terms="First audio First chunk TTFA"><h3>First chunk</h3> <p>The first decoded samples reached the client at 1.031 s. These samples may start with silence. Adani measured this event. At two clients, BF16 produced 1.11 audio s/s in total with p95 first chunk at 1.89 s. All 12 streams stalled.</p></section>
 <section id="def-19-2" data-terms="Playback start"><h3>Playback start</h3> <p>The buffer held enough audio to start the simulated player at 1.225 s. The player fills in chunks. A 250 ms target does not add exactly 250 ms to first arrival.</p></section>
@@ -441,7 +441,7 @@ svg{width:100%;height:auto}
 <tr><td>Adani repeat</td><td>2</td><td>2</td><td>25.09</td><td>2.04 s</td></tr>
 <tr><td>C-DAC BF16</td><td>16</td><td>8</td><td>176.4</td><td>1.58 s</td></tr>
 </table></div><aside>Adani WER held at 14.81% in the paired comparison. The repeat crossed the timing limit. At 20 C-DAC clients with a batch cap of 20, a 5 ms wait gave 116/200 on time. An 80 ms wait gave 200/200.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–11, I 13 and N 5 · bench/served_asr.py</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–11, I 13 and N 5 · bench/workloads/asr/served.py</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-23" data-group="ASR" data-page="23"><div class="kicker">23 &nbsp; / &nbsp; ASR</div><h2>Why a longer wait helped</h2><p class="lead">On Intel, 20 clients sent 894 requests in the same order in each test. One FP16 worker on GPU 3 accepted up to 20 clips. Only the batch wait changed.</p>
 <section id="def-23-1" data-terms="Queue delay Queue time"><h3>Queue time</h3> <p>Time a request spends waiting for the worker. If the worker starts with 14 clips, the next six can wait through a whole call even when they arrive a moment later.</p></section>
 <section id="def-23-2" data-terms="Service time"><h3>Service time</h3> <p>Time for the worker to process a group. A larger group can take longer per call and still return more transcripts per second.</p></section>
@@ -521,7 +521,7 @@ svg{width:100%;height:auto}
 <tr><td>Compute hours per month</td><td>1,149 × 30 ÷ 3,600</td><td>9.58 GPU-h</td></tr>
 <tr><td>Paid hours at 30%</td><td>9.58 ÷ 0.30</td><td>About 31.9 GPU-h</td></tr>
 </table></div><aside>This example assumes the same prompt mix and sustained rate as the 21-client short tutor. It covers only the LLM line. A different cache hit rate, longer prompts or a stricter quality rule can change the estimate.</aside>
-<footer><span><a href="#evidence">Evidence</a> · config/spec.yaml and bench/cost_report.py · planning assumptions</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · config/spec.yaml and bench/reporting/cost.py · planning assumptions</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-28" data-group="Planning" data-page="28"><div class="kicker">28 &nbsp; / &nbsp; Planning</div><h2>Which result should I quote?</h2><p class="lead">State the workload, devices, offered load, time window or sample size, total rate, per-request outcome and limits. Compare only runs that share the same test conditions.</p>
 <section id="def-28-1" data-terms="Throughput claim"><h3>Throughput claim</h3> <p>Intel TP4 reached 697.7 total output tokens/s at 512 ShareGPT clients. The p95 first token took 132.69 s and 26 responses were empty or whitespace. This is a burst result.</p></section>
 <section id="def-28-2" data-terms="Interactive claim"><h3>Interactive claim</h3> <p>Intel trial 127 used four B70s for 15 minutes with 21 short-history tutoring clients. All 2,436 turns met both timing rules. The test measured delivery speed. It did not grade teaching quality.</p></section>

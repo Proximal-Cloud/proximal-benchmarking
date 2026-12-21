@@ -16,7 +16,7 @@ The seed stays fixed for each prompt across levels and repeats.
 ```bash
 source scripts/env.sh
 export "${GPU_VISIBLE_ENV}=0"
-"$VENVS/tts/bin/python" bench/tts_waveform.py --engine hf --device "$GPU_BACKEND" \
+"$VENVS/tts/bin/python" -m bench.workloads.tts.waveform --engine hf --device "$GPU_BACKEND" \
   --gpu 0 --users 1 2 --out results/tts-hf
 ```
 
@@ -26,13 +26,13 @@ Select `--decoder-device cpu` for host decoding, or select the server accelerato
 Record the server launch arguments, version, LM precision, device assignment, and CPU allocation with the result.
 
 ```bash
-"$VENVS/tts/bin/python" bench/tts_waveform.py --engine vllm --served-model indic-speak \
+"$VENVS/tts/bin/python" -m bench.workloads.tts.waveform --engine vllm --served-model indic-speak \
   --base-url http://127.0.0.1:8004/v1 --gpu 0 --decoder-device cpu \
   --users 1 2 4 8 --out results/tts-whole
-"$VENVS/tts/bin/python" bench/tts_waveform.py --engine vllm --served-model indic-speak \
+"$VENVS/tts/bin/python" -m bench.workloads.tts.waveform --engine vllm --served-model indic-speak \
   --base-url http://127.0.0.1:8004/v1 --gpu 0 --decoder-device cpu \
   --users 1 2 4 8 --flush-frames 4 --lookahead-frames 8 --out results/tts-stream
-"$VENVS/asr/bin/python" bench/tts_intelligibility.py results/tts-whole results/tts-stream \
+"$VENVS/asr/bin/python" -m bench.workloads.tts.intelligibility results/tts-whole results/tts-stream \
   --device cpu --out results/tts-quality
 ```
 
@@ -70,7 +70,7 @@ Keep generated datasets and WAVs under the ignored results directory.
 ```bash
 mkdir -p results/tts-pilot
 curl -fL https://huggingface.co/datasets/sarvamai/tts-general-benchmark/resolve/c68a26f375d4b2ef310017310ef81405ca7695b0/data/train-00000-of-00001.parquet -o results/tts-pilot/source.parquet
-python3 bench/tts_manifest.py results/tts-pilot/source.parquet results/tts-pilot/manifest.jsonl
+python3 -m bench.workloads.tts.manifest results/tts-pilot/source.parquet results/tts-pilot/manifest.jsonl
 ```
 
 For each server configuration, pass the same manifest and `--users 1 --repeats 1` to the waveform runner.
@@ -96,7 +96,7 @@ HF returns a waveform and leaves unavailable token fields null.
 ## Compare matched prompts and collect listening votes
 
 ```bash
-python3 bench/tts_compare.py --pair results/ref-1 results/candidate-1 \
+python3 -m bench.workloads.tts.compare --pair results/ref-1 results/candidate-1 \
   --pair results/ref-2 results/candidate-2 --out results/listening
 ```
 
@@ -110,7 +110,7 @@ An aborted cohort cannot establish a language ranking or capacity.
 Give each native listener a separate copy of the listeners folder.
 Ask which rendition sounds more natural for the displayed text, allow a tie, and record defects such as an incorrect number, pronunciation error, repetition or unnatural pause.
 Only the analyst uses private-key.json.
-Run `python3 bench/tts_votes.py results/listening/private-key.json listener-1.csv listener-2.csv` to tally preferences and ties by language and selection group.
+Run `python3 -m bench.workloads.tts.votes results/listening/private-key.json listener-1.csv listener-2.csv` to tally preferences and ties by language and selection group.
 Report random pairs separately from duration outliers.
 For calibration of the ASR judge, an optional separate reference track can use human recordings and transcripts from the Hindi and Kannada test splits of IndicVoices-R.
 Record access terms, source IDs, and any overlap with model training data.
@@ -136,7 +136,7 @@ Each issued request records its scheduled offset and queue delay.
 The default remains closed-loop when a rate is omitted.
 
 ```bash
-python3 bench/tts_coverage.py results/tts-pilot/manifest.jsonl \
+python3 -m bench.workloads.tts.coverage results/tts-pilot/manifest.jsonl \
   results/ref-1 results/candidate-1 > results/tts-pilot/coverage.json
 ```
 
@@ -148,7 +148,7 @@ The buffer table gives on-time, within-stall-budget, and jointly usable counts a
 End-to-end real-time factor divides elapsed request time by generated audio duration, so smaller is faster.
 Report issued and planned counts alongside these completion-conditioned metrics.
 
-If failures repeatedly stop the pilot early, rotate the input order between matched restarts using `tts_manifest.py --start-block N`.
+If failures repeatedly stop the pilot early, rotate the input order between matched restarts using `python3 -m bench.workloads.tts.manifest --start-block N`.
 Both precisions in a restart pair must receive the same rotated manifest.
 Rotation keeps prompt IDs and seeds and preserves the interleaved language blocks.
 Keep the original order for reproducing a failure.

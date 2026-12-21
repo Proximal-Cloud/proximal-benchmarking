@@ -5,7 +5,7 @@ Use a fresh output directory per trial and record the model and tokenizer revisi
 Start each engine afresh, replay the same inputs and seed within each pair, and alternate which engine runs first.
 
 The public LLM test saturates each concurrency level by default.
-Set `PUBLIC_REQUEST_RATE=5` with `scripts/run_all.sh` or pass `--request-rate 5` to `bench/standard_bench.py` to offer five requests per second with the same concurrency cap.
+Set `PUBLIC_REQUEST_RATE=5` with `scripts/run_all.sh` or pass `--request-rate 5` to `bench/workloads/llm/standard.py` to offer five requests per second with the same concurrency cap.
 Repeat at increasing rates to find where latency increases or completions fall behind.
 The tutoring test models users who wait for each reply before issuing the next turn.
 
@@ -27,7 +27,7 @@ Compare independent pairs at one load level with the following command.
 Repeat `--pair` for each pair, keeping the baseline first even when it ran second.
 
 ```bash
-python3 bench/paired_stats.py --level 'concurrency 2' --metric joint_passes_per_min \
+python3 -m bench.reporting.paired --level 'concurrency 2' --metric joint_passes_per_min \
   --pair results/a1/socratic_model.json results/b1/socratic_model.json \
   --pair results/a2/socratic_model.json results/b2/socratic_model.json
 ```
@@ -45,7 +45,7 @@ The client uses the endpoint's tokenizer.
 For example, this command tests 16,384 and 32,768 tokens per user, with 512 output tokens included in each limit.
 
 ```bash
-python3 bench/standard_bench.py --mode full-context --target gemma31b-w4 \
+python3 -m bench.workloads.llm.standard --mode full-context --target gemma31b-w4 \
   --base-url http://localhost:8000/v1 --dataset-path "$INPUTS/datasets/ShareGPT_V3_unfiltered_cleaned_split.json" \
   --contexts 16384,32768 --output-tokens 512 --concurrency 16 \
   --gpus 1,3 --device-pci 0000:64:00.0,0000:a6:00.0 --serving-config serving.json \
@@ -66,7 +66,7 @@ Retrieval adds three independent scored requests with a record near the beginnin
 Their latency is excluded from the capacity burst.
 
 Each trial has its own evidence directory beside the output JSON.
-Regenerate a combined table from saved runs with `python3 bench/llm_report.py --out results/llm-summary results/context.json results/public_model_sharegpt.json`.
+Regenerate a combined table from saved runs with `python3 -m bench.reporting.llm --out results/llm-summary results/context.json results/public_model_sharegpt.json`.
 The native client flushes request events as it receives them.
 Use the final request states and last scheduler sample to distinguish failures, interruptions, active requests and queued requests.
 The public vLLM client retains its command, raw detailed result, logs and sampled server counters.
@@ -87,7 +87,7 @@ Start both servers before running the comparison.
 Control or record cache state between trials.
 
 ```bash
-python3 bench/matched_runs.py --pairs 6 --seed 100 --baseline baseline.json --candidate candidate.json \
+python3 -m bench.execution.matched --pairs 6 --seed 100 --baseline baseline.json --candidate candidate.json \
   --out-dir results/comparison-01 -- --mode full-context --contexts 16384 --output-tokens 512 \
   --concurrency 16 --target gemma31b-w4 --dataset-path "$INPUTS/datasets/ShareGPT_V3_unfiltered_cleaned_split.json"
 ```

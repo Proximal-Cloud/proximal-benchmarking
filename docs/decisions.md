@@ -26,7 +26,7 @@ Calculate payback only when study cost and savings at equal service and quality 
 
 | Topic | Decision | What changed here |
 | --- | --- | --- |
-| History compaction (roadmap 2.5) | Start with compaction on; remove it later. It must be switchable. | `compaction` in run plans and session profiles, an on/off control on the Run page, `--no-compaction` in `bench/llm_sessions.py`. Without compaction the plan check requires `serving.max_model_len` to hold the whole session (~42,600 tokens for the Master Plan session; default 40,960), passed to `scripts/serve_llm.sh` as `MAX_MODEL_LEN`. |
+| History compaction (roadmap 2.5) | Start with compaction on; remove it later. It must be switchable. | `compaction` in run plans and session profiles, an on/off control on the Run page, `--no-compaction` in `bench/workloads/llm/sessions.py`. Without compaction the plan check requires `serving.max_model_len` to hold the whole session (~42,600 tokens for the Master Plan session; default 40,960), passed to `scripts/serve_llm.sh` as `MAX_MODEL_LEN`. |
 | Baselines (roadmap 2.2) | One baseline per model per machine. | Baselines and "vs baseline" are grouped by the run's tutor LLM(s) on its machine (was: per hardware tier). |
 | Run page "pick the machine" | One app drives one server; the server may have several GPUs. | The Run page no longer picks a machine. Runs are priced as this server (`BENCH_MACHINE`, else matched by hostname, else `default_machine`). |
 | Login | Google SSO. | Optional Google sign-in (`BENCH_GOOGLE_*`, see README). Workspace accounts on the allowed domains get an account on first sign-in. Email + password stays for admin-added accounts. |
@@ -39,7 +39,7 @@ Calculate payback only when study cost and savings at equal service and quality 
 
 | Topic | Owner | Notes |
 | --- | --- | --- |
-| Tutor judge: the ~200 test conversations, the rubric, the judge model | Us | To be defined by the benchmarking team. The scoring script is built (`bench/tutor_judge.py`) with a draft rubric in `config/judge.yaml`; it needs these three inputs. |
+| Tutor judge: the ~200 test conversations, the rubric, the judge model | Us | To be defined by the benchmarking team. The scoring script is built (`bench/workloads/llm/judge.py`) with a draft rubric in `config/judge.yaml`; it needs these three inputs. |
 | Human work: ratings for ~50 tutor replies, the TTS listening panel, true transcriptions of the handwritten OCR pages | Us | To be done by the benchmarking team. |
 | Quality floors: margin from the baseline, and who signs them off | Us | `quality_floors` in `config/spec.yaml` stays empty until decided. |
 | "2 main calls + ~5 helper calls" per question | Vinita | The question was unclear; see the rephrased question below. |

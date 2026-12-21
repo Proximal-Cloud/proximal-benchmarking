@@ -9,8 +9,8 @@ Use a new directory for each study.
 ```sh
 python -m pip install -r requirements-app.txt
 python -m app.plan_run plans/demo.yaml --out results/demo
-python bench/study.py results/demo/socratic_*.json --out results/example-60 --tpot-ms 60 --usd-per-gpu-hour 0.20
-python bench/study.py results/demo/socratic_*.json --out results/example-80 --tpot-ms 80 --usd-per-gpu-hour 0.20
+python -m bench.reporting.study results/demo/socratic_*.json --out results/example-60 --tpot-ms 60 --usd-per-gpu-hour 0.20
+python -m bench.reporting.study results/demo/socratic_*.json --out results/example-80 --tpot-ms 80 --usd-per-gpu-hour 0.20
 ```
 
 Open `report.html` in each study directory.
@@ -55,7 +55,7 @@ By default a timeout ends the attempt.
 Use `--retry-timeouts` on the tutor client to repeat that turn once and count both attempts.
 
 ```sh
-PYTHONPATH=bench python -c 'import sys, collections, evidence.journal as j
+python -c 'import sys, collections, bench.evidence.journal as j
 print(collections.Counter(r["outcome"] for r in j.reconcile(sys.argv[1])))' results/demo/socratic_*.jsonl
 ```
 
@@ -109,8 +109,8 @@ The first command creates the private reply file exclusively with mode 0600.
 The second calls only the judge.
 
 ```sh
-python bench/tutor_judge.py --target gemma31b-w4 --save-replies "$PRIVATE_DIR/replies.json" --out results/grades-v1.json
-python bench/tutor_judge.py --target gemma31b-w4 --regrade "$PRIVATE_DIR/replies.json" --rubric judge.yaml --out results/grades-v2.json
+python -m bench.workloads.llm.judge --target gemma31b-w4 --save-replies "$PRIVATE_DIR/replies.json" --out results/grades-v1.json
+python -m bench.workloads.llm.judge --target gemma31b-w4 --regrade "$PRIVATE_DIR/replies.json" --rubric judge.yaml --out results/grades-v2.json
 ```
 
 Keep the same target and conversations.
@@ -127,7 +127,7 @@ Input totals include cached tokens and output totals include reasoning tokens.
 
 ```sh
 python -m pip install -r requirements-atif.txt
-python bench/export_atif.py tests/fixtures/agent/session.json --out results/agent-example
+python -m bench.evidence.atif tests/fixtures/agent/session.json --out results/agent-example
 ```
 
 The adapter validates the event stream and consolidated trajectory with the [ATIF v2 SDK](https://atif.harborframework.com/spec/v2.0).

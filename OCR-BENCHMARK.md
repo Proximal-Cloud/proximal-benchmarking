@@ -16,7 +16,7 @@ Use the pinned snapshot directory rather than the renamed copies in the public-i
 
 ```bash
 source scripts/env.sh
-"$VENVS/ocr/bin/python" bench/ocr_bench.py \
+"$VENVS/ocr/bin/python" -m bench.workloads.ocr.run \
   --omnidoc-snapshot "$SNAPSHOT" --limit-pages 4 --workers 1,2 --passes 1 \
   --profile-stages --parser-kwargs '{"device":"xpu"}' --gpu 2 \
   --out results/ocr-pilot/ocr.json
@@ -51,7 +51,7 @@ Extra predicted blocks are outside this diagnostic, so use the full Markdown eva
 For a completed pass, export page-aligned Markdown and the corresponding original annotations.
 
 ```bash
-python3 bench/ocr_export.py results/ocr-pilot/ocr.json "$SNAPSHOT" \
+python3 -m bench.workloads.ocr.export results/ocr-pilot/ocr.json "$SNAPSHOT" \
   --workers 1 --pass-number 1 --out results/ocr-pilot/eval-1
 ```
 

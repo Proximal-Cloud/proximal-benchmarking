@@ -181,7 +181,7 @@ The October dates come from the original measurement files, which predate the sa
   Playback rates count valid decoded audio.
   The playback target requires an audible start within 1.5 s and no stalls.
   Each trial used the same 12 prompts.
-  The two failure index columns count from zero in the [default prompt list](../../bench/tts_texts.py).
+  The two failure index columns count from zero in the [default prompt list](../../bench/workloads/tts/texts.py).
 - A blank field means the value is unavailable or does not apply.
   Model revision prefixes identify the cached checkpoints.
   The ledger excludes source audio, pages, prompts and generated responses.

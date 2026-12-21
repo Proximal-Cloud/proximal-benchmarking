@@ -387,7 +387,7 @@ This project needs at least six pairs for a finite two-sided 95% median interval
 > A p95 describes the spread of requests within a run.
 > Keep both separate from variation across datasets.
 
-[Evidence](#evidence) · README · Matched repetitions, bench/paired_stats.py and N 1, 7
+[Evidence](#evidence) · README · Matched repetitions, bench/reporting/paired.py and N 1, 7
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -466,7 +466,7 @@ Subtract two percentages directly for percentage points.
 > The remaining 111 missed at least one rule.
 > This count alone cannot tell you which one.
 
-[Evidence](#evidence) · config/spec.yaml, bench/common.py and N 1–2
+[Evidence](#evidence) · config/spec.yaml, bench/core/metrics.py and N 1–2
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1131,7 +1131,7 @@ A burst can include the whole drain.
 > A cap of 23 gave 61.73 ms TPOT at p95.
 > Different rules failed.
 
-[Evidence](#evidence) · bench/llm_sessions.py, C 2–3 and N 2 · 115, 124, 125, 127
+[Evidence](#evidence) · bench/workloads/llm/sessions.py, C 2–3 and N 2 · 115, 124, 125, 127
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1288,7 +1288,7 @@ It requires IoU of at least 0.5.
 > On the Intel Nayana sample, 75 of 143 regions matched.
 > A recognizer score on those matches alone would hide the other 68.
 
-[Evidence](#evidence) · Reports A 4, I 7–9 and 15, N 3 and bench/ocr_bench.py
+[Evidence](#evidence) · Reports A 4, I 7–9 and 15, N 3 and bench/workloads/ocr/run.py
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1439,7 +1439,7 @@ Intel replay held input fixed so the comparison excluded generation.
 > A listener still depends on when new tokens arrive.
 > In the Intel streaming tests, GPU 2 ran the BF16 generator and GPU 1 ran the FP32 decoder.
 
-[Evidence](#evidence) · Reports A 5, C 8–9, I 12 and N 4 · bench/tts_waveform.py
+[Evidence](#evidence) · Reports A 5, C 8–9, I 12 and N 4 · bench/workloads/tts/waveform.py
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1730,7 +1730,7 @@ The second 16-client run had 562 word edits in 4,488 reference words, or 12.52% 
 > At 20 C-DAC clients with a batch cap of 20, a 5 ms wait gave 116/200 on time.
 > An 80 ms wait gave 200/200.
 
-[Evidence](#evidence) · Reports A 6, C 10–11, I 13 and N 5 · bench/served_asr.py
+[Evidence](#evidence) · Reports A 6, C 10–11, I 13 and N 5 · bench/workloads/asr/served.py
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -2088,7 +2088,7 @@ Include other infrastructure separately.
 > It covers only the LLM line.
 > A different cache hit rate, longer prompts or a stricter quality rule can change the estimate.
 
-[Evidence](#evidence) · config/spec.yaml and bench/cost_report.py · planning assumptions
+[Evidence](#evidence) · config/spec.yaml and bench/reporting/cost.py · planning assumptions
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -2216,12 +2216,12 @@ The launch command establishes the setting used in a test.
 
 ### Measurement code
 
-- [bench/llm_sessions.py](../../bench/llm_sessions.py)
-- [bench/paired_stats.py](../../bench/paired_stats.py)
-- [bench/ocr_bench.py](../../bench/ocr_bench.py)
-- [bench/tts_waveform.py](../../bench/tts_waveform.py)
-- [bench/served_asr.py](../../bench/served_asr.py)
-- [bench/cost_report.py](../../bench/cost_report.py)
+- [bench/workloads/llm/sessions.py](../../bench/workloads/llm/sessions.py)
+- [bench/reporting/paired.py](../../bench/reporting/paired.py)
+- [bench/workloads/ocr/run.py](../../bench/workloads/ocr/run.py)
+- [bench/workloads/tts/waveform.py](../../bench/workloads/tts/waveform.py)
+- [bench/workloads/asr/served.py](../../bench/workloads/asr/served.py)
+- [bench/reporting/cost.py](../../bench/reporting/cost.py)
 - [docs/intel-gemma/README.md](../../docs/intel-gemma/README.md)
 - [ASR-QUALITY.md](../../ASR-QUALITY.md)
 - [TTS-BENCHMARK.md](../../TTS-BENCHMARK.md)

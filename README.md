@@ -137,7 +137,7 @@ If a Bodhan model later fails because of a package clash with vLLM, re-run with
 ### 8. Build the test inputs (ASR recordings, OCR pages)
 
 ```bash
-$VENVS/tts/bin/python bench/prep_public_inputs.py --out "$INPUTS" --cache "$TF_HOME/dataset-cache"
+$VENVS/tts/bin/python -m bench.datasets.public --out "$INPUTS" --cache "$TF_HOME/dataset-cache"
 ```
 
 This downloads and trims public datasets: children's and adult read speech in Hindi, Marathi
@@ -254,9 +254,9 @@ Use the [web app guide](docs/guides/web.md) to start the app, set up accounts, r
 
 ```bash
 source scripts/env.sh
-$VENVS/vllm/bin/python bench/cost_report.py --results results/<machine>-<date-time>                 # after editing config
-$VENVS/vllm/bin/python bench/cost_report.py --results results/<machine>-<date-time> --machine mybox
-$VENVS/vllm/bin/python bench/cost_report.py --results results/<machine>-<date-time> --usd-per-gpu-hour 0.35
+$VENVS/vllm/bin/python -m bench.reporting.cost --results results/<machine>-<date-time>                 # after editing config
+$VENVS/vllm/bin/python -m bench.reporting.cost --results results/<machine>-<date-time> --machine mybox
+$VENVS/vllm/bin/python -m bench.reporting.cost --results results/<machine>-<date-time> --usd-per-gpu-hour 0.35
 ```
 
 This rewrites `report.html`, `report.md` and `report.json` inside that run's folder.
@@ -307,6 +307,8 @@ It becomes its own numbered line in the report (5. …). The total uses the chea
 
 ## Repository layout
 
+See the [benchmark package guide](bench/README.md) for module commands.
+
 | Path | What it does |
 | --- | --- |
 | `config/spec.yaml` | student-day volumes, machine prices, utilization, latency targets, hosted prices |
@@ -318,12 +320,12 @@ It becomes its own numbered line in the report (5. …). The total uses the chea
 | `bench/execution/` | Shared quick and full run settings |
 | `bench/workloads/` | LLM, ASR, TTS and OCR inputs and service checks |
 | `bench/evidence/` | Versioned records and request journals |
-| `bench/reporting/` · `bench/study.py` | Cost selection, offline scoring and study exports |
-| `bench/llm_sessions.py` | Socratic sessions: concurrent students sharing one system prompt, with history |
-| `bench/standard_bench.py` | public benchmark: `vllm bench serve` on ShareGPT |
-| `bench/tts_bench.py`, `asr_bench.py`, `ocr_bench.py` | the Bodhan benchmarks |
-| `bench/cost_report.py`, `html_report.py` | results → `report.html` / `report.md` / `report.json` |
-| `bench/prep_public_inputs.py` | builds ASR recordings and OCR pages from public datasets |
+| `bench/reporting/` · `bench/reporting/study.py` | Cost selection, offline scoring and study exports |
+| `bench/workloads/llm/sessions.py` | Socratic sessions: concurrent students sharing one system prompt, with history |
+| `bench/workloads/llm/standard.py` | public benchmark: `vllm bench serve` on ShareGPT |
+| `bench/workloads/tts/run.py`, `bench/workloads/asr/offline.py`, `bench/workloads/ocr/run.py` | the Bodhan benchmarks |
+| `bench/reporting/cost.py`, `bench/reporting/html.py` | results → `report.html` / `report.md` / `report.json` |
+| `bench/datasets/public.py` | builds ASR recordings and OCR pages from public datasets |
 | `app/` | the web app: FastAPI service, job runner, run plans (`app/plan_run.py` also works from the command line) |
 | `web/` | the web app's React UI (Vite); built into `web/dist` |
 | `plans/` | saved run plans |
@@ -342,7 +344,7 @@ The host needs `aiohttp` in that environment.
 ```bash
 source scripts/env.sh
 export "${GPU_VISIBLE_ENV}=0"
-"$VENVS/asr/bin/python" bench/served_asr.py --device "$GPU_BACKEND" --gpu 0 \
+"$VENVS/asr/bin/python" -m bench.workloads.asr.served --device "$GPU_BACKEND" --gpu 0 \
   --manifest "$INPUTS/audio/manifest.tsv" --out "results/served-asr-$(date +%Y%m%d-%H%M%S)"
 ```
 
@@ -431,7 +433,7 @@ LLM_ENGINE=llm-scaler scripts/run_all.sh
 Pass the printed result directories to the comparison script in run order.
 
 ```bash
-"$VENVS/bench/bin/python" bench/compare_llm.py "results/VLLM-RUN" "results/LLM-SCALER-RUN"
+"$VENVS/bench/bin/python" -m bench.reporting.compare_llm "results/VLLM-RUN" "results/LLM-SCALER-RUN"
 ```
 
 The comparison shows throughput, p95 latency, errors, and available cache metrics at each level.

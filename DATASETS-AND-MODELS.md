@@ -23,8 +23,8 @@ The [Bodhan OCR and ASR datasets](BODHAN-DATASETS.md) require a Hugging Face acc
 | Dataset or workload | Test inputs | Purpose |
 | --- | --- | --- |
 | [ShareGPT V3](https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered) | `ShareGPT_V3_unfiltered_cleaned_split.json` | Measure throughput and latency for independent chat requests. |
-| [Socratic tutoring sessions](bench/llm_sessions.py) | Simulated students share a system prompt and keep separate conversation histories. | Measure response time and cache use as conversations grow. |
-| [Random prompts](bench/standard_bench.py) | 1,024 input tokens and 128 output tokens by default | **Optional** fixed-length load test. |
+| [Socratic tutoring sessions](bench/workloads/llm/sessions.py) | Simulated students share a system prompt and keep separate conversation histories. | Measure response time and cache use as conversations grow. |
+| [Random prompts](bench/workloads/llm/standard.py) | 1,024 input tokens and 128 output tokens by default | **Optional** fixed-length load test. |
 
 ## OCR
 
@@ -42,9 +42,9 @@ The [Bodhan OCR and ASR datasets](BODHAN-DATASETS.md) require a Hugging Face acc
 | [NayanaOCRBench Natural](https://huggingface.co/datasets/Cognitive-Lab/NayanaOCRBench_Natural) | 10 Hindi and 10 Kannada pages in the pilot, plus 10 new pages per language | Test layout, reading order, recognition and page throughput. |
 | [Sarvam Indic OCR Bench](https://huggingface.co/datasets/sarvamai/indic-ocr-bench) | 51 Hindi and 51 Kannada text blocks | Compare decoders on isolated text blocks. |
 | [OmniDocBench](https://huggingface.co/datasets/opendatalab/OmniDocBench) | 20 English pages in the [A100 tests](docs/benchmark-reports/cdac-a100.md) | Measure page latency, throughput and character errors. |
-| [DrawEduMath](https://huggingface.co/datasets/Heffernan-WPI-Lab/DrawEduMath) | Handwritten math answers from students | **Optional** handwriting input for [page tests](bench/prep_public_inputs.py). |
-| Wikisource ([Hindi](https://hi.wikisource.org/), [Kannada](https://kn.wikisource.org/)) | Scanned pages with proofread text | **Optional** reference text for [OCR scoring](bench/prep_public_inputs.py). |
-| [Generated practice sheets](bench/prep_inputs.py) | Typed English exercises | **Optional** smoke test when page scans are unavailable. |
+| [DrawEduMath](https://huggingface.co/datasets/Heffernan-WPI-Lab/DrawEduMath) | Handwritten math answers from students | **Optional** handwriting input for [page tests](bench/datasets/public.py). |
+| Wikisource ([Hindi](https://hi.wikisource.org/), [Kannada](https://kn.wikisource.org/)) | Scanned pages with proofread text | **Optional** reference text for [OCR scoring](bench/datasets/public.py). |
+| [Generated practice sheets](bench/workloads/ocr/placeholders.py) | Typed English exercises | **Optional** smoke test when page scans are unavailable. |
 
 ## TTS
 
@@ -53,14 +53,14 @@ The [Bodhan OCR and ASR datasets](BODHAN-DATASETS.md) require a Hugging Face acc
 | Model | Role | Use |
 | --- | --- | --- |
 | [Bodhan Indic-Speak](https://huggingface.co/bodhan-ai/indic-speak) | Speech generator | Generate speech tokens from text. |
-| [SNAC 24 kHz](https://huggingface.co/hubertsiuzdak/snac_24khz) and [Vocos](bench/tts_waveform.py) | Audio decoder | Convert speech tokens to audio with the Vocos weights from Indic-Speak. |
-| [Bodhan Indic-Transcribe-Core](https://huggingface.co/bodhan-ai/indic-transcribe-core) | Intelligibility check | [Transcribe generated audio](bench/tts_intelligibility.py) and compare it with the input text. |
+| [SNAC 24 kHz](https://huggingface.co/hubertsiuzdak/snac_24khz) and [Vocos](bench/workloads/tts/waveform.py) | Audio decoder | Convert speech tokens to audio with the Vocos weights from Indic-Speak. |
+| [Bodhan Indic-Transcribe-Core](https://huggingface.co/bodhan-ai/indic-transcribe-core) | Intelligibility check | [Transcribe generated audio](bench/workloads/tts/intelligibility.py) and compare it with the input text. |
 
 ### Datasets
 
 | Dataset or prompt set | Test inputs | Purpose |
 | --- | --- | --- |
-| [Tutoring prompts](bench/tts_texts.py) | 12 prompts in Hindi, English and Kannada, including one mixed Hindi-English prompt | Measure startup delay, playback stalls and speech intelligibility. |
+| [Tutoring prompts](bench/workloads/tts/texts.py) | 12 prompts in Hindi, English and Kannada, including one mixed Hindi-English prompt | Measure startup delay, playback stalls and speech intelligibility. |
 | [Sarvam TTS General Benchmark](https://huggingface.co/datasets/sarvamai/tts-general-benchmark) | The [pilot](TTS-BENCHMARK.md) selected 40 prompts each in Hindi, English and Kannada. | Test different text lengths and use cases in a partially completed pilot. |
 | [Seed 1004 regression set](config/tts/seed1004-regression.jsonl) | Five tutoring prompts in a fixed order | Check whether generation reaches the token limit again with the same seeds. |
 | [Tutoring challenge](config/tts/tutoring-challenge.jsonl) | Six prompts in Hindi, English and Kannada | **Optional** checks for names, quantities, units and language changes. |

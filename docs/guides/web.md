@@ -1,8 +1,8 @@
 # Web app
 
-The same benchmarks from a browser: pick what to run, watch it live, and see cost, speed and
-quality side by side. The app wraps the scripts (it starts `bench/*.py` as background jobs and
-reads the JSON they write), so its numbers are the command line's numbers.
+Use the browser to select benchmarks, watch progress and compare cost, speed and quality.
+The app runs the same Python modules as the command line.
+It reads the JSON files that those modules write.
 
 ```bash
 export DATA_ROOT=/data
@@ -88,7 +88,7 @@ folder and run index, whatever `scripts/env.sh` exported.
 
 ## Tutor quality: the judge model
 
-`bench/tutor_judge.py` has the tutor model answer a set of test conversations, then a judge
+`bench/workloads/llm/judge.py` has the tutor model answer a set of test conversations, then a judge
 model scores each reply against the rubric in `config/judge.yaml`. The run's score (0-1) shows
 in the Quality table on **Results**, in **Compare**, and next to the sample replies on
 **Detailed results**. A floor for it is `quality_floors.tutor_judge_min` in `config/spec.yaml`.
@@ -102,7 +102,7 @@ in the Quality table on **Results**, in **Compare**, and next to the sample repl
 - **From the app:** set "Judge the tutor's replies" to on, on the **Run** page (or `judge: true`
   in a run plan). The demo engine skips this step: it has no real judge model.
 
-TTS intelligibility (`bench/tts_intelligibility.py`) also shows in the Quality table when its
+TTS intelligibility (`bench/workloads/tts/intelligibility.py`) also shows in the Quality table when its
 output is written to `<run folder>/tts_intelligibility/`.
 
 ## Nightly run with alerts

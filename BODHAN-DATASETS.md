@@ -13,9 +13,9 @@ asr_data=$("$hf" download bodhan-ai/asr-eval-500 --repo-type dataset --revision 
 ocr_data=$("$hf" download bodhan-ai/indic-ocr-sample-data --repo-type dataset --revision 8e0908e305650cb94dee3d0f8f987a66dab5349b)
 asr_model=$("$hf" download bodhan-ai/indic-transcribe-core --revision e083ab7dfeeddcb5c0b4a2d7df53f53e7b0f1537)
 ocr_model=$("$hf" download bodhan-ai/indic-ocr --revision cd50d301d0e17e8ecb32fc49c8ccbd7914dcfc25)
-ZE_AFFINITY_MASK=0 "$VENVS/asr/bin/python" bench/bodhan_eval.py asr \
+ZE_AFFINITY_MASK=0 "$VENVS/asr/bin/python" -m bench.datasets.bodhan asr \
   --dataset-dir "$asr_data" --model-dir "$asr_model" --out results/bodhan-asr
-ZE_AFFINITY_MASK=2 "$VENVS/ocr/bin/python" bench/bodhan_eval.py ocr \
+ZE_AFFINITY_MASK=2 "$VENVS/ocr/bin/python" -m bench.datasets.bodhan ocr \
   --dataset-dir "$ocr_data" --model-dir "$ocr_model" --out results/bodhan-ocr
 ```
 

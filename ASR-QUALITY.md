@@ -5,7 +5,7 @@ The Hindi reference annotations and public dataset exports belong under the igno
 
 ## Compare model precision
 
-Use `bench/served_asr.py --backend hf --dtype bfloat16` or `--dtype float16` to change the parameter type at load time.
+Use `python -m bench.workloads.asr.served --backend hf --dtype bfloat16` or `--dtype float16` to change the parameter type at load time.
 Use the same checkpoint, audio manifest, seed, concurrency, and batch size for the FP32 control and both candidates.
 The HF runner accepts batch sizes 1, 2, 4, 8, 10, 12, 14, 16, 20, 24 and 32 with `--batch-size`.
 At batch sizes above one, `--batch-wait-ms` limits how long the first request waits for more uploads.
@@ -23,7 +23,7 @@ Include clips with an empty entity array to distinguish reviewed coverage from m
 Freeze the labels and approved spellings before comparing predictions.
 
 ```bash
-python3 bench/asr_entities.py annotations.json results/example/run > entity-quality.json
+python3 -m bench.workloads.asr.entities annotations.json results/example/run > entity-quality.json
 ```
 
 The local scorer matches whole token sequences in reference order.
@@ -45,9 +45,9 @@ The metadata preserves excluded rows for coverage reporting.
 ```bash
 source scripts/env.sh
 for corpus in monsoon entity; do
-  "$VENVS/asr/bin/python" bench/voicearena_inputs.py "$corpus" "$INPUTS/$corpus"
+  "$VENVS/asr/bin/python" -m bench.workloads.asr.voicearena_inputs "$corpus" "$INPUTS/$corpus"
   export "${GPU_VISIBLE_ENV}=0"
-  "$VENVS/asr/bin/python" bench/served_asr.py --device "$GPU_BACKEND" --gpu 0 \
+  "$VENVS/asr/bin/python" -m bench.workloads.asr.served --device "$GPU_BACKEND" --gpu 0 \
     --manifest "$INPUTS/$corpus/manifest.tsv" --users 1 \
     --requests "$(wc -l < "$INPUTS/$corpus/manifest.tsv")" --out "results/$corpus-run"
 done
@@ -63,9 +63,9 @@ python3 -m venv /tmp/asr-quality
 /tmp/asr-quality/bin/pip install voi-oiwer==0.1.4 pandas jiwer rapidfuzz regex
 git clone https://github.com/VoiceArenaAI/Entity_Eval_Scorer /tmp/entity-scorer
 git -C /tmp/entity-scorer checkout 607927738db1d357f9479fbd5d81809dcd076c19
-/tmp/asr-quality/bin/python bench/voicearena_score.py "$INPUTS/monsoon/metadata.json" \
+/tmp/asr-quality/bin/python -m bench.workloads.asr.voicearena_score "$INPUTS/monsoon/metadata.json" \
   results/monsoon-run results/monsoon-scores
-/tmp/asr-quality/bin/python bench/voicearena_score.py "$INPUTS/entity/metadata.json" \
+/tmp/asr-quality/bin/python -m bench.workloads.asr.voicearena_score "$INPUTS/entity/metadata.json" \
   results/entity-run results/entity-scores --entity-scorer /tmp/entity-scorer
 ```
 
