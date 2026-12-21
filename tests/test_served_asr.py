@@ -140,6 +140,6 @@ class ServedASRTest(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual([r["batch_size"] for r in responses], [4] * 4)
             with patch(
-                "asr_batch.decode_batch", side_effect=ValueError("decode failed")
+                "workloads.asr.batch.decode_batch", side_effect=ValueError("decode failed")
             ):
                 self.assertTrue(all(isinstance(r, ValueError) for r in await pair()))
