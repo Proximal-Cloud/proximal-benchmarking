@@ -157,7 +157,7 @@ def main():
         "n_inputs": len(pages),
         "workload_sha256": digest,
         "source": source,
-        "input_origin": "placeholder" if any(Path(page.path).name.startswith("synthetic_") for page in pages) else source,
+        "input_origin": "placeholder" if any(Path(page.path).name.startswith("synthetic_") for page in pages) else ("omnidoc" if a.omnidoc_snapshot else "pages"),
         "manifest": manifest,
         "profile_stages": a.profile_stages,
         "decoder": "checkpoint" if a.checkpoint_decoder else "processor",
