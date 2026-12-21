@@ -32,6 +32,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence.records import digest
 from common import file_sha256, GpuSampler, measurement, run_record, load_yaml, edit_distance, summarize, write_result, resolve_model_dir  # noqa: E402
 
 
@@ -176,6 +177,7 @@ def main():
     print(f"[device] {device}")
 
     inputs = read_inputs(a)
+    workload = digest([a.utt_seconds, [(file_sha256(path), lang, ref) for path, lang, ref in inputs]])
     utts = make_utterances(inputs, Path(a.work_dir), a.utt_seconds)
     print(f"[inputs] {len(utts)} utterances, {sum(u['audio_s'] for u in utts) / 60:.1f} min of audio")
 
@@ -265,6 +267,7 @@ def main():
         gpu.stop()
 
     write_result(a.out, {
+        "workload_sha256": workload,
         "manifest_sha256": file_sha256(a.manifest) if a.manifest else None,
         "input_origin": "synthetic" if "tts_wavs" in str(a.manifest) else "audio",
         "bench": "asr", "run": run, "measurements": measurements, "backend": a.backend, "device": device, "model_dir": be.model_dir, "load_s": load_s,

@@ -352,6 +352,8 @@ def main():
 
     for result in (asr, tts_v, tts_h, ocr):
         collect(result)
+    for grade in sorted(R.glob("tutor_judge_*.json")):
+        protocols[grade.stem] = protocol(load(grade) or {})
     # ---- totals: ASR + TTS + OCR + the cheapest LLM that ran
     speech = [r for r in rows if r["kind"] == "speech"]
     llms = [r for r in rows if r["kind"] == "llm" and r["usd_day_compute"] is not None]

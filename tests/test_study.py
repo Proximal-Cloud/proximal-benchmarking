@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
 
 from reporting.decision import selections
 from reporting.media import media_rows
+from reporting.protocol import protocol
 from reporting.study import collect, publish
 from test_evidence import POLICY, fixture
 
@@ -41,6 +42,14 @@ class StudyTests(unittest.TestCase):
                 text = file.read_text()
                 self.assertIn("sample/0", text)
                 self.assertNotIn("PRIVATE", text)
+
+    def test_judge_identity(self):
+        grade = dict(bench="tutor_judge", conversations_sha256="input", score=.9,
+                     rubric={"sha256": "one"}, grades=[dict(id="a", score=.9)])
+        self.assertNotEqual(protocol(grade), protocol(dict(grade, rubric={"sha256": "two"})))
+        self.assertNotEqual(protocol(grade), protocol(dict(grade, grades=[dict(id="b", score=.9)])))
+        self.assertEqual(protocol(grade), protocol(dict(grade, score=.8)))
+        self.assertIsNone(protocol(dict(grade, score=None)))
 
     def test_web_timing_summary(self):
         from app.results import benchmarks
