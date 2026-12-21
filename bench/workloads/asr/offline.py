@@ -162,15 +162,18 @@ def main():
     latency_inputs = (latency_inputs * (a.latency_n // len(utts) + 1))[: a.latency_n]
     quality = {}
     samples = []                      # a few reference/output pairs for the detailed-results page
+    requests = []
     latency_start = time.perf_counter()
     for u in latency_inputs:
         if accelerator:
             accelerator.synchronize()
+        issued = time.time()
         s = time.perf_counter()
         hyp = be.transcribe([u["path"]], u["lang"], 1)[0]
         if accelerator:
             accelerator.synchronize()
         lat.append(time.perf_counter() - s)
+        requests.append(dict(t_start=issued, latency_s=lat[-1], audio_s=u["audio_s"]))
         if u["ref"]:
             rw, hw = norm_words(u["ref"]), norm_words(hyp)
             word_errors = edit_distance(rw, hw)
@@ -183,6 +186,7 @@ def main():
             counts = quality.setdefault(u["lang"], Counter())
             counts.update(samples=1, word_errors=word_errors, reference_words=len(rw),
                           char_errors=char_errors, reference_chars=len(rc))
+            requests[-1].update(wer=word_errors / len(rw) if rw else None, cer=char_errors / len(rc) if rc else None)
             if len(samples) < 10:
                 samples.append({"audio": u["path"], "lang": u["lang"], "reference": u["ref"], "output": hyp,
                                 "wer": word_errors / max(1, len(rw)), "cer": char_errors / max(1, len(rc)), "latency_s": lat[-1]})
@@ -243,7 +247,7 @@ def main():
         "quality_by_lang": {l: {"wer": q["word_errors"] / q["reference_words"] if q["reference_words"] else None,
                                 "cer": q["char_errors"] / q["reference_chars"] if q["reference_chars"] else None,
                                 "ref_words": q["reference_words"]} for l, q in quality.items()},
-        "samples": samples,
+        "requests": requests, "samples": samples,
         "throughput": levels, "peak_mem_gib": accelerator.max_memory_allocated() / 2 ** 30 if accelerator else None,
     })
 

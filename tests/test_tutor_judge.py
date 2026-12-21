@@ -28,7 +28,7 @@ class Stub(BaseHTTPRequestHandler):
             text = "I cannot grade this." if bad else "Here you go: " + json.dumps({"scores": dict.fromkeys(keys, 4), "reason": "fine"})
         else:
             text = f"What do you already know? ({body['messages'][-1]['content']})"
-        out = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+        out = json.dumps({"usage": {"cost_usd": .01}, "choices": [{"message": {"content": text}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out)))
@@ -92,6 +92,13 @@ class JudgeTests(unittest.TestCase):
                 subprocess.run(args + ["--regrade", str(saved), "--out", str(again)],
                                env=env, check=True)
                 result = json.loads(again.read_text())
+                for record, expected in ((d, 6), (result, 3)):
+                    folder = Path(tmp) / "traces" / record["run"]["id"]
+                    self.assertEqual(json.loads((folder / "manifest.json").read_text())["steps"], expected)
+                    self.assertNotIn("What do you already know", (folder / "events.atif-e.jsonl").read_text())
+                costs = Path(tmp) / "traces" / result["run"]["id"] / "trajectories.atif.jsonl"
+                steps = [json.loads(line) for line in costs.read_text().splitlines()]
+                self.assertAlmostEqual(sum(r["step"]["metrics"]["cost_usd"] for r in steps if r["type"] == "step"), .03)
                 self.assertTrue(result["regraded"])
                 self.assertEqual(result["score"], d["score"])
                 self.assertEqual(saved.stat().st_mode & 0o777, 0o600)

@@ -52,6 +52,7 @@ class Endpoint:
 class Request:
     user: int
     state: str = "unissued"
+    issued_unix: float | None = None
     start: float = 0
     end: float = 0
     first: float | None = None
@@ -79,6 +80,7 @@ class Request:
 
 
 async def stream(endpoint, request, ids, outputs, log, progress):
+    request.issued_unix = time.time()
     request.start = time.monotonic()
     request.state = "active"
     event(log, user=request.user, state="issued", input_tokens=len(ids), planned_output=outputs)

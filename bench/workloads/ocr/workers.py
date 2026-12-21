@@ -63,6 +63,7 @@ def worker(
         go.wait()
         for index, page in jobs:
             events.send(("started", number, index))
+            issued = time.time()
             start = time.perf_counter()
             try:
                 stages = {}
@@ -88,6 +89,7 @@ def worker(
                     "error": f"{type(exc).__name__}: {exc}",
                     "latency_s": time.perf_counter() - start,
                 }
+            row["t_start"] = issued
             events.send(("result", number, (index, row)))
         events.send(("done", number, None))
     except Exception as exc:  # noqa: BLE001 -- report child initialization failure

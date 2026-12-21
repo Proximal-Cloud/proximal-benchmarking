@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from bench.core.hardware import machine_info
-from bench.evidence.records import index_result, save_json
+from bench.evidence.records import index_result, publish_traces, save_json
 from bench.reporting.llm import report_rows, write_tables
 
 
@@ -182,3 +182,5 @@ class RunEvidence:
         save_json(self.root / "result.json", self.data)
         save_json(self.output, self.data)
         write_tables(self.output, report_rows(self.data))
+        if "finished_at" in self.data["run"]:
+            publish_traces(self.output, self.data)

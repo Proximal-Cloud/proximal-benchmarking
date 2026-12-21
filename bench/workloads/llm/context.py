@@ -97,6 +97,7 @@ def summarize_burst(requests, inputs, outputs, seconds, reason, before, after, h
 async def retrieval(endpoint, filler, seed, outputs, folder):
     results = []
     async for case in retrieval_cases(filler, seed, endpoint.tokenize):
+        started = time.time()
         data = await endpoint.json(
             "/v1/completions",
             dict(model=endpoint.model, prompt=case.prompt, temperature=0, max_tokens=outputs),
@@ -104,7 +105,8 @@ async def retrieval(endpoint, filler, seed, outputs, folder):
         answer = data["choices"][0]["text"].strip()
         results.append(
             dict(
-                position=case.position, expected=case.expected, answer=answer, passed=answer == case.expected
+                position=case.position, t_start=started, t_end=time.time(), usage=data.get("usage"),
+                expected=case.expected, answer=answer, passed=answer == case.expected
             )
         )
         save_json(folder / "retrieval.json", results)
@@ -202,6 +204,7 @@ async def measure_level(endpoint, prompts, options, folder, end, server_limit, s
                 "user": r.user,
                 "state": r.state,
                 "usage": r.usage,
+                "t_start": r.issued_unix,
                 "issued_at_monotonic_s": r.start,
                 "first_output_s": r.first,
                 "last_output_s": r.last,

@@ -79,13 +79,14 @@ def run_hf(a, texts):
         for i, (lang, spk, text) in enumerate(texts):
             if accelerator:
                 accelerator.synchronize()
+            issued = time.time()
             s = time.perf_counter()
             wav = tts(text, speaker=spk, seed=1000 + i + rep)
             if accelerator:
                 accelerator.synchronize()
             wall = time.perf_counter() - s
             dur = len(wav) / sr
-            rows.append({"lang": lang, "speaker": spk, "chars": len(text), "wall_s": wall,
+            rows.append({"t_start": issued, "lang": lang, "speaker": spk, "chars": len(text), "wall_s": wall,
                          "audio_s": dur, "rtf": wall / dur if dur else None})
             if rep == 0:
                 p = wav_dir / f"tts_{i:03d}_{lang}.wav"
@@ -195,6 +196,7 @@ async def run_vllm_level(a, texts, conc, duration, warmup):
         tok_in_window += r["tokens"] * max(0.0, min(r["t_end"], t_stop) - max(dec0, t_warm)) / span
     stream_audio_x = [r["tokens"] / max(1e-9, r["e2e_s"] - (r["ttft_s"] or 0)) / a.tokens_per_audio_s for r in win]
     return {
+        "requests": [{k: v for k, v in r.items() if k != "error"} for r in cohort],
         "concurrency": conc, "window_s": W, "requests_in_window": len(win),
         "audio_tokens_per_s": tok_in_window / W,
         "audio_s_per_s": tok_in_window / W / a.tokens_per_audio_s,   # RTFx of the whole GPU

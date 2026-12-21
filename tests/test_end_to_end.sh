@@ -102,6 +102,21 @@ python3 - "$OUT" <<'PYCHECK'
 import csv, json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
+import atif
+
+for prefix in ("socratic_gemma31b-w4", "public_gemma31b-w4_sharegpt", "tts_vllm", "context", "partial"):
+    data = json.loads((root / f"{prefix}.json").read_text())
+    trace = root / "traces" / data["run"]["id"]
+    manifest = json.loads((trace / "manifest.json").read_text())
+    if prefix == "partial":
+        assert not manifest["steps"] and manifest["unavailable"] == [0]
+        assert not (trace / "trajectories.atif.jsonl").exists()
+        continue
+    assert manifest["steps"] > 0
+    if prefix == "context":
+        assert manifest["steps"] == 5
+    for filename in ("events.atif-e.jsonl", "trajectories.atif.jsonl"):
+        assert not atif.validate(trace / filename)
 result = json.loads((root / "context.json").read_text())
 level = result["levels"][0]
 assert level["completion_status"] == level["capacity_status"] == level["retrieval_status"] == "passed", level

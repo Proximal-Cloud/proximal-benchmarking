@@ -2,12 +2,13 @@
 
 import argparse
 import json
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from bench.core.config import resolve_model_dir
 from bench.core.metrics import edit_distance
-from bench.evidence.records import file_sha256
+from bench.evidence.records import file_sha256, run_record, write_result
 from bench.workloads.asr.backend import Backend
 from bench.workloads.asr.entities import matches
 from bench.workloads.asr.scoring import norm_words
@@ -40,6 +41,8 @@ def main():
     ]
     if len(set(labels)) != len(labels):
         parser.error("each run must be distinct")
+    run = run_record("TTS intelligibility", {}, {"runs": len(args.runs)})
+    calls = []
     cache = {}
     totals = defaultdict(Counter)
     args.out.mkdir(parents=True, exist_ok=False)
@@ -53,7 +56,9 @@ def main():
                 digest = file_sha256(path)
                 key = (digest, row["language"])
                 if key not in cache:
+                    issued = time.time()
                     (cache[key],) = judge.transcribe([str(path)], row["language"], 1)
+                    calls.append(dict(t_start=issued, latency_s=time.time() - issued))
                 counts = errors(row["text"], cache[key])
                 entities = row.get("entities", ())
                 counts.update(
@@ -93,17 +98,11 @@ def main():
         }
         for (run, users, lang), c in totals.items()
     ]
-    (args.out / "quality.json").write_text(
-        json.dumps(
-            {
-                "asr_model": model,
-                "device": args.device,
-                "unique_waveforms_scored": len(cache),
-                "groups": results,
-            },
-            indent=2,
-        )
-    )
+    write_result(args.out / "quality.json", {
+        "bench": "tts_intelligibility", "run": run, "requests": calls,
+        "asr_model": model, "device": args.device,
+        "unique_waveforms_scored": len(cache), "groups": results,
+    })
 
 
 if __name__ == "__main__":

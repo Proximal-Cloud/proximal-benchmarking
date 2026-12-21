@@ -4,11 +4,13 @@ import argparse
 import hashlib
 import json
 import sys
+import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
 from bench.core.metrics import edit_distance
+from bench.evidence.records import publish_traces, run_record
 from bench.workloads.asr.scoring import norm_words
 from bench.workloads.ocr.inputs import IMG_EXT, normalized
 from bench.workloads.ocr.workers import use_checkpoint_decoder
@@ -119,7 +121,10 @@ def evaluate(task, examples, predict, out):
     totals = defaultdict(Counter)
     with (out / "items.jsonl").open("x", encoding="utf-8") as items:
         for example in examples:
-            counts = score(task, example.reference, predict(example))
+            issued = time.time()
+            hypothesis = predict(example)
+            elapsed = time.time() - issued
+            counts = score(task, example.reference, hypothesis)
             group_keys = [
                 ("all",),
                 ("source", example.source),
@@ -132,7 +137,7 @@ def evaluate(task, examples, predict, out):
             print(
                 json.dumps(
                     dict(
-                        id=example.id,
+                        id=example.id, t_start=issued, latency_s=elapsed,
                         language=example.language,
                         source=example.source,
                         **counts,
@@ -191,10 +196,12 @@ def main(argv=None):
         examples = asr_examples(args.dataset_dir)
         model_settings = {"decoder": "long_form", "dtype": "float16"}
     args.out.mkdir(parents=True, exist_ok=False)
+    run = run_record("Bodhan " + args.task, model_settings, {"ocr_per_language": count})
     groups = evaluate(
         args.task, examples, predictor(args.task, args.model_dir, args.device), args.out
     )
     summary = {
+        "bench": "bodhan_" + args.task, "run": run,
         "task": args.task,
         "dataset_dir": str(args.dataset_dir.resolve()),
         "model_dir": str(args.model_dir.resolve()),
@@ -206,6 +213,7 @@ def main(argv=None):
     (args.out / "summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
+    publish_traces(args.out / "summary.json", summary)
 
 
 if __name__ == "__main__":

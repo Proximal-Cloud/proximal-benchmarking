@@ -19,13 +19,14 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from bench.core.config import CONFIG_DIR, load_yaml
-from bench.evidence.records import digest, write_result
+from bench.evidence.records import digest, run_record, write_result
 
 N_SAMPLES = 8
 
@@ -61,16 +62,25 @@ def load_conversations(path: Path, limit: int | None = None) -> list[dict]:
 
 
 def chat(base_url: str, model: str, messages: list[dict], max_tokens: int, api_key: str | None = None,
-         temperature: float = 0.0, timeout: float = 300.0) -> str:
+         temperature: float = 0.0, timeout: float = 300.0, *, call) -> str:
     """One chat completion from an OpenAI-compatible server; returns the reply text."""
     body = json.dumps({"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature}).encode()
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=body, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.load(resp)
-    return data["choices"][0]["message"]["content"] or ""
+    call["t_start"] = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.load(resp)
+        text = data["choices"][0]["message"]["content"] or ""
+        usage = data.get("usage") or {}
+        call.update(ok=True, prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"))
+        if type(usage.get("cost_usd")) in (int, float):
+            call.update(cost_usd=usage["cost_usd"], cost_source="reported")
+        return text
+    finally:
+        call["t_end"] = time.time()
 
 
 def judge_messages(rubric: dict, conversation: list[dict], reply: str) -> list[dict]:
@@ -130,15 +140,15 @@ def aggregate(rows: list[dict], rubric: dict) -> dict:
 CALL_ERRORS = (urllib.error.URLError, OSError, KeyError, IndexError, ValueError)
 
 
-def generate(conv, tutor):
+def generate(conv, tutor, call):
     try:
         return {"id": conv["id"], "reply": chat(tutor["base_url"], tutor["model"], conv["messages"],
-                                                tutor["max_tokens"], tutor.get("api_key"))}
+                                                tutor["max_tokens"], tutor.get("api_key"), call=call)}
     except CALL_ERRORS as e:
         return {"id": conv["id"], "error": f"tutor: {type(e).__name__}"}
 
 
-def grade(conv, result, rubric, judge):
+def grade(conv, result, rubric, judge, call):
     row = {"id": conv["id"], "input": conv["messages"][-1]["content"][:600]}
     if "error" in result:
         return {**row, "error": result["error"]}
@@ -146,7 +156,7 @@ def grade(conv, result, rubric, judge):
     row["output"] = reply[:1500]
     try:
         answer = chat(judge["base_url"], judge["model"], judge_messages(rubric, conv["messages"], reply),
-                      judge["max_tokens"], judge.get("api_key"), judge.get("temperature", 0.0))
+                      judge["max_tokens"], judge.get("api_key"), judge.get("temperature", 0.0), call=call)
     except CALL_ERRORS as e:
         return {**row, "error": f"judge: {type(e).__name__}"}
     parsed = parse_scores(answer, rubric)
@@ -204,6 +214,12 @@ def main() -> int:
     judge = {"base_url": judge_url, "model": judge_model, "max_tokens": int(settings.get("max_tokens", 300)),
              "temperature": float(settings.get("temperature", 0)), "api_key": os.environ.get("JUDGE_API_KEY")}
     identity = {"version": 1, "target": a.target, "inputs_sha256": digest(conversations)}
+    run = run_record("tutor judge", {"rubric": rubric.get("sha256")}, {"conversations": len(conversations)})
+
+    def calls(role):
+        return [dict(session=i, role=role, ok=False) for i in range(len(conversations))]
+
+    tutors, judges = calls("tutor"), calls("judge")
     with ThreadPoolExecutor(max_workers=max(1, a.concurrency)) as pool:
         if a.regrade:
             artifact = json.loads(a.regrade.read_text())
@@ -215,15 +231,19 @@ def main() -> int:
         else:
             tutor = {"base_url": a.tutor_base_url, "model": a.tutor_model,
                      "max_tokens": int(rubric.get("tutor_max_tokens", 400)), "api_key": os.getenv("TUTOR_API_KEY")}
-            replies = list(pool.map(lambda c: generate(c, tutor), conversations))
+            replies = list(pool.map(lambda c, call: generate(c, tutor, call), conversations, tutors))
             artifact = {**identity, "model": a.tutor_model, "replies": replies}
             if a.save_replies:
                 with os.fdopen(os.open(a.save_replies, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
                     json.dump(artifact, f)
-        rows = list(pool.map(lambda c, r: grade(c, r, rubric, judge), conversations, replies))
+        rows = list(pool.map(lambda c, r, call: grade(c, r, rubric, judge, call), conversations, replies, judges))
+    for row, call in zip(rows, judges):
+        if "score" in row:
+            call["score"] = row["score"]
     totals = aggregate(rows, rubric)
     errors = sorted({r["error"] for r in rows if r.get("error")})[:3]
     write_result(a.out, {
+        "run": run, "requests": [c for c in tutors + judges if "t_start" in c],
         "bench": "tutor_judge", "target_name": a.target, "tutor_model": artifact["model"], "judge_model": judge_model,
         "judge_revision": os.getenv("JUDGE_REVISION"), "judge_cost_usd": a.judge_cost_usd,
         "regraded": bool(a.regrade), "replies_sha256": digest(artifact),

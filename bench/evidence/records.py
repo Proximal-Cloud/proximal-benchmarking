@@ -98,8 +98,33 @@ def measurement(name, issued, completed, duration_s, *, checks, stop_reason, pla
             "checks": checks, "status": status, "stop_reason": stop_reason}
 
 
-def write_result(path: str | os.PathLike, payload: dict) -> Path:
+def write_result(path: str | os.PathLike, payload: dict, *, checkpoint=False) -> Path:
     index_result(path, payload)
     save_json(path, {"machine": machine_info(), **payload})
+    if not checkpoint:
+        publish_traces(path, payload)
     print(f"[saved] {path}")
     return Path(path)
+
+
+def publish_traces(path, data):
+    """Keep the SDK in the benchmark environment, including for Python 3.11 model workers."""
+    import importlib.util
+    import sys
+
+    from bench.core.config import ROOT
+
+    path = Path(path).resolve()
+    identity = str(uuid.UUID(data["run"]["id"]))
+    output = path.parent / "traces" / identity
+    if sys.version_info >= (3, 12) and importlib.util.find_spec("atif"):
+        from bench.evidence.atif.mapping import export_result
+
+        export_result(path, data, output)
+    else:
+        python = Path(os.environ.get("VENVS", "/data/tokenfactory/venvs")) / "bench/bin/python"
+        if not python.is_file():
+            raise RuntimeError("ATIF requires the Python 3.12 benchmark environment. Run scripts/00_prep_machine.sh")
+        subprocess.run([python, "-m", "bench.evidence.atif", path, "--result", "--out", output],
+                       cwd=ROOT, check=True)
+    print(f"[ATIF] {output / 'manifest.json'}")

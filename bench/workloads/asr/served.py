@@ -21,7 +21,7 @@ from aiohttp import web
 from bench.core.config import load_yaml, resolve_model_dir
 from bench.core.hardware import GpuSampler
 from bench.core.metrics import edit_distance, summarize
-from bench.evidence.records import file_sha256, run_record, write_result
+from bench.evidence.records import file_sha256, publish_traces, run_record, write_result
 from bench.workloads.asr.backend import Backend
 from bench.workloads.asr.batch import SpeechBatcher
 from bench.workloads.asr.inputs import MAX_AUDIO_S, load_clips
@@ -81,6 +81,7 @@ async def submit(client, url, clip, data, request_id):
         "clip": clip.digest,
         "language": clip.language,
         "audio_s": clip.seconds,
+        "t_start": time.time(),
     }
     started = CLOCK()
     try:
@@ -198,7 +199,7 @@ async def sweep(args, service, cohort, golden, report, sampler):
                         f"users={users} p95={level['e2e_s'].get('p95')} pass={level['latency_pass']}",
                         flush=True,
                     )
-                    write_result(args.out / "summary.json", report)
+                    write_result(args.out / "summary.json", report, checkpoint=True)
                     if not level["latency_pass"]:
                         break
     finally:
@@ -310,6 +311,8 @@ def main():
     finally:
         if sampler:
             sampler.stop()
+        if report["levels"]:
+            publish_traces(args.out / "summary.json", report)
 
 
 if __name__ == "__main__":

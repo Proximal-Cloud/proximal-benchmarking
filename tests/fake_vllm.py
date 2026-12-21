@@ -28,6 +28,9 @@ r = {"duration": dur, "completed": n, "failed": 0, "total_input_tokens": n * il,
      "max_concurrent_requests": c, "max_concurrency": c}
 if os.environ.get("FAKE_PARTIAL"):
     r.update(completed=1, failed=n - 1)
+else:
+    r.update(ttfts=[ttft / 1000] * n, latencies=[(ttft + tpot * (ol - 1)) / 1000] * n,
+             input_lens=[il] * n, output_lens=[ol] * n)
 for m, base in (("ttft", ttft), ("tpot", tpot), ("itl", tpot), ("e2el", ttft + tpot * ol)):
     r[f"mean_{m}_ms"] = r[f"median_{m}_ms"] = base
     for p in (a.metric_percentiles or "99").split(","):

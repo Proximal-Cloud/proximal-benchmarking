@@ -11,7 +11,7 @@ from pathlib import Path
 from bench.core.config import load_yaml, resolve_model_dir
 from bench.core.hardware import GpuSampler
 from bench.core.metrics import summarize
-from bench.evidence.records import measurement, run_record, write_result
+from bench.evidence.records import measurement, publish_traces, run_record, write_result
 from bench.workloads.ocr.inputs import load_pages, markdown_artifacts, text_score
 from bench.workloads.ocr.scoring import checks
 from bench.workloads.ocr.workers import run_level
@@ -243,7 +243,7 @@ def main():
                     stop_reason=reason,
                 )
             )
-            write_result(a.out, report)
+            write_result(a.out, report, checkpoint=True)
             print(
                 f"workers={w} planned={planned} issued={len(records)} complete={len(ok)} on_time={on_time} stop={reason}",
                 flush=True,
@@ -253,6 +253,8 @@ def main():
     finally:
         if gpu:
             gpu.stop()
+        if report["levels"]:
+            publish_traces(a.out, report)
 
 
 if __name__ == "__main__":

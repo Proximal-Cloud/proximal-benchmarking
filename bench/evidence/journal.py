@@ -10,7 +10,7 @@ def event(file, **fields):
 
 
 FIELDS = ("session", "attempt", "retry_of", "t_start", "t_end", "ttft_s", "tpot_ms",
-          "prompt_tokens", "completion_tokens", "cached_tokens", "compacted", "max_chunk_gap_s")
+          "prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens", "compacted", "max_chunk_gap_s")
 
 
 def outcome(record):

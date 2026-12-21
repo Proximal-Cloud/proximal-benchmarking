@@ -15,7 +15,7 @@ from pathlib import Path
 from bench.core.config import load_yaml, resolve_model_dir
 from bench.core.hardware import GpuSampler
 from bench.core.metrics import summarize
-from bench.evidence.records import file_sha256, run_record, write_result
+from bench.evidence.records import file_sha256, publish_traces, run_record, write_result
 from bench.workloads.tts.inputs import Prompt, playback, speech_onset, workload
 from bench.workloads.tts.scoring import meets_speed, usable
 
@@ -270,6 +270,7 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
                     except TimeoutError:
                         pass
                 delay = max(0, time.perf_counter() - scheduled)
+            issued = time.time()
             row = await request(
                 engine, p, args.out / f"u{users}-{i}.wav", args.buffer_s
             )
@@ -283,7 +284,7 @@ async def measure_level(args, engine, prompts, users, sampler, margin):
                 audible + delay if audible is not None else None
             )
             row["usable"] = usable(row, args.audible_budget_s, args.stall_budget_s)
-            row.update(index=i, users=users, **vars(p))
+            row.update(index=i, users=users, t_start=issued, **vars(p))
             rows.append(row)
             with (args.out / "requests.jsonl").open("a") as f:
                 print(json.dumps(row, ensure_ascii=False), file=f)
@@ -390,7 +391,7 @@ async def run(args):
                 **engine.metadata,
                 "levels": [],
             }
-            write_result(args.out / "summary.json", report)
+            write_result(args.out / "summary.json", report, checkpoint=True)
             warmup = (
                 prompts[0]
                 if args.warmup_first
@@ -399,7 +400,7 @@ async def run(args):
             report["warmup_prompt"] = vars(warmup)
             warm = await request(engine, warmup, args.out / "warmup.wav", args.buffer_s)
             report["warmup"] = warm
-            write_result(args.out / "summary.json", report)
+            write_result(args.out / "summary.json", report, checkpoint=True)
             if "error" in warm:
                 raise RuntimeError(f"warmup: {warm['error']}")
             sampler = (
@@ -413,7 +414,7 @@ async def run(args):
                         args, engine, prompts, users, sampler, margin
                     )
                     report["levels"].append(level)
-                    write_result(args.out / "summary.json", report)
+                    write_result(args.out / "summary.json", report, checkpoint=True)
                     print(
                         f"clients={users} planned={level['planned']} issued={level['issued']} "
                         f"completed={level['ok']} usable={level['usable']} audio_s/s={level['audio_s_per_s']:.2f}",
@@ -426,6 +427,7 @@ async def run(args):
             finally:
                 if sampler:
                     sampler.stop()
+                publish_traces(args.out / "summary.json", report)
 
 
 if __name__ == "__main__":

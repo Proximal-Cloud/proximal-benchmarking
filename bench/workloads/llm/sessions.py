@@ -157,6 +157,7 @@ async def one_turn(http, target, headers, messages, out_tokens, force_len, extra
             "prompt_tokens": usage.get("prompt_tokens"),
             "completion_tokens": usage.get("completion_tokens"),
             "cached_tokens": details.get("cached_tokens"),
+            "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens"),
         })
     if not done and err is None:
         rec["error"] = "incomplete stream"
