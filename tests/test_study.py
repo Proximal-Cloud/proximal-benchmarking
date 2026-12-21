@@ -42,6 +42,16 @@ class StudyTests(unittest.TestCase):
                 self.assertIn("sample/0", text)
                 self.assertNotIn("PRIVATE", text)
 
+    def test_web_timing_summary(self):
+        from app.results import benchmarks
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"socratic_example.json"
+            path.write_text(json.dumps(dict(bench="llm_sessions", target={"gpus": 2}, levels=[fixture()])))
+            timing = benchmarks(Path(tmp), 100)[0]["levels"][0]["timing"]
+            self.assertEqual((timing["issued"], timing["passed"], timing["worst_pass"]), (20, 19, 0))
+            self.assertEqual(timing["gpu_seconds"], 120)
+
     def test_choices_are_distinct(self):
         rows = [dict(clients=i, load_id=i, status="qualified" if i < 4 else "failed",
                      output_tok_s=rate, on_time_per_min=on_time)

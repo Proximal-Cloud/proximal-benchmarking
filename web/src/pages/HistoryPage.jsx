@@ -37,7 +37,7 @@ export default function HistoryPage() {
       <div className="row">
         <h1>Run history</h1>
         <span className="spacer" />
-        <span className="muted">{picked.length === 2 ? "" : "Tick two runs to compare them."}</span>
+        <span className="muted" role="status">{picked.length === 2 ? "2 runs selected" : picked.length ? "Select one more run" : "Select two runs to compare"}</span>
         <button className="primary" disabled={picked.length !== 2} onClick={compare}>
           Compare
         </button>
@@ -47,7 +47,7 @@ export default function HistoryPage() {
       {list.length > 0 && (
         <Card>
           <div className="scroll-x">
-            <table>
+            <table className="history">
               <thead>
                 <tr>
                   <th></th><th>Run</th><th>Status</th><th>When</th><th>Plan</th><th>Models</th><th>Machine</th><th>Tier</th>
@@ -58,7 +58,7 @@ export default function HistoryPage() {
                 {list.map((r) => {
                   const s = r.summary;
                   return (
-                    <tr key={r.id}>
+                    <tr key={r.id} className={picked.includes(r.id) ? "selected" : ""}>
                       <td><input type="checkbox" disabled={!s} checked={picked.includes(r.id)} onChange={() => pick(r.id)} aria-label={`Pick ${r.id} to compare`} /></td>
                       <td className="nowrap">
                         <Link to={s ? `/results/${r.id}` : `/runs/${r.id}`}>{r.id}</Link>{" "}

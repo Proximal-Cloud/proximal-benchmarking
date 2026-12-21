@@ -101,8 +101,20 @@ export async function handle(method, url, body) {
     const q = new URLSearchParams(url.split("?")[1] || "");
     const ids = APP.runs.map((r) => r.id);
     if (!ids.includes(q.get("a")) || !ids.includes(q.get("b"))) throw fail(404, "No such run.");
-    // One comparison is stored (baseline first). Asked the other way round, it is still that one.
-    return copy(APP.compare);
+    const data = copy(APP.compare);
+    if (q.get("a") === q.get("b")) return { error: "Choose two different runs." };
+    if (q.get("a") !== data.runs.a.id) {
+      for (const pair of [data, data.runs, ...data.setup, ...data.rows]) {
+        [pair.a, pair.b] = [pair.b, pair.a];
+      }
+      for (const row of data.rows) {
+        if (row.below_floor) row.below_floor = { a: row.below_floor.b, b: row.below_floor.a };
+        row.delta = row.delta == null || !row.a ? null : row.b / row.a - 1;
+        row.better = row.delta == null || Math.abs(row.delta) < 0.01 ? null :
+          (row.delta < 0) === row.lower_is_better ? "b" : "a";
+      }
+    }
+    return data;
   }
   const run = path.match(/^\/api\/runs\/([^/]+)(\/detail|\/log)?$/);
   if (run && method === "GET") {

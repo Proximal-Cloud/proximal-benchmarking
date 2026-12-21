@@ -20,22 +20,26 @@ export default function ComparePage() {
   return (
     <>
       <div className="row">
-        <h1>Compare</h1>
+        <h1>Compare runs</h1>
         <span className="spacer" />
         <Link className="button" to={`/compare/${b}/${a}`}>Swap A and B</Link>
       </div>
-      <div className="stats">
+      <p className="muted">Cost per student-month{cost.delta != null && <> at {usd(c.data.a.usd_per_gpu_hour)} per GPU-hour and {pct(c.data.a.utilization, 0)} utilization</>}.</p>
+      {(c.data.a.missing.length > 0 || c.data.b.missing.length > 0) && (
+        <Notice tone="warn">Partial costs. A excludes {c.data.a.missing.join(", ") || "nothing"}. B excludes {c.data.b.missing.join(", ") || "nothing"}.</Notice>
+      )}
+      <div className="stats comparison">
         <Stat label="A (before)" value={usd(cost.a)} sub={<><Link to={`/results/${a}`}>{a}</Link> · {runs.a.name}{runs.a.is_baseline ? " · baseline" : ""}{runs.a.note ? ` · ${runs.a.note}` : ""}</>} />
         <Stat label="B (after)" value={usd(cost.b)} sub={<><Link to={`/results/${b}`}>{b}</Link> · {runs.b.name}{runs.b.is_baseline ? " · baseline" : ""}{runs.b.note ? ` · ${runs.b.note}` : ""}</>} />
-        <Stat label="Change in $ per student-month" value={signedPct(cost.delta)} sub={cost.delta == null ? "No comparable cost" : `B is ${verdict}`} tone={belowB ? "bad" : cost.better === "b" ? "ok" : cost.better === "a" ? "bad" : ""} />
+        <Stat label="Change from A to B" value={signedPct(cost.delta)} sub={cost.delta == null ? "Comparison unavailable" : `B is ${verdict}`} tone={belowB ? "bad" : cost.better === "b" ? "ok" : cost.better === "a" ? "bad" : ""} />
       </div>
       {warnings.map((w, i) => <Notice key={i} tone="warn">{w}</Notice>)}
-      <p className="muted small">Two runs of the same setup differ by a few percent. Changes under 1% get no better/worse verdict; use three repeats when a difference is small.</p>
+      <p className="muted small">Differences under 1% have no winner. Repeat each run three times to check small changes.</p>
 
       {groups.map((g) => {
         const rs = rows.filter((r) => r.group === g && (r.a != null || r.b != null));
         return (
-          <Card key={g} title={g}>
+          <Card key={g} title={g} className="comparison-table">
             {!rs.length ? (
               <p className="muted">{g === "Quality" ? "Neither run has a quality score." : "Nothing to compare."}</p>
             ) : (

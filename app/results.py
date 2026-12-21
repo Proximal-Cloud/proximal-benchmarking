@@ -120,7 +120,18 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
             label = next((fmt.format(lv[k]) for k, fmt in LEVEL_KEYS if k in lv), "-")
             n = lv.get("completed") or lv.get("turns_completed_in_window") or lv.get("pages")
             scalars = {k: v for k, v in lv.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-            levels.append({"label": label, "metrics": metric_tables(lv, n, p99_min), "values": scalars,
+            timing = None
+            if d["bench"] == "llm_sessions":
+                m = lv.get("measurement") or {}
+                if m.get("joint_passed") is not None:
+                    worst = m.get("worst_client") or {}
+                    cards = (d.get("target") or {}).get("gpus")
+                    elapsed = m.get("duration_s")
+                    timing = dict(issued=m.get("issued"), passed=m["joint_passed"],
+                                  per_min=m.get("joint_passes_per_min"), worst_pass=worst.get("joint_passed"),
+                                  worst_issued=worst.get("issued"), status=m.get("status"),
+                                  gpu_seconds=cards * elapsed if cards and elapsed else None)
+            levels.append({"label": label, "timing": timing, "metrics": metric_tables(lv, n, p99_min), "values": scalars,
                            "errors": lv.get("errors") or lv.get("failed") or 0, "quality": _level_quality(lv)})
         top = metric_tables(d, None, p99_min)     # e.g. ASR's batch-1 latency sits at the top level
         if top:
