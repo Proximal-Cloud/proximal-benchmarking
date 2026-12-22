@@ -46,7 +46,7 @@ The 44 PDFs reuse printed pages and were excluded.
 The 599 scores come from the evaluation driver used before the CLI in this PR.
 ASR and OCR each used one B70, and the jobs overlapped.
 The PR CLI was checked separately on one ASR clip, one printed page and one handwritten page.
-The [run guide](../../BODHAN-DATASETS.md) gives the pinned dataset and model revisions and commands.
+The [run guide](../../datasets/bodhan.md) gives the pinned dataset and model revisions and commands.
 
 The [aggregate scores](scores.csv) include edit counts, reference lengths and error rates.
 The ASR rows group clips by source and by language.

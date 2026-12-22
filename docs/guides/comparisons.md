@@ -16,11 +16,11 @@ Drained requests belong to the window in which they started.
 The result JSON retains their session, attempt, timestamps, outcome, and token counts.
 Older tutoring files remain available in the detailed report and need a new run to qualify for cost totals.
 
-For ASR, read WER and CER alongside the language counts and unique source clips.
-For OCR, the service check covers page completion and latency.
+For [ASR](../workloads/asr.md), read WER and CER alongside the language counts and unique source clips.
+For [OCR](../workloads/ocr.md), the service check covers page completion and latency.
 Use labeled pages to measure recognition quality and export predictions for standard scoring.
-[OCR benchmarking](../../OCR-BENCHMARK.md)
-For TTS, the HF runner measures generated waveforms. The batched runner estimates audio length from tokens.
+For [TTS](../workloads/tts.md), the HF runner measures generated waveforms.
+The batched runner estimates audio length from tokens.
 Use the same held-out quality set when comparing models or quantization settings.
 
 Compare independent pairs at one load level with the following command.

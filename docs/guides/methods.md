@@ -18,13 +18,13 @@ Demo data can check the workflow only.
 Use saved tutoring, served ASR, live TTS waveform or OCR result JSON files for a measured study.
 A run folder's `report.json` contains the cost summary.
 The study command takes individual workload files.
-For a complete replay of the Intel sweep, add `--ledger docs/benchmark-reports/intel-serving.csv`.
+For a complete replay of the Intel sweep, add `--ledger docs/reports/intel-b70/data/intel-serving.csv`.
 This lists all faults for the selected workloads separately from the completed loads.
 Only supply a ledger for the same study.
 
 ## Repeat the B70 tutoring study
 
-The [Intel trial ledger](benchmark-reports/intel-serving.csv) covers completed and interrupted trials.
+The [Intel trial ledger](../reports/intel-b70/data/intel-serving.csv) covers completed and interrupted trials.
 For the December 15 archive, point this command at the directory that contains the `trial-NNN-llm` directories.
 Use the original tree or the extracted audit.
 The example uses a hypothetical GPU price.
@@ -71,7 +71,7 @@ Review identifiers and metadata before sharing any study.
 
 A study preserves the source files.
 Repeat with a new hourly price to test a pricing assumption.
-To rebuild the monthly student budget, use the [cost report commands](../README.md#reprice-or-rebuild-a-report-without-re-running) on a copy of the original run.
+To rebuild the monthly student budget, use the [cost report commands](getting-started.md#reprice-or-rebuild-a-report-without-re-running) on a copy of the original run.
 
 ## Interpret the result
 
@@ -101,7 +101,7 @@ Keep excluded workloads visible when reviewing the monthly target.
 
 ## Regrade approved tutor replies
 
-Use the [judge setup](guides/web.md#tutor-quality-the-judge-model) and an approved conversation set.
+Use the [judge setup](web.md#tutor-quality-the-judge-model) and an approved conversation set.
 Set `JUDGE_REVISION` when it is known.
 Supply `--judge-cost-usd` only when the invocation cost is known.
 Use a restricted directory outside the web app's results tree and outside Git.
@@ -115,7 +115,7 @@ python -m bench.workloads.llm.judge --target gemma31b-w4 --regrade "$PRIVATE_DIR
 
 Keep the same target and conversations.
 Check failed grades, rubric hash, judge revision and cost before using a quality score.
-Follow the [retention decision](decisions.md) for deletion.
+Follow the [retention decision](../reference/decisions.md) for deletion.
 
 ## ATIF v2 trajectories
 
@@ -176,7 +176,7 @@ python -m bench.evidence.atif results/demo/socratic_gemma31b-w4.json --result --
 
 ### Export an agent call ledger
 
-Use an actual call ledger or the [synthetic fixture](../tests/fixtures/agent/session.json).
+Use an actual call ledger or the [synthetic fixture](../../tests/fixtures/agent/session.json).
 Use public opaque identifiers.
 Exclude prompts, completions and credentials.
 Give each attempt a unique ID and link a retry to an earlier call.

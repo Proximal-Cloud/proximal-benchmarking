@@ -1,4 +1,35 @@
-# Score ASR task accuracy
+# Benchmark speech recognition
+
+## Measure served ASR concurrency
+
+Run the following commands in Bash on the accelerator host.
+Use the ASR environment and the labeled audio manifest from the input preparation step.
+The host needs `aiohttp` in that environment.
+
+```bash
+source scripts/env.sh
+export "${GPU_VISIBLE_ENV}=0"
+"$VENVS/asr/bin/python" -m bench.workloads.asr.served --device "$GPU_BACKEND" --gpu 0 \
+  --manifest "$INPUTS/audio/manifest.tsv" --out "results/served-asr-$(date +%Y%m%d-%H%M%S)"
+```
+
+The client uploads 16 kHz mono PCM16 WAV files to one warm batch-one worker on loopback.
+A golden request must match direct inference before timing starts.
+Each level uses the same seeded request sequence.
+The sweep stops at the first level with an error or p95 over the ASR latency target in `config/spec.yaml`.
+Use `config/served_asr.yaml` or CLI flags to change the load.
+For example, `--users 1 2 3 4 --requests 200` also tests the point between two and four clients.
+To test paired decoding on Indic-Transcribe-core, add `--backend hf --batch-size 2 --batch-wait-ms 5 --users 2 3 4`.
+Each request keeps its own language prompt and audio mask.
+The worker starts a singleton when its pairing window expires.
+Compare `requests_by_batch_size`, p95 latency, and per-language WER and CER against the batch-one run on the same clips.
+Use a new output directory for each repeat.
+Inspect `summary.json` for per-language WER and CER, queue time, inference service time, and input audio seconds processed per wall second.
+Each line in `requests.jsonl` records one attempt and its transcript or error.
+A passing level establishes a latency result on this corpus.
+Production sizing also requires an agreed quality threshold, repeat runs, and independent arrivals.
+
+## Score ASR task accuracy
 
 Use the saved HTTP request log to score transcription quality independently of device timing.
 The Hindi reference annotations and public dataset exports belong under the ignored results or inputs directory.
@@ -73,3 +104,7 @@ Read `quality.json` with the run's coverage, device health, and completion count
 For English, `by_type.csv` and `per_entity.csv` identify which values failed.
 The public scores apply to the stated subset and input-duration limit.
 [Voice Arena Hindi dataset](https://huggingface.co/datasets/VoiceArena/MonsoonASR-Open-ASR-leaderboard-hi-IN) · [Voice Arena English entity dataset](https://huggingface.co/datasets/VoiceArena/Entity_ASR_Dataset) · [Official entity scorer](https://github.com/VoiceArenaAI/Entity_Eval_Scorer)
+
+For full-length ASR clips and printed or handwritten OCR pages, see [Bodhan dataset evaluation](../datasets/bodhan.md).
+
+For concurrent TTS waveform and intelligibility measurements, see [TTS benchmarking](tts.md).

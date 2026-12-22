@@ -2,7 +2,7 @@
 
 16 December 2026 · Adani L40S, C-DAC A100 and Intel Arc Pro B70
 
-[Search the interactive guide](benchmark-glossary.html) · [Read the PDF](benchmark-glossary.pdf) · [A–Z index](#lookup) · [Evidence key](#evidence)
+[Search the interactive guide](glossary.html) · [Read the PDF](glossary.pdf) · [A–Z index](#lookup) · [Evidence key](#evidence)
 
 Start with the first four topics to learn how to read results.
 Each example gives the conditions and limits of the measurement.
@@ -387,7 +387,7 @@ This project needs at least six pairs for a finite two-sided 95% median interval
 > A p95 describes the spread of requests within a run.
 > Keep both separate from variation across datasets.
 
-[Evidence](#evidence) · README · Matched repetitions, bench/reporting/paired.py and N 1, 7
+[Evidence](#evidence) · docs/guides/comparisons.md · Matched repetitions, bench/reporting/paired.py and N 1, 7
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -625,7 +625,7 @@ Fusion combines steps to reduce repeated reads and writes.
 > Switching activation precision slowed that case.
 > These are separate experiments.
 
-[Evidence](#evidence) · Reports A 2–3, C 4, I 2–4 and docs/intel-gemma/README.md
+[Evidence](#evidence) · Reports A 2–3, C 4, I 2–4 and docs/hardware/intel-b70/gemma.md
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -695,7 +695,7 @@ One matching response gives little evidence about general accuracy.
 > A separate two-card Intel test fit 16 full 32,768-token requests with FP8 KV, yet p95 first token took 3.07 hours.
 > Fitting a request in memory says little about the wait.
 
-[Evidence](#evidence) · Reports A 3 and I 3 · docs/intel-gemma/README.md and layer-scalar.patch
+[Evidence](#evidence) · Reports A 3 and I 3 · docs/hardware/intel-b70/gemma.md and layer-scalar.patch
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -987,7 +987,7 @@ The result cannot isolate the benefit of fusion.
 > The first graph launch took 90.63 s and the cached launch took 11.97 s.
 > Only 15 of 32 texts matched the baseline exactly in each graph run.
 
-[Evidence](#evidence) · Report A 3, N 2 and docs/intel-gemma/README.md · INT8 trials
+[Evidence](#evidence) · Report A 3, N 2 and docs/hardware/intel-b70/gemma.md · INT8 trials
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1650,7 +1650,7 @@ It says little about general Kannada quality.
 > WER was 7.9% for one stream, 7.4% for eight streams and 8.5% for eight buffered clients.
 > The small difference alone cannot establish a preferred voice.
 
-[Evidence](#evidence) · Reports A 5, I 11, N 4 and TTS-BENCHMARK.md
+[Evidence](#evidence) · Reports A 5, I 11, N 4 and docs/workloads/tts.md
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -1872,7 +1872,7 @@ The three-language timing workload has narrower coverage.
 > DiarBench contributed the most errors because it contained more words.
 > On Adani, batching raised on-time Hindi task success from 23/41 to 30/41 even with unchanged overall WER.
 
-[Evidence](#evidence) · Reports A 6, C 10–12 and I 15 · ASR-QUALITY.md
+[Evidence](#evidence) · Reports A 6, C 10–12 and I 15 · docs/workloads/asr.md
 
 [Topics](#benchmark-glossary) · [A–Z index](#lookup)
 
@@ -2172,18 +2172,18 @@ An experimental profile can still fail a quality or playback check.
 Letters identify reports and numbers identify pages.
 The two Intel follow-up archives are local evidence under results/intel-benchmark/.
 
-### A · [Adani L40S](adani-l40s.pdf)
+### A · [Adani L40S](../reports/adani-l40s/adani-l40s.pdf)
 
 Pages 2–6 cover Gemma, OCR, speech synthesis and transcription.
 The graph comparison uses two runs per mode.
 
-### C · [C-DAC Airawat A100](cdac-a100.pdf)
+### C · [C-DAC Airawat A100](../reports/cdac-a100/cdac-a100.pdf)
 
 Pages 2–5 cover Gemma, 6–7 OCR, 8–9 TTS and 10–12 ASR.
 Pages 13–14 cover the node.
 See cdac-tuning.csv and cdac-runs.csv.
 
-### I · [Intel Arc Pro B70](intel-b70.pdf)
+### I · [Intel Arc Pro B70](../reports/intel-b70/intel-b70.pdf)
 
 Pages 2–6 cover model serving, 7–15 cover OCR and speech, and 16–17 cover resets.
 See intel-runs.csv and intel-telemetry.csv.
@@ -2199,9 +2199,9 @@ The report is intel-b70-serving-capacity.pdf.
 The local archive b70-seq-limit-BkQoeGeu contains sequence-results.csv.
 Filter for 8,192 input tokens to reproduce the table on page 10.
 
-### P · [Reproducible settings](../intel-b70.md)
+### P · [Reproducible settings](../hardware/intel-b70/README.md)
 
-The optional profiles in docs/intel-b70.md support larger ASR batches.
+The optional profiles in docs/hardware/intel-b70/README.md support larger ASR batches.
 The standard defaults stay unchanged.
 
 ### M · [Metric definitions](../../config/spec.yaml)
@@ -2222,6 +2222,6 @@ The launch command establishes the setting used in a test.
 - [bench/workloads/tts/waveform.py](../../bench/workloads/tts/waveform.py)
 - [bench/workloads/asr/served.py](../../bench/workloads/asr/served.py)
 - [bench/reporting/cost.py](../../bench/reporting/cost.py)
-- [docs/intel-gemma/README.md](../../docs/intel-gemma/README.md)
-- [ASR-QUALITY.md](../../ASR-QUALITY.md)
-- [TTS-BENCHMARK.md](../../TTS-BENCHMARK.md)
+- [docs/hardware/intel-b70/gemma.md](../hardware/intel-b70/gemma.md)
+- [docs/workloads/asr.md](../workloads/asr.md)
+- [docs/workloads/tts.md](../workloads/tts.md)

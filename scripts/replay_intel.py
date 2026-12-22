@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LEDGER = ROOT / "docs/benchmark-reports/intel-serving.csv"
+LEDGER = ROOT / "docs/reports/intel-b70/data/intel-serving.csv"
 
 
 def main():

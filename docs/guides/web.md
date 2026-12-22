@@ -93,7 +93,7 @@ In **Inference trajectories**, choose a benchmark.
 The table shows up to 20 steps per page.
 It shows only outcomes and numeric metrics.
 Use **Previous** and **Next** to inspect more steps.
-The first load is 1 in the table and 0 in the [ATIF manifest](../methods.md#atif-v2-trajectories).
+The first load is 1 in the table and 0 in the [ATIF manifest](methods.md#atif-v2-trajectories).
 Older runs and stored demo fixtures without request evidence have no trajectory table.
 
 ## Tutor quality: the judge model

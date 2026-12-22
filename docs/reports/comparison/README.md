@@ -2,7 +2,7 @@
 
 Proximal · 17 December 2026 · Adani L40S, C-DAC A100 and Intel Arc Pro B70
 
-[Open PDF](hardware-comparison.pdf) · [Conclusions](#page-12) · [Glossary](benchmark-glossary.md)
+[Open PDF](hardware-comparison.pdf) · [Conclusions](#page-12) · [Glossary](../../reference/glossary.md)
 
 <a id="contents"></a>
 
@@ -85,7 +85,7 @@ Repeated inputs add load without adding new examples.
 
 **Evidence** A · pp. 2–6    /    C · pp. 3–14    /    I · pp. 7–16    /    B · trials 0–139
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [I · Intel](intel-b70.md) · [B · B70 trials](intel-serving.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [I · Intel](../intel-b70/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -144,7 +144,7 @@ L40S used a 16,384-token limit.
 
 **Evidence** A · p. 2    /    C · pp. 3–5, dual-s, dual-repeat, dual-edge, lt4k    /    B · trials 70, 115, 127
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [B · B70 trials](intel-serving.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -197,7 +197,7 @@ No shared test assessed explanation quality or teaching accuracy across all thre
 
 **Evidence** A · pp. 2–3    /    C · pp. 2, 4–5, pair32, pair64, lsp-s    /    I · pp. 2–4    /    B · trial 124
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [I · Intel](intel-b70.md) · [B · B70 trials](intel-serving.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [I · Intel](../intel-b70/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -257,7 +257,7 @@ The English pages and repeated requests prevent a direct three-way speed ranking
 
 **Evidence** A · p. 4    /    I · pp. 7–8    /    B · trials 18, 76, 96, 107, 117, 126    /    C · p. 6, oc16w4r, mix-ocr
 
-[A · Adani](adani-l40s.md) · [I · Intel](intel-b70.md) · [B · B70 trials](intel-serving.csv) · [C · C-DAC](cdac-a100.md)
+[A · Adani](../adani-l40s/README.md) · [I · Intel](../intel-b70/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv) · [C · C-DAC](../cdac-a100/README.md)
 
 [Back to contents](#contents)
 
@@ -311,7 +311,7 @@ We exclude that result from the recommendation.
 
 **Evidence** Q · OCR subsets    /    C · p. 7, baseline99 and full-512    /    I · p. 9    /    D · pilot and full rows
 
-[Q · Bodhan](../bodhan-eval/scores.csv) · [C · C-DAC](cdac-a100.md) · [I · Intel](intel-b70.md) · [D · Decoder trials](cdac-decoding.csv)
+[Q · Bodhan](../bodhan/scores.csv) · [C · C-DAC](../cdac-a100/README.md) · [I · Intel](../intel-b70/README.md) · [D · Decoder trials](../cdac-a100/data/cdac-decoding.csv)
 
 [Back to contents](#contents)
 
@@ -359,7 +359,7 @@ No tested platform established a repeatable, failure-free live service.
 
 **Evidence** A · p. 5    /    C · pp. 8–9, t2n16, t3n12, t4x12, t5 and t6    /    B · trials 67, 77, 93, 98, 102, 105
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [B · B70 trials](intel-serving.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -422,7 +422,7 @@ No equivalent L40S transcript score or human naturalness rating was available.
 
 **Evidence** A · p. 5    /    C · pp. 8–9, local and split    /    I · pp. 10–12    /    B · 67, 73, 77, 93, 97, 98, 102, 105, 110, 123
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [I · Intel](intel-b70.md) · [B · B70 trials](intel-serving.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [I · Intel](../intel-b70/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -472,7 +472,7 @@ On L40S, batching raised correct, on-time tasks from 23 to 30 of 41 Hindi clips.
 
 **Evidence** A · p. 6    /    C · pp. 10–11, am20, aw20, ay44, az44, ax48, ay48    /    B · trials 89, 116, 119, 129–136
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [B · B70 trials](intel-serving.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -528,7 +528,7 @@ Keep native decoding for live use unless the small gain justifies the cost.
 
 **Evidence** Q · ASR source rows    /    I · p. 15    /    C · p. 12, bs500    /    D · pilot-native, full-beam
 
-[Q · Bodhan](../bodhan-eval/scores.csv) · [I · Intel](intel-b70.md) · [C · C-DAC](cdac-a100.md) · [D · Decoder trials](cdac-decoding.csv)
+[Q · Bodhan](../bodhan/scores.csv) · [I · Intel](../intel-b70/README.md) · [C · C-DAC](../cdac-a100/README.md) · [D · Decoder trials](../cdac-a100/data/cdac-decoding.csv)
 
 [Back to contents](#contents)
 
@@ -577,7 +577,7 @@ There is no equivalent mixed-service result for either host.
 
 **Evidence** C · p. 13, mix-tutor, mix-ocr, mix-asr    /    I · pp. 14, 16–17, windows trace    /    B · fault rows
 
-[C · C-DAC](cdac-a100.md) · [I · Intel](intel-b70.md) · [B · B70 trials](intel-serving.csv)
+[C · C-DAC](../cdac-a100/README.md) · [I · Intel](../intel-b70/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv)
 
 [Back to contents](#contents)
 
@@ -618,6 +618,6 @@ The tests supply no common cost or energy baseline.
 
 **Evidence** A · Adani report    /    C · C-DAC report    /    I · Intel report    /    B · serving sweep    /    Q · Bodhan    /    D · decoder trials
 
-[A · Adani](adani-l40s.md) · [C · C-DAC](cdac-a100.md) · [I · Intel](intel-b70.md) · [B · B70 trials](intel-serving.csv) · [Q · Bodhan](../bodhan-eval/scores.csv) · [D · Decoder trials](cdac-decoding.csv)
+[A · Adani](../adani-l40s/README.md) · [C · C-DAC](../cdac-a100/README.md) · [I · Intel](../intel-b70/README.md) · [B · B70 trials](../intel-b70/data/intel-serving.csv) · [Q · Bodhan](../bodhan/scores.csv) · [D · Decoder trials](../cdac-a100/data/cdac-decoding.csv)
 
 [Back to contents](#contents)

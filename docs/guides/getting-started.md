@@ -1,32 +1,7 @@
-# Proximal benchmarking
+# Run a GPU benchmark
 
-Measures what one **student-day** of an AI tutor costs to serve on a given machine,
-using open-weight models on your own GPUs. One command runs every benchmark and
-writes a self-contained HTML report you can open in any browser and share.
-
-| Start here | Use this when you need to |
-| --- | --- |
-| [Hardware decision table](docs/benchmark-reports/hardware-comparison.md#page-12) · [Reports](docs/benchmark-reports/README.md) | Choose a configuration and check its limits |
-| [CPU demo](plans/demo.yaml) · [Quick GPU plan](plans/quick.yaml) · [Web app](docs/guides/web.md) | Run an experiment |
-| [Scoring and saved results](docs/methods.md) | Change a target or price without another inference run |
-| [Models and data](DATASETS-AND-MODELS.md) · [Documentation index](docs/README.md) | Find inputs, guides and open decisions |
-
-For the four-card Intel host, see the [B70 latency and throughput profiles](docs/intel-b70.md).
-
-A student-day, as specified in `config/spec.yaml`:
-
-| Line | Daily volume | Model benchmarked |
-| --- | --- | --- |
-| 1. ASR (speech to text) | 10 min of audio | Bodhan Indic-Transcribe-core |
-| 2. TTS (text to speech) | 10 min of audio | Bodhan Indic-Speak |
-| 3. OCR | 10 pages | Bodhan IndicOCR |
-| 4. Tutor LLM | 2M cached + 100K new input + 100K output tokens | Gemma 4 31B (4-bit) |
-
-The report converts measured throughput into **GPU-seconds per unit**, prices them at
-your machine's $/GPU-hour, and compares the result with hosted-API list prices and a
-$2/student-month target. Every $ figure in the report can be repriced in the browser.
-
----
+After cloning the repository, run the commands from its root.
+For a test without a GPU, use the [CPU demo](methods.md#run-a-cpu-demo).
 
 ## What you need
 
@@ -216,23 +191,23 @@ Open it in a browser. All raw results and logs are in `results/<machine>-<date-t
 
 ## Comparing benchmark runs
 
-Use the [comparison guide](docs/guides/comparisons.md) for matched trials, context capacity and retrieval.
+Use the [comparison guide](comparisons.md) for matched trials, context capacity and retrieval.
 
 <a id="full-context-capacity-and-retrieval"></a>
 <a id="matched-repetitions"></a>
 
-- [Measure full-context capacity and retrieval](docs/guides/comparisons.md#full-context-capacity-and-retrieval)
-- [Compare matched repetitions](docs/guides/comparisons.md#matched-repetitions)
+- [Measure full-context capacity and retrieval](comparisons.md#full-context-capacity-and-retrieval)
+- [Compare matched repetitions](comparisons.md#matched-repetitions)
 
 ## Web app
 
-Use the [web app guide](docs/guides/web.md) to start the app, set up accounts, run a plan and configure alerts.
+Use the [web app guide](web.md) to start the app, set up accounts, run a plan and configure alerts.
 
 <a id="tutor-quality-the-judge-model"></a>
 <a id="nightly-run-with-alerts"></a>
 
-- [Set up the tutor judge](docs/guides/web.md#tutor-quality-the-judge-model)
-- [Schedule a nightly run with alerts](docs/guides/web.md#nightly-run-with-alerts)
+- [Set up the tutor judge](web.md#tutor-quality-the-judge-model)
+- [Schedule a nightly run with alerts](web.md#nightly-run-with-alerts)
 
 ## Reading the report
 
@@ -279,14 +254,11 @@ Set these in front of `scripts/run_all.sh`:
 | `SKIP_BODHAN=1`, `SKIP_TTS_VLLM=1` | skip ASR/one-stream TTS/OCR, or the batched TTS |
 | `LLM_GPU=0`, `BODHAN_GPU=2` | which GPUs to use (defaults: first GPU for the LLM, last for the rest) |
 
-## Add another LLM
+## Workload guides
 
-1. Add it under `models:` in `config/llm_targets.yaml` (name, port, Hugging Face repo, hosted price key).
-2. Add a matching case in `scripts/serve_llm.sh` (GPU, port, model, memory share).
-3. Add its hosted price under `api_reference.llm` in `config/spec.yaml`.
-4. Run `scripts/01_download_models.sh`, then `MODELS="<name>" scripts/run_all.sh`.
-
-It becomes its own numbered line in the report (5. …). The total uses the cheapest LLM.
+Use the [model and dataset list](../datasets/README.md) to check the inputs for each test.
+See [LLM serving](../workloads/llm.md), [ASR](../workloads/asr.md), [TTS](../workloads/tts.md) and [OCR](../workloads/ocr.md) for individual runs.
+For the four-card Intel host, see the [B70 profiles](../hardware/intel-b70/README.md).
 
 ## Troubleshooting
 
@@ -304,177 +276,3 @@ It becomes its own numbered line in the report (5. …). The total uses the chea
 | `No such file or directory: 'ocloc'` | Triton needs the Intel offline compiler. Install the package that matches the compute runtime already on the machine: `sudo apt-get install -y intel-ocloc`. |
 | KV cache needed is larger than available memory | A 32 GB B70 cannot hold Gemma 4 31B (4-bit) and a 40K context on one GPU. Pull the latest scripts and re-run; they use GPUs 0 and 1. `TP=1 MAXLEN=3456` is only a smoke test and cannot run the 12K system prompt. |
 | Any benchmark failed | Its log is in `results/<machine>-<date-time>/<benchmark>.log`; vLLM server logs are in `$TF_HOME/logs/`. |
-
-## Repository layout
-
-See the [benchmark package guide](bench/README.md) for module commands.
-
-| Path | What it does |
-| --- | --- |
-| `config/spec.yaml` | student-day volumes, machine prices, utilization, latency targets, hosted prices |
-| `config/llm_targets.yaml` | the LLMs to benchmark, the Socratic session shape, public-benchmark levels |
-| `scripts/env.sh` | folder layout and settings; source it in every shell |
-| `scripts/00_prep_machine.sh` … `02_setup_bodhan_envs.sh` | one-time setup (steps 4–7) |
-| `scripts/serve_llm.sh`, `smoke_llm.sh`, `smoke_bodhan.sh` | start/stop model servers; quick checks |
-| `scripts/run_all.sh` | runs every benchmark, then the report |
-| `bench/execution/` | Shared quick and full run settings |
-| `bench/workloads/` | LLM, ASR, TTS and OCR inputs and service checks |
-| `bench/evidence/` | Versioned records and request journals |
-| `bench/reporting/` · `bench/reporting/study.py` | Cost selection, offline scoring and study exports |
-| `bench/workloads/llm/sessions.py` | Socratic sessions: concurrent students sharing one system prompt, with history |
-| `bench/workloads/llm/standard.py` | public benchmark: `vllm bench serve` on ShareGPT |
-| `bench/workloads/tts/run.py`, `bench/workloads/asr/offline.py`, `bench/workloads/ocr/run.py` | the Bodhan benchmarks |
-| `bench/reporting/cost.py`, `bench/reporting/html.py` | results → `report.html` / `report.md` / `report.json` |
-| `bench/datasets/public.py` | builds ASR recordings and OCR pages from public datasets |
-| `app/` | the web app: FastAPI service, job runner, run plans (`app/plan_run.py` also works from the command line) |
-| `web/` | the web app's React UI (Vite); built into `web/dist` |
-| `plans/` | saved run plans |
-| `config/models.yaml` | workloads and the non-LLM models, for the run-plan grid |
-| `tests/` | no GPU needed: `bash tests/test_end_to_end.sh` (scripts) and `python tests/test_app.py` (web app) |
-| `docs/decisions.md` | answers to the team's questions (compaction, baselines, login, access) and what is still open |
-
-Keep raw benchmark results, logs and downloaded data out of Git (see `.gitignore`).
-
-## Measure served ASR concurrency
-
-Run the following commands in Bash on the accelerator host.
-Use the ASR environment and the labeled audio manifest from the input preparation step.
-The host needs `aiohttp` in that environment.
-
-```bash
-source scripts/env.sh
-export "${GPU_VISIBLE_ENV}=0"
-"$VENVS/asr/bin/python" -m bench.workloads.asr.served --device "$GPU_BACKEND" --gpu 0 \
-  --manifest "$INPUTS/audio/manifest.tsv" --out "results/served-asr-$(date +%Y%m%d-%H%M%S)"
-```
-
-The client uploads 16 kHz mono PCM16 WAV files to one warm batch-one worker on loopback.
-A golden request must match direct inference before timing starts.
-Each level uses the same seeded request sequence.
-The sweep stops at the first level with an error or p95 over the ASR latency target in `config/spec.yaml`.
-Use `config/served_asr.yaml` or CLI flags to change the load.
-For example, `--users 1 2 3 4 --requests 200` also tests the point between two and four clients.
-To test paired decoding on Indic-Transcribe-core, add `--backend hf --batch-size 2 --batch-wait-ms 5 --users 2 3 4`.
-Each request keeps its own language prompt and audio mask.
-The worker starts a singleton when its pairing window expires.
-Compare `requests_by_batch_size`, p95 latency, and per-language WER and CER against the batch-one run on the same clips.
-Use a new output directory for each repeat.
-Inspect `summary.json` for per-language WER and CER, queue time, inference service time, and input audio seconds processed per wall second.
-Each line in `requests.jsonl` records one attempt and its transcript or error.
-A passing level establishes a latency result on this corpus.
-Production sizing also requires an agreed quality threshold, repeat runs, and independent arrivals.
-
-For entity accuracy, task success, and the Voice Arena public tests, see [ASR quality scoring](ASR-QUALITY.md).
-
-For full-length ASR clips and printed or handwritten OCR pages, see [Bodhan dataset evaluation](BODHAN-DATASETS.md).
-
-For concurrent TTS waveform and intelligibility measurements, see [TTS benchmarking](TTS-BENCHMARK.md).
-
-## Compare LLM Scaler with upstream vLLM on Intel
-
-Use the same two Arc Pro B70s for both servers.
-LLM Scaler uses Docker and defaults to `intel/llm-scaler-vllm:1.5`.
-Upstream vLLM uses the existing runtime.
-Both runs use the cached Gemma 4 31B QAT checkpoint, 40,960 context tokens, and prefix caching.
-Intel documents online FP8 and symmetric INT4 for Gemma 4 31B.
-Confirm that the exact QAT checkpoint works in the smoke test before running the comparison.
-[Intel LLM Scaler release notes](https://github.com/intel/llm-scaler/releases/tag/vllm-1.5)
-
-Pull this benchmarking branch on the Intel host and run these commands from its checkout.
-Use the same upstream XPU environment as the earlier benchmark.
-If the environment or model cache needs setup, run `scripts/00_prep_machine.sh` and `scripts/01_download_models.sh` first.
-
-```bash
-source scripts/env.sh
-export MACHINE=intel MODELS=gemma31b-w4 LLM_GPU=0,1
-export SKIP_BODHAN=1 SKIP_TTS_VLLM=1 MAXLEN=40960 KV_FP8=0
-export VLLM_BENCH_CMD="$VENVS/vllm/bin/vllm"
-ls "$HF_HOME/hub/models--google--gemma-4-31B-it-qat-w4a16-ct/snapshots"
-export GEMMA_REVISION='cached-snapshot-commit'
-docker pull intel/llm-scaler-vllm:1.5
-export LLM_SCALER_IMAGE="$(docker image inspect --format '{{index .RepoDigests 0}}' intel/llm-scaler-vllm:1.5)"
-```
-
-Replace `cached-snapshot-commit` with the snapshot used for both runs.
-Confirm both GPUs are idle and port 8001 is free before starting.
-The first LLM Scaler start can spend more than 15 minutes compiling and warming up XPU kernels.
-The launcher waits up to 45 minutes for LLM Scaler and 15 minutes for upstream vLLM.
-Set `LLM_STARTUP_TIMEOUT` in seconds to override either limit.
-If XPU compilation exhausts host RAM and the system starts swapping, retry with `LLM_ENFORCE_EAGER=1`.
-If eager startup runs out of GPU memory while allocating KV cache, set `LLM_GPU_MEMORY_UTIL=0.80` to leave more GPU memory free.
-Use the same eager and GPU memory settings for both engines when measuring a matched comparison.
-
-```bash
-for engine in vllm llm-scaler; do
-  if LLM_ENGINE="$engine" GPU_IDS="$LLM_GPU" scripts/serve_llm.sh gemma31b-w4 &&
-     scripts/smoke_llm.sh gemma31b-w4 8001; then
-    LLM_ENGINE="$engine" scripts/serve_llm.sh stop gemma31b-w4
-  else
-    echo "Smoke test failed for $engine"
-    break
-  fi
-done
-```
-
-If LLM Scaler cannot serve the exact checkpoint at full context, keep its startup logs.
-Use the same alternative checkpoint and precision on both stacks for a matched rerun.
-Comparisons with different quantization settings describe the deployed stacks.
-
-After both smoke tests pass, run the paired benchmark with four concurrent Socratic students and sixteen concurrent ShareGPT requests.
-Use the standard measurement duration and prompt count.
-For repeated pairs, alternate engine order.
-
-```bash
-export QUICK=0 SOCRATIC_CONCURRENCY=4 PUBLIC_CONCURRENCY=16
-LLM_ENGINE=vllm scripts/run_all.sh &&
-LLM_ENGINE=llm-scaler scripts/run_all.sh
-```
-
-Pass the printed result directories to the comparison script in run order.
-
-```bash
-"$VENVS/bench/bin/python" -m bench.reporting.compare_llm "results/VLLM-RUN" "results/LLM-SCALER-RUN"
-```
-
-The comparison shows throughput, p95 latency, errors, and available cache metrics at each level.
-It marks missing levels and shows the Socratic operating point and GPU-seconds per student-day for each repeat.
-The `serve_*.log` files record launch arguments and the engine package or image ID.
-Keep these logs and the raw results with the report.
-
-### Profile a separate run with Intel APS
-
-Run the timed comparison first.
-Then collect APS profiles in a separate pass with the same engine settings and concurrency.
-APS launched this way profiles the host-side runner and its child processes.
-Docker starts the LLM Scaler workers outside that process tree.
-Use the benchmark's XPU telemetry for GPU measurements or attach VTune to the workers for server-side profiling.
-
-```bash
-source /opt/intel/oneapi/vtune/latest/apsvars.sh
-mkdir -p results/profiles
-engine=llm-scaler
-aps -r="results/profiles/aps-${engine}-$(date +%Y%m%d-%H%M%S)" \
-  env QUICK=0 LLM_ENGINE="$engine" SOCRATIC_CONCURRENCY=4 PUBLIC_CONCURRENCY=16 \
-  bash scripts/run_all.sh
-```
-
-Repeat with `engine=vllm` to profile the upstream run.
-Keep the APS report with its corresponding benchmark logs.
-[Intel APS guide](https://www.intel.com/content/www/us/en/docs/vtune-profiler/get-started-application-snapshot/2024-1/overview.html)
-
-The [Gemma B70 throughput measurements and replay commands](docs/intel-gemma/README.md) cover the patched two-card and four-card configurations.
-
-### Collect evidence for Intel
-
-If a run hits a Xe engine reset, a timed-out job, or a device loss, collect one package for the vendor:
-
-```bash
-scripts/collect_intel_evidence.sh \
-  --since "2026-11-23 12:40" --until "2026-11-23 15:30" \
-  --runs results/intel-benchmark
-```
-
-It writes `results/intel-evidence-<host>-<UTC>.tar.gz` and a `.sha256` file.
-The package holds the kernel log, every Xe devcoredump under `results/`, the `xpu-smi` state, stack and firmware versions, the host layout, and the run logs.
-Fill in `00-summary.txt` inside the package before you send it.
-Copy a live devcoredump as soon as the kernel prints its path: the kernel deletes it after the devcoredump timeout.

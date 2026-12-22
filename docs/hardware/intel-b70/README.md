@@ -79,3 +79,9 @@ In the matched runs, p95 fell from 3.23 to 1.93 seconds.
 The shorter wait split the uploads into groups of 14 and 6.
 The longer wait kept groups of 20 together until the last batch.
 Check `requests_by_batch_size`, queue time, response time and per-language accuracy in `run/summary.json`.
+
+## Related guides and results
+
+- [Compare LLM Scaler and vLLM, profile a run and collect evidence](serving.md)
+- [Reproduce the Gemma measurements](gemma.md) with the [layer scalar patch](layer-scalar.patch)
+- [Read the B70 report](../../reports/intel-b70/README.md) and [trial ledger](../../reports/intel-b70/data/intel-serving.csv)

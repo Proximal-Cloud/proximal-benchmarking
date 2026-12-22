@@ -45,4 +45,4 @@ Empty predictions count as deletions.
 The breakdowns cover language and source, plus language within each OCR subset.
 If inference fails, completed item records remain available and the run exits before producing a summary.
 
-See the [Intel Arc Pro B70 evaluation results](docs/bodhan-eval/README.md) for measured error rates, charts and coverage.
+See the [Intel Arc Pro B70 evaluation results](../reports/bodhan/README.md) for measured error rates, charts and coverage.

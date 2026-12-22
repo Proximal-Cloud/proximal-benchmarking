@@ -1,7 +1,7 @@
 # Tutor judge (roadmap 1.2): how bench/workloads/llm/judge.py scores tutor replies.
 #
 # DRAFT. The rubric, the ~200 test conversations and the judge model are still to be
-# defined by the benchmarking team (docs/decisions.md, "Still open"). Everything here
+# defined by the benchmarking team (docs/reference/decisions.md, "Still open"). Everything here
 # is a setting, so the team's rubric replaces this one without a code change. Until
 # then, treat scores as a plumbing check, not as a quality result.
 name: tutor-rubric

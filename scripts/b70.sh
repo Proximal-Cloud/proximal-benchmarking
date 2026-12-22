@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run one Intel B70 benchmark or foreground server. See docs/intel-b70.md.
+# Run one Intel B70 benchmark or foreground server. See docs/hardware/intel-b70/README.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh

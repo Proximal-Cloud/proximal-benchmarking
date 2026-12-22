@@ -31,7 +31,7 @@ model="$HF_HOME/hub/models--google--gemma-4-31B-it-qat-w4a16-ct/snapshots/$revis
 impl=/opt/venv/lib/python3.12/site-packages/vllm/model_executor/models/gemma4.py
 work=$(mktemp -d)
 docker run --rm --entrypoint cat "$image" "$impl" > "$work/gemma4.py"
-patch -d "$work" -p1 < docs/intel-gemma/layer-scalar.patch
+patch -d "$work" -p1 < docs/hardware/intel-b70/layer-scalar.patch
 docker run --rm --device /dev/dri -v /dev/dri/by-path:/dev/dri/by-path \
   --shm-size 32g -p 127.0.0.1:18385:8000 -v "$HF_HOME:$HF_HOME:ro" \
   -v "$work/gemma4.py:$impl:ro" -e HF_HUB_OFFLINE=1 \

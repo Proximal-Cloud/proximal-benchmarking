@@ -40,7 +40,7 @@ svg{width:100%;height:auto}
 </style>
 <header id="top"><div class="kicker">Proximal &nbsp; / &nbsp; 16 December 2026</div><h1>Benchmark glossary</h1>
 <p>Adani L40S &nbsp; · &nbsp; C-DAC A100 &nbsp; · &nbsp; Intel Arc Pro B70</p>
-<p><a href="benchmark-glossary.pdf">PDF with A–Z index</a> &nbsp; · &nbsp; <a href="benchmark-glossary.md">Markdown</a> &nbsp; · &nbsp; <a href="#evidence">Evidence key</a></p></header>
+<p><a href="glossary.pdf">PDF with A–Z index</a> &nbsp; · &nbsp; <a href="glossary.md">Markdown</a> &nbsp; · &nbsp; <a href="#evidence">Evidence key</a></p></header>
 <main><nav aria-label="Topic finder"><label for="q"><b>Find a term or setting</b></label>
 <input id="q" type="search" placeholder="Try TTFT, ASR or --max-num-seqs">
 <select id="group" aria-label="Filter topics"><option value="">All topics</option>
@@ -143,7 +143,7 @@ svg{width:100%;height:auto}
 <tr><td>5,364 requests</td><td>18 passes over the set</td><td>Sustained service</td></tr>
 <tr><td>3 long runs</td><td>Different shuffle orders</td><td>Repeatability under load</td></tr>
 </table></div><aside>A confidence interval describes uncertainty in an estimate across repetitions. A p95 describes the spread of requests within a run. Keep both separate from variation across datasets.</aside>
-<footer><span><a href="#evidence">Evidence</a> · README · Matched repetitions, bench/reporting/paired.py and N 1, 7</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · docs/guides/comparisons.md · Matched repetitions, bench/reporting/paired.py and N 1, 7</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-5" data-group="Essentials" data-page="5"><div class="kicker">05 &nbsp; / &nbsp; Essentials</div><h2>Percentiles and pass rules</h2><p class="lead">Read a latency table from the middle to the slow end. Check how many requests are absent before deciding that the service was fast.</p>
 <section id="def-5-1" data-terms="Average Mean and median p50"><h3>Mean and median</h3> <p>Mean is the sum divided by the count. Median, or p50, is the middle after sorting. For waits of 1, 1 and 10 seconds, the mean is 4 seconds and the median is 1.</p></section>
 <section id="def-5-2" data-terms="p95 p95 and p99 p99 Tail latency"><h3>p95 and p99</h3> <p>About 95% or 99% of observations fall at or below these values. Lower is better for delay. The common helper interpolates. The Intel gap chart uses the nearest rank. A small trial gives little evidence about rare delays.</p></section>
@@ -188,7 +188,7 @@ svg{width:100%;height:auto}
 <tr><td>Qwen3-4B</td><td>Repeat conversion</td><td>Reuse INT8 inputs</td><td>15.75 → 17.56</td></tr>
 <tr><td>Gemma · 4 prompts</td><td>FP16 inputs</td><td>INT8 inputs</td><td>72.23 → 45.31</td></tr>
 </table></div><aside>Rates are output tokens/s within each test. Qwen removed 108 repeated conversions per forward pass. The Gemma test used INT8 cache and fixed 64-token answers. Switching activation precision slowed that case. These are separate experiments.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 2–3, C 4, I 2–4 and docs/intel-gemma/README.md</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 2–3, C 4, I 2–4 and docs/hardware/intel-b70/gemma.md</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-8" data-group="LLM" data-page="8"><div class="kicker">08 &nbsp; / &nbsp; LLM</div><h2>Precision controls in practice</h2><p class="lead">A narrower format can store more history. Each conversion between formats also takes time. Separate the change to weights, inputs and cache when reading a test.</p>
 <section id="def-8-1" data-terms="--kv-cache-dtype FP8 cache KV precision"><h3>KV precision</h3> <p>Using fewer bits for keys and values can free cache space. On Adani with short inputs and a 4K limit, FP8 cache gave 101.0 total tokens/s against 113.7 for BF16 at 32 clients.</p></section>
 <section id="def-8-2" data-terms="Per-token scale Scale granularity"><h3>Scale granularity</h3> <p>A scale relates a stored integer to its original value. Per-token, per-head scaling gives each token and attention head a separate conversion factor. It adds storage and processing.</p></section>
@@ -202,7 +202,7 @@ svg{width:100%;height:auto}
 <tr><td>INT8 reference</td><td>17.23</td><td>Explicit conversions</td></tr>
 <tr><td>INT8 follow-up</td><td>36.17</td><td>Fused operations and cache reuse</td></tr>
 </table></div><aside>These short tests used one 20-token prompt and 16 output tokens. A separate two-card Intel test fit 16 full 32,768-token requests with FP8 KV, yet p95 first token took 3.07 hours. Fitting a request in memory says little about the wait.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 3 and I 3 · docs/intel-gemma/README.md and layer-scalar.patch</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 3 and I 3 · docs/hardware/intel-b70/gemma.md and layer-scalar.patch</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-9" data-group="LLM" data-page="9"><div class="kicker">09 &nbsp; / &nbsp; LLM</div><h2>Cache and conversation history</h2><p class="lead">Long prompts cost time to process and memory to keep. Reusing the beginning of a prompt and shortening old history address different costs.</p>
 <section id="def-9-1" data-terms="Chunked prefill Prefill"><h3>Prefill</h3> <p>Process the input before returning the first token. A long uncached prompt can delay other users. Chunked prefill divides this work into smaller pieces so generation can continue between pieces.</p></section>
 <section id="def-9-2" data-terms="Decode"><h3>Decode</h3> <p>Generate output one step at a time using past context. An LLM decode step predicts a token. An OCR text decoder or TTS audio decoder converts a representation into another form.</p></section>
@@ -262,7 +262,7 @@ svg{width:100%;height:auto}
 <tr><td>Mean total tok/s</td><td>103.3</td><td>237.4</td></tr>
 <tr><td>Mean of run p95 response times</td><td>69.66 s</td><td>30.75 s</td></tr>
 </table></div><aside>Each run produced 7,778 tokens. The rate rose 2.30×, or about 130%. The first graph launch took 90.63 s and the cached launch took 11.97 s. Only 15 of 32 texts matched the baseline exactly in each graph run.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Report A 3, N 2 and docs/intel-gemma/README.md · INT8 trials</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Report A 3, N 2 and docs/hardware/intel-b70/gemma.md · INT8 trials</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-13" data-group="LLM" data-page="13"><div class="kicker">13 &nbsp; / &nbsp; LLM</div><h2>Parallelism and scaling</h2><p class="lead">Adding GPUs can spread computation and memory across devices. Exchanging results and keeping every card busy also costs time.</p>
 <section id="def-13-1" data-terms="--tensor-parallel-size Rank Tensor parallelism TP"><h3>Tensor parallelism</h3> <p>Split a layer’s calculations across GPUs and combine the pieces. TP4 means four participating ranks. A rank is one participant in the distributed computation.</p></section>
 <section id="def-13-2" data-terms="Pipeline parallelism PP"><h3>Pipeline parallelism</h3> <p>Place successive groups of layers on different devices. Each stage passes its output to the next. A stage may wait when too little work reaches it.</p></section>
@@ -425,7 +425,7 @@ svg{width:100%;height:auto}
 <tr><td>Kannada</td><td>16/16</td><td>16 / 80</td><td>20.00%</td></tr>
 <tr><td>All</td><td>165/192</td><td>212 / 2,331</td><td>9.09%</td></tr>
 </table></div><aside>The follow-up scored a different set of 101 valid clips. WER was 7.9% for one stream, 7.4% for eight streams and 8.5% for eight buffered clients. The small difference alone cannot establish a preferred voice.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 5, I 11, N 4 and TTS-BENCHMARK.md</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 5, I 11, N 4 and docs/workloads/tts.md</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-22" data-group="ASR" data-page="22"><div class="kicker">22 &nbsp; / &nbsp; ASR</div><h2>Speech recognition and batching</h2><p class="lead">Automatic speech recognition converts speech into text. One server can process several recordings in a single call. The fastest setting depends on how requests arrive.</p>
 <section id="def-22-1" data-terms="ASR ASR service Indic-Transcribe-Core Transcription"><h3>ASR service</h3> <p>Indic-Transcribe-Core received an uploaded recording and its language. The Intel service ran a PyTorch worker. Its batch controls apply here. The vLLM sequence cap has no effect on this service.</p></section>
 <section id="def-22-2" data-terms="Audio s/s Audio throughput"><h3>Audio s/s</h3> <p>Total seconds of input speech transcribed per elapsed second. An aggregate 176.4 audio s/s means 176.4 seconds of recordings processed each second across the test.</p></section>
@@ -474,7 +474,7 @@ svg{width:100%;height:auto}
 <tr><td>MUCS</td><td>1,194</td><td>3,410</td><td>35.01%</td></tr>
 <tr><td>All five sources</td><td>8,526</td><td>51,102</td><td>16.68%</td></tr>
 </table></div><aside>MUCS had the highest error rate. The pooled row also includes Lahaja and FLEURS. DiarBench contributed the most errors because it contained more words. On Adani, batching raised on-time Hindi task success from 23/41 to 30/41 even with unchanged overall WER.</aside>
-<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–12 and I 15 · ASR-QUALITY.md</span><a href="#top">Back to search</a></footer></article>
+<footer><span><a href="#evidence">Evidence</a> · Reports A 6, C 10–12 and I 15 · docs/workloads/asr.md</span><a href="#top">Back to search</a></footer></article>
 <article id="topic-25" data-group="Diagnostics" data-page="25"><div class="kicker">25 &nbsp; / &nbsp; Diagnostics</div><h2>GPU activity and memory traffic</h2><p class="lead">A device counter reports activity over a sampling interval. Compare it with completed requests, errors and driver events on the same clock.</p>
 <section id="def-25-1" data-terms="/metrics Telemetry XPU dump xpu-smi"><h3>Telemetry</h3> <p>Measurements collected while a workload runs. The Intel sampler used xpu-smi dump once per second on all cards. The service exported separate queue and cache counters at /metrics.</p></section>
 <section id="def-25-2" data-terms="Busy GPU busy GPU utilization utilization.gpu"><h3>GPU busy</h3> <p>The Intel utilization.gpu field tracks the busiest engine’s active time in the sample. A near-100% reading can occur while few useful results reach the client.</p></section>
@@ -538,12 +538,12 @@ svg{width:100%;height:auto}
 </table></div><aside>Use the evidence key to trace each example. At 24 clients, two C-DAC GPUs passed 688/688 short tutoring turns. They also passed 45/45 long turns at five clients. Even within one site, changing GPU count and load together makes the cause of a change hard to isolate.</aside>
 <footer><span><a href="#evidence">Evidence</a> · Reports A 2–6, C 2–14, I 2–17 and N 1–7 · evidence through 16 December 2026</span><a href="#top">Back to search</a></footer></article>
 <div id="evidence"><h2>Evidence key</h2><p>Letters identify reports and numbers identify pages. The two follow-up archives are local to the benchmark workspace under results/intel-benchmark/.</p>
-<h3>A · <a href="adani-l40s.pdf">Adani L40S</a></h3><p>Pages 2–6 cover Gemma, OCR, speech synthesis and transcription. The graph comparison uses two runs per mode.</p>
-<h3>C · <a href="cdac-a100.pdf">C-DAC Airawat A100</a></h3><p>Pages 2–5 cover Gemma, 6–7 OCR, 8–9 TTS and 10–12 ASR. Pages 13–14 cover the node. See cdac-tuning.csv and cdac-runs.csv.</p>
-<h3>I · <a href="intel-b70.pdf">Intel Arc Pro B70</a></h3><p>Pages 2–6 cover model serving, 7–15 cover OCR and speech, and 16–17 cover resets. See intel-runs.csv and intel-telemetry.csv.</p>
+<h3>A · <a href="../reports/adani-l40s/adani-l40s.pdf">Adani L40S</a></h3><p>Pages 2–6 cover Gemma, OCR, speech synthesis and transcription. The graph comparison uses two runs per mode.</p>
+<h3>C · <a href="../reports/cdac-a100/cdac-a100.pdf">C-DAC Airawat A100</a></h3><p>Pages 2–5 cover Gemma, 6–7 OCR, 8–9 TTS and 10–12 ASR. Pages 13–14 cover the node. See cdac-tuning.csv and cdac-runs.csv.</p>
+<h3>I · <a href="../reports/intel-b70/intel-b70.pdf">Intel Arc Pro B70</a></h3><p>Pages 2–6 cover model serving, 7–15 cover OCR and speech, and 16–17 cover resets. See intel-runs.csv and intel-telemetry.csv.</p>
 <h3>N · Intel serving tests</h3><p>The 16 December follow-up contains 140 trials. Trial numbers refer to trial-results.csv in the local archive b70-night-20261215-yySiRK. The report is intel-b70-serving-capacity.pdf.</p>
 <h3>S · Sequence cap test</h3><p>The local archive b70-seq-limit-BkQoeGeu contains sequence-results.csv. Filter for 8,192 input tokens to reproduce the table on page 10.</p>
-<h3>P · <a href="../intel-b70.md">Reproducible settings</a></h3><p>The optional profiles in docs/intel-b70.md support larger ASR batches. The standard defaults stay unchanged.</p>
+<h3>P · <a href="../hardware/intel-b70/README.md">Reproducible settings</a></h3><p>The optional profiles in docs/hardware/intel-b70/README.md support larger ASR batches. The standard defaults stay unchanged.</p>
 <h3>M · <a href="../../config/spec.yaml">Metric definitions</a></h3><p>See config/spec.yaml for thresholds and assumptions. The bench directory contains the scoring and timing implementations.</p>
 <h3>V · <a href="https://docs.vllm.ai/en/stable/configuration/engine_args/">Engine settings</a></h3><p>The vLLM engine argument reference explains sequence limits, token budgets and cache controls. The launch command establishes the setting used in a test.</p>
 <a href="#top">Back to search</a></div></div></main>

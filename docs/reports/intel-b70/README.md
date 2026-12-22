@@ -805,8 +805,8 @@ The other fields are utilization.compute, utilization.copy, memory.used and memo
 **Evidence**
 Intel Xeon 658X, 60 GiB RAM, four 32 GB B70s (PCIe Gen5, three ×16 and one ×8).
 Linux 7.2.6 with Xe and GuC 70.72.1.
-The [Intel run ledger](intel-runs.csv) contains trial results.
-The hardware plots use the [telemetry samples](intel-telemetry.csv).
+The [Intel run ledger](data/intel-runs.csv) contains trial results.
+The hardware plots use the [telemetry samples](data/intel-telemetry.csv).
 
 [Back to contents](#report-contents)
 

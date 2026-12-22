@@ -1,7 +1,7 @@
 # Reproduce the C-DAC measurements
 
 The [report](cdac-a100.pdf) gives the service limits and the results.
-Use the [trial ledger](cdac-tuning.csv) to find a run by `trial` and `load`.
+Use the [trial ledger](data/cdac-tuning.csv) to find a run by `trial` and `load`.
 Each row is one measured load.
 For a server that did not start, see the failure table below.
 A time limit does not certify answer quality.
@@ -152,13 +152,13 @@ It validates a warmup against a direct transcription.
 All measured requests must return and p95 must be at or below 2 s.
 The input set contains 298 eligible ReadNet and FLEURS recordings.
 Longer trials repeat a shuffled set.
-Use [the language counts](cdac-asr-languages.csv) to separate changes in the sample from changes in accuracy.
+Use [the language counts](data/cdac-asr-languages.csv) to separate changes in the sample from changes in accuracy.
 The `p` trials used the experimental in-memory client under `packed/`.
 The `ac` controls used the standard feature path.
 
 ## Three concurrent services
 
-The [GPU samples](cdac-gpu.csv) cover a common interval within the three timed tests.
+The [GPU samples](data/cdac-gpu.csv) cover a common interval within the three timed tests.
 The raw monitor ran once per second.
 It used the following command.
 
@@ -183,7 +183,7 @@ The timing evidence does not support adding the three rates.
 
 ## Bodhan quality evaluation
 
-The [Bodhan scores](cdac-bodhan.csv) use the evaluator from [PR #4](https://github.com/Proximal-Cloud/proximal-benchmarking/pull/4) at `f5ec619`.
+The [Bodhan scores](data/cdac-bodhan.csv) use the evaluator from [PR #4](https://github.com/Proximal-Cloud/proximal-benchmarking/pull/4) at `f5ec619`.
 Access to the pinned datasets is required.
 The token stays in the private Hugging Face login cache.
 Only aggregate edit counts and rates appear in the report files.
@@ -234,7 +234,7 @@ python3 matched-pages.py > paired.json
 
 ## Decoder trials on the same Bodhan inputs
 
-Use the [decoder ledger](cdac-decoding.csv) with pages 7 and 12.
+Use the [decoder ledger](data/cdac-decoding.csv) with pages 7 and 12.
 The models, datasets, references and scoring rules match the Bodhan runs above.
 These are offline measurements.
 The earlier serving numbers use different inputs and settings.
@@ -391,7 +391,7 @@ They include the warmup.
 The 32 addition questions used normal stopping and ran before the counters were read.
 The memory, power and busy columns are per card, except that peak memory is the highest observed on any sampled card.
 
-The [original ledger](cdac-runs.csv) preserves all 96 earlier observations.
+The [original ledger](data/cdac-runs.csv) preserves all 96 earlier observations.
 Use `sustained16`, `sustained32` and `sustained64` for the single-card ShareGPT results on page 2.
 Use `pair32` and `pair64` for Pair A.
 The new ledger contains Pair B.

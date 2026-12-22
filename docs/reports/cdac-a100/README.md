@@ -2,7 +2,7 @@
 
 Proximal · 16 December 2026 · Airawat   /   cn14   /   3 × A100 PCIe
 
-[Contents](#report-contents) · [Open PDF](cdac-a100.pdf) · [Tuning ledger](cdac-tuning.csv) · [Reproduction guide](cdac-reproduction.md) · [Glossary](benchmark-glossary.md)
+[Contents](#report-contents) · [Open PDF](cdac-a100.pdf) · [Tuning ledger](data/cdac-tuning.csv) · [Reproduction guide](reproduction.md) · [Glossary](../../reference/glossary.md)
 
 <a id="report-contents"></a>
 
@@ -41,7 +41,7 @@ The 95th percentile (p95) describes slower requests.
 | [13](#page-13) | Notes · Technical notes | [Three services on one node](#page-13) |
 | [14](#page-14) | Notes · Technical notes | [Hardware and reproducibility](#page-14) |
 
-See the [tuning ledger](cdac-tuning.csv) for the new trials and the [run ledger](cdac-runs.csv) for 96 earlier observations.
+See the [tuning ledger](data/cdac-tuning.csv) for the new trials and the [run ledger](data/cdac-runs.csv) for 96 earlier observations.
 The same host ran all tests.
 
 <a id="page-2"></a>
@@ -96,8 +96,8 @@ The configuration table on page 4 gives the scheduler limits.
 These results describe the complete server.
 
 **Evidence**
-[C-DAC run ledger](cdac-runs.csv) · sustained16/32/64 and pair32/64.
-[Tuning ledger](cdac-tuning.csv) · dual-chat.
+[C-DAC run ledger](data/cdac-runs.csv) · sustained16/32/64 and pair32/64.
+[Tuning ledger](data/cdac-tuning.csv) · dual-chat.
 The fixed-length client timed completions.
 
 [Back to contents](#report-contents)
@@ -157,7 +157,7 @@ Both p95 limits must hold with fewer than 1% errors and zero preemptions.
 At 14 clients, 93 of 98 is only 94.9%.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · l0s, lt-s, ls1-s, dual-s, dual-repeat, dual-edge, mix-tutor, l0h, dual-h and dual-long.
+[Tuning ledger](data/cdac-tuning.csv) · l0s, lt-s, ls1-s, dual-s, dual-repeat, dual-edge, mix-tutor, l0h, dual-h and dual-long.
 
 [Back to contents](#report-contents)
 
@@ -209,8 +209,8 @@ The client used synthetic text, temperature 0.7, forced output length, no user p
 The ledger lists the final prompt seed, including the client count.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · l0s, ls1-s, ls1c4096, ls1c5632, lsp-s, dual-edge.
-[C-DAC run ledger](cdac-runs.csv) · sustained and pair.
+[Tuning ledger](data/cdac-tuning.csv) · l0s, ls1-s, ls1c4096, ls1c5632, lsp-s, dual-edge.
+[C-DAC run ledger](data/cdac-runs.csv) · sustained and pair.
 Queue and cache peaks come from vLLM counters.
 The cache measure is distinct from GPU memory use.
 
@@ -269,7 +269,7 @@ We used temperature 0, seed 0 and a 64-token cap.
 This narrow check does not score explanations or teaching quality.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · ls1-s, lsp-s, ls1c4096, ls1c5632, lt-s and lt4k.
+[Tuning ledger](data/cdac-tuning.csv) · ls1-s, lsp-s, ls1c4096, ls1c5632, lt-s and lt4k.
 Speculative metrics are counter differences for the load and its warmup.
 Startup logs lk8 and le5 have no timing results.
 
@@ -323,8 +323,8 @@ It counted 6,161 missing characters in the other 53 regions as deletions.
 Extra unpaired boxes, tables and reading order fall outside this score.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · o128, ob16w2, of16w2, oc16w2 through oc16w6, oc4c160/192/224 and mix-ocr.
-[C-DAC run ledger](cdac-runs.csv) · ocr-default, ocr8 and cap128.
+[Tuning ledger](data/cdac-tuning.csv) · o128, ob16w2, of16w2, oc16w2 through oc16w6, oc4c160/192/224 and mix-ocr.
+[C-DAC run ledger](data/cdac-runs.csv) · ocr-default, ocr8 and cap128.
 
 [Back to contents](#report-contents)
 
@@ -382,7 +382,7 @@ It had no effect on 936 pages outside the pilot and error review.
 Flag long repeats for review because a real form may need a long line.
 
 **Evidence**
-[Decoder trials](cdac-decoding.csv) and [Bodhan scores](cdac-bodhan.csv).
+[Decoder trials](data/cdac-decoding.csv) and [Bodhan scores](data/cdac-bodhan.csv).
 Dataset bodhan-ai/indic-ocr-sample-data.
 The 512-token result combines the 99-page pilot with 951 other pages across three A100s.
 
@@ -439,7 +439,7 @@ In the four F and G runs, three requests hit the generation cap, six failed the 
 The streamed signal must match full decoding within one PCM16 step.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · t1e12/16, t2n16, t3n16/12, t4x12, t5 and t6.
+[Tuning ledger](data/cdac-tuning.csv) · t1e12/16, t2n16, t3n16/12, t4x12, t5 and t6.
 The test column gives the server and sampling temperature.
 One pass uses 12 distinct prompts.
 
@@ -493,8 +493,8 @@ SNAC and Vocos used FP32 to produce 24 kHz audio.
 Six prompts carry Hindi labels, five English and one Kannada.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · d1g1, d1g2, d3g2, d3g1, t3n12, t4x12, t5n12, t6x12, t3q16 and t4q16.
-[C-DAC run ledger](cdac-runs.csv) · native and lm16.
+[Tuning ledger](data/cdac-tuning.csv) · d1g1, d1g2, d3g2, d3g1, t3n12, t4x12, t5n12, t6x12, t3q16 and t4q16.
+[C-DAC run ledger](data/cdac-runs.csv) · native and lm16.
 We reversed the order of the GPU placements in the 12-request check.
 
 [Back to contents](#report-contents)
@@ -553,7 +553,7 @@ Audio s/s totals all clients.
 The two 44-client trials used GPUs 0 and 2 separately.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · a08, am20, aw20/32/40, ac40, ax, ay, az and mix-asr.
+[Tuning ledger](data/cdac-tuning.csv) · a08, am20, aw20/32/40, ac40, ax, ay, az and mix-asr.
 The eligible clips are mono 16 kHz PCM16 up to 30 s.
 
 [Back to contents](#report-contents)
@@ -608,9 +608,9 @@ Its 12.52% word error cannot be compared directly with scores on 298 clips.
 The earlier batch-one replay joined recordings with silence and measured local calls.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · a28/32, af28/32, ac40 and p40.
-[Language scores](cdac-asr-languages.csv) · ac40.
-[C-DAC run ledger](cdac-runs.csv) · confirm8 and asr-full.
+[Tuning ledger](data/cdac-tuning.csv) · a28/32, af28/32, ac40 and p40.
+[Language scores](data/cdac-asr-languages.csv) · ac40.
+[C-DAC run ledger](data/cdac-runs.csv) · confirm8 and asr-full.
 
 [Back to contents](#report-contents)
 
@@ -656,7 +656,7 @@ An audio review is needed to separate script differences from misheard words.
 We kept the original references and scoring rules.
 
 **Evidence**
-[Decoder trials](cdac-decoding.csv) and [Bodhan scores](cdac-bodhan.csv) · bs500, dataset bodhan-ai/asr-eval-500, 23 language codes.
+[Decoder trials](data/cdac-decoding.csv) and [Bodhan scores](data/cdac-bodhan.csv) · bs500, dataset bodhan-ai/asr-eval-500, 23 language codes.
 The source plot uses native decoding.
 
 [Back to contents](#report-contents)
@@ -702,8 +702,8 @@ OCR used 160 tokens per crop and took 12.26 s per page at p95.
 ASR passed at 1.80 s, but 132 uploads exceeded 2 s and p99 reached 2.04 s.
 
 **Evidence**
-[Tuning ledger](cdac-tuning.csv) · mix-tutor, mix-ocr and mix-asr.
-[GPU traces](cdac-gpu.csv) · one-second NVIDIA samples on cn14.
+[Tuning ledger](data/cdac-tuning.csv) · mix-tutor, mix-ocr and mix-asr.
+[GPU traces](data/cdac-gpu.csv) · one-second NVIDIA samples on cn14.
 The speech synthesis model did not run during this test.
 
 [Back to contents](#report-contents)
@@ -758,7 +758,7 @@ The serving tests reuse inputs to measure latency under load.
 **Evidence**
 Run cn14-sweep-20261216-V5gmmhsD.
 Earlier measurements come from cdac-20261215-r1 and its archives.
-[Tuning ledger](cdac-tuning.csv) and [C-DAC run ledger](cdac-runs.csv).
-See the [reproduction guide](cdac-reproduction.md) for methods and definitions.
+[Tuning ledger](data/cdac-tuning.csv) and [C-DAC run ledger](data/cdac-runs.csv).
+See the [reproduction guide](reproduction.md) for methods and definitions.
 
 [Back to contents](#report-contents)

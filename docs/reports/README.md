@@ -4,14 +4,14 @@
 
 ## Compare the three systems
 
-Start with the [12-page comparison PDF](hardware-comparison.pdf) or its [Markdown version](hardware-comparison.md).
-The [decision table on page 12](hardware-comparison.pdf#page=12) summarizes the strongest tested configurations for LLM, OCR, TTS and ASR.
+Start with the [12-page comparison PDF](comparison/hardware-comparison.pdf) or its [Markdown version](comparison/README.md).
+The [decision table on page 12](comparison/hardware-comparison.pdf#page=12) summarizes the strongest tested configurations for LLM, OCR, TTS and ASR.
 Pages 5, 6 and 10 identify which quality scores use common inputs.
 The individual reports below provide the detailed measurements.
 
-The [Intel serving ledger](intel-serving.csv) adds the 140-trial B70 sweep to the evidence in the original Intel report.
+The [Intel serving ledger](intel-b70/data/intel-serving.csv) adds the 140-trial B70 sweep to the evidence in the original Intel report.
 Its 190 rows cover individual loads and interrupted trials.
-The [B70 guide](../intel-b70.md) describes the optional profiles used for the follow-up.
+The [B70 guide](../hardware/intel-b70/README.md) describes the optional profiles used for the follow-up.
 
 - Use `trial` and `clients_or_workers` to find a load.
   Trial 8 completed two loads before a reset.
@@ -29,11 +29,13 @@ The [B70 guide](../intel-b70.md) describes the optional profiles used for the fo
   Compute the word error rate by dividing the sum of edits by the sum of reference words.
   These are a subset of the measured outputs.
 
+The [Bodhan evaluation](bodhan/README.md) covers transcription and page recognition quality on Intel.
+
 ## Individual reports and glossary
 
-Use the [benchmark glossary](benchmark-glossary.md) to look up a term or see how an optimization changed a measured result.
-The [PDF](benchmark-glossary.pdf) has a clickable A–Z index.
-Open the [interactive guide](benchmark-glossary.html) locally to search by setting or calculate the timing of a tutoring turn.
+Use the [benchmark glossary](../reference/glossary.md) to look up a term or see how an optimization changed a measured result.
+The [PDF](../reference/glossary.pdf) has a clickable A–Z index.
+Open the [interactive guide](../reference/glossary.html) locally to search by setting or calculate the timing of a tutoring turn.
 The glossary includes the Intel follow-up tests from 16 December 2026.
 
 Each report has a clickable table of contents on the first page.
@@ -42,9 +44,9 @@ Use the footer to switch between LLM, OCR, TTS and ASR or return to the contents
 
 | System | Evidence | Key finding | Operational context |
 | --- | --- | --- | --- |
-| [Adani L40S](adani-l40s.pdf) · [Markdown](adani-l40s.md) | Through 3 December 2026 | On one L40S, graph execution raised aggregate Gemma throughput from 103.3 to 237.4 output tokens/s on 32 short requests. | At two clients, batching increased transcription throughput by 56% while word error held at 14.81%. |
-| [C-DAC Airawat A100](cdac-a100.pdf) · [Markdown](cdac-a100.md) | Through 16 December 2026 on cn14 | Two A100s served 24 short tutoring sessions at 390.6 output tokens/s in total. Median stream speed was 18.2 tokens/s. | The separate Bodhan evaluation covered 500 speech clips and 1,050 unique page images. |
-| [Intel Arc Pro B70](intel-b70.pdf) · [Markdown](intel-b70.md) | Through 15 December 2026 | Four GPUs raised Gemma throughput by 46% over two at 128 clients. The peak was 697.7 output tokens/s at 512 clients. | At peak throughput, p95 time to first token reached 132.69 s. Resets on all four cards limited sustained service. |
+| [Adani L40S](adani-l40s/adani-l40s.pdf) · [Markdown](adani-l40s/README.md) | Through 3 December 2026 | On one L40S, graph execution raised aggregate Gemma throughput from 103.3 to 237.4 output tokens/s on 32 short requests. | At two clients, batching increased transcription throughput by 56% while word error held at 14.81%. |
+| [C-DAC Airawat A100](cdac-a100/cdac-a100.pdf) · [Markdown](cdac-a100/README.md) | Through 16 December 2026 on cn14 | Two A100s served 24 short tutoring sessions at 390.6 output tokens/s in total. Median stream speed was 18.2 tokens/s. | The separate Bodhan evaluation covered 500 speech clips and 1,050 unique page images. |
+| [Intel Arc Pro B70](intel-b70/intel-b70.pdf) · [Markdown](intel-b70/README.md) | Through 15 December 2026 | Four GPUs raised Gemma throughput by 46% over two at 128 clients. The peak was 697.7 output tokens/s at 512 clients. | At peak throughput, p95 time to first token reached 132.69 s. Resets on all four cards limited sustained service. |
 
 ## How to read throughput in all three reports
 
@@ -65,12 +67,12 @@ Read it with the first-token wait.
 Clients can spend time waiting in a queue or waiting for the first token.
 Dividing total throughput by the client count cannot recover the measured stream speed.
 
-The tutoring tables show both rates on [Adani page 2](adani-l40s.pdf#page=2), [C-DAC page 3](cdac-a100.pdf#page=3) and [Intel page 5](intel-b70.pdf#page=5).
+The tutoring tables show both rates on [Adani page 2](adani-l40s/adani-l40s.pdf#page=2), [C-DAC page 3](cdac-a100/cdac-a100.pdf#page=3) and [Intel page 5](intel-b70/intel-b70.pdf#page=5).
 The workloads differ in prompt length, output length and history settings.
 
 ## How to check an Intel result
 
-The [Intel run ledger](intel-runs.csv) contains 63 rows grouped by workload.
+The [Intel run ledger](intel-b70/data/intel-runs.csv) contains 63 rows grouped by workload.
 Use `measurement_date` and `source` to identify a run.
 The 15 December sources are relative to `intel-close-20261215-r1`.
 The speech quality check used saved recordings, so its date refers to scoring.
@@ -91,20 +93,20 @@ The speech quality check used saved recordings, so its date refers to scoring.
   Five passed.
   The separate mixed workload and the 894-clip trial have different conditions.
 
-The [telemetry samples](intel-telemetry.csv) use the same elapsed time axes as the hardware plots.
+The [telemetry samples](intel-b70/data/intel-telemetry.csv) use the same elapsed time axes as the hardware plots.
 Each row represents a device sample, a server or host sample, or a marked event.
 The samplers ran independently.
 An empty field is not a zero.
 
 | Plot | Time origin | What to look for |
 | --- | --- | --- |
-| [queue · page 4](intel-b70.pdf#page=4) | Start of the first load | Compute use across four cards stayed high while the number of waiting requests grew. The KV percentage measures the reserved cache pool. |
-| [gemma · page 6](intel-b70.pdf#page=6) | First device sample | Device memory rose during startup. Compare it with available host RAM and the reset marker. |
-| [reset · page 14](intel-b70.pdf#page=14) | First measured ASR request | After the reset, overall GPU utilization stayed near 100% while compute and memory traffic fell. |
-| [windows · page 16](intel-b70.pdf#page=16) | Ten seconds before each card’s reset | Subtract 10 from `seconds` to put each reset at zero as shown in the figure. The four panels show separate events. |
+| [queue · page 4](intel-b70/intel-b70.pdf#page=4) | Start of the first load | Compute use across four cards stayed high while the number of waiting requests grew. The KV percentage measures the reserved cache pool. |
+| [gemma · page 6](intel-b70/intel-b70.pdf#page=6) | First device sample | Device memory rose during startup. Compare it with available host RAM and the reset marker. |
+| [reset · page 14](intel-b70/intel-b70.pdf#page=14) | First measured ASR request | After the reset, overall GPU utilization stayed near 100% while compute and memory traffic fell. |
+| [windows · page 16](intel-b70/intel-b70.pdf#page=16) | Ten seconds before each card’s reset | Subtract 10 from `seconds` to put each reset at zero as shown in the figure. The four panels show separate events. |
 
-The [OCR plot](intel-b70.pdf#page=8) uses pooled word edits and reference counts in the ledger.
-The [playback plot](intel-b70.pdf#page=11) compares p95 gaps with 341 ms of playable audio per chunk.
+The [OCR plot](intel-b70/intel-b70.pdf#page=8) uses pooled word edits and reference counts in the ledger.
+The [playback plot](intel-b70/intel-b70.pdf#page=11) compares p95 gaps with 341 ms of playable audio per chunk.
 ### How the Intel workstation recorded resets
 
 The monitor used UTC and a separate file prefix in `tag` for each workload.
@@ -149,17 +151,17 @@ The two workloads differ, so this comparison cannot isolate the cause of a reset
 
 ## How to check a C-DAC result
 
-The [tuning ledger](cdac-tuning.csv) covers 146 measured loads on 16 December.
+The [tuning ledger](cdac-a100/data/cdac-tuning.csv) covers 146 measured loads on 16 December.
 Use the trial name and load together to identify a measurement.
-The [reproduction guide](cdac-reproduction.md) gives the launch settings, trial names and scoring rules.
-See the [Bodhan scores](cdac-bodhan.csv) for the offline evaluation by source and language.
-The [decoder trials](cdac-decoding.csv) compare OCR output limits, repeated text in forms and four speech decoding settings on matched inputs.
-The [served ASR results](cdac-asr-languages.csv) give the edit counts for a different set of recordings.
-The [three-service test](cdac-a100.pdf#page=13) includes 209 [one-second samples](cdac-gpu.csv) per card.
+The [reproduction guide](cdac-a100/reproduction.md) gives the launch settings, trial names and scoring rules.
+See the [Bodhan scores](cdac-a100/data/cdac-bodhan.csv) for the offline evaluation by source and language.
+The [decoder trials](cdac-a100/data/cdac-decoding.csv) compare OCR output limits, repeated text in forms and four speech decoding settings on matched inputs.
+The [served ASR results](cdac-a100/data/cdac-asr-languages.csv) give the edit counts for a different set of recordings.
+The [three-service test](cdac-a100/cdac-a100.pdf#page=13) includes 209 [one-second samples](cdac-a100/data/cdac-gpu.csv) per card.
 
 ### Earlier measurements
 
-The [C-DAC run ledger](cdac-runs.csv) contains 96 earlier observations, one per measured load or quality sample.
+The [C-DAC run ledger](cdac-a100/data/cdac-runs.csv) contains 96 earlier observations, one per measured load or quality sample.
 Filter by date, source and client or worker count.
 The source is the result file stem or the directory that contains the playback summary.
 The 15 December run directory is `cdac-20261215-r1`.
@@ -228,5 +230,5 @@ These changes were limited to the benchmark jobs.
 | Speech synthesis | Valid output audio seconds per wall second | Measure the share audible within 1.5 s with zero stalls. | Check waveforms and score intelligibility. |
 | Transcription | Input audio seconds per wall second | Check p95 against 2 s and count late clips. | Pool word and character edits and count correct entities by language. |
 
-The [project targets](../../config/spec.yaml) and [speech playback method](../../TTS-BENCHMARK.md) define different checks for synthesis speed and listening experience.
+The [project targets](../../config/spec.yaml) and [speech playback method](../workloads/tts.md) define different checks for synthesis speed and listening experience.
 A historical summary can support only the checks for which it retains measurements.

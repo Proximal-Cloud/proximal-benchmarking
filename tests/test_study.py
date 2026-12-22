@@ -13,6 +13,7 @@ from bench.reporting.decision import selections
 from bench.reporting.media import media_rows
 from bench.reporting.protocol import protocol
 from bench.reporting.study import collect, ledger_faults, publish
+from scripts.replay_intel import LEDGER
 
 
 class StudyTests(unittest.TestCase):
@@ -45,8 +46,7 @@ class StudyTests(unittest.TestCase):
                 self.assertNotIn("PRIVATE", text)
 
     def test_ledger_faults(self):
-        ledger = Path(__file__).resolve().parents[1] / "docs/benchmark-reports/intel-serving.csv"
-        self.assertEqual(ledger_faults(ledger, {"llm"}), ["llm trial 2", "llm trial 8"])
+        self.assertEqual(ledger_faults(LEDGER, {"llm"}), ["llm trial 2", "llm trial 8"])
 
     def test_judge_identity(self):
         grade = dict(bench="tutor_judge", conversations_sha256="input", score=.9,
