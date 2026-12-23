@@ -1,48 +1,83 @@
 """Generate reproducible prompts and track each simulated student's conversation."""
 import random
 
-# Ordinary classroom vocabulary, so the tokenizer sees realistic English text.
-WORDS = """
-the a an of to in and is are was were be been for on with as by at from that this
-these those it its which who what when where why how can could should would will
-may might must not no yes all any some each every more most less many much few
-student teacher class lesson chapter page question answer example exercise problem
-solution step steps method reason idea concept rule law theory fact result value
-number numbers fraction decimal ratio percent equation variable function graph
-angle triangle circle square area volume length width height speed time distance
-force energy mass weight motion light sound heat electric current circuit magnet
-cell plant animal water air soil rock earth sun moon planet star climate weather
-history river city king empire trade war peace freedom constitution government
-right duty citizen village market price cost profit loss interest bank money
-grammar noun verb adjective sentence paragraph essay poem story character plot
-reading writing listening speaking language word words meaning letter sound
-think explain describe compare contrast define calculate measure observe predict
-check verify prove show find solve draw write list name identify classify
-first second third next then finally because therefore however although while
-if unless until since before after during between among above below inside
-simple important different similar common correct wrong true false possible
-large small long short high low fast slow hot cold new old early late
-experiment observation hypothesis conclusion data table chart diagram model map
-practice homework test exam revision notes textbook board school friend family
-""".split()
+TUTOR = "You are a patient Socratic tutor. Ask guiding questions and let the student find the answer."
+LESSON_VERSION = "equal-groups-v1"
+
+# Original practice problems about equal groups. Vary the quantities and setting
+# while keeping a single skill across questions, hints and prior turns.
+SETTINGS = (("shelves", "books"), ("rows", "seats"), ("bags", "marbles"),
+            ("boxes", "pencils"), ("teams", "players"), ("trays", "cups"))
+
+
+def example(rng: random.Random) -> str:
+    groups, size = rng.randint(2, 30), rng.randint(2, 24)
+    unit, item = rng.choice(SETTINGS)
+    total = groups * size
+    return rng.choice((
+        f"A class has {groups} {unit} with {size} {item} each. "
+        f"Multiplying {groups} by {size} gives {total} {item} in all.",
+        f"Share {total} {item} equally among {groups} {unit}. "
+        f"Divide {total} by {groups} to get {size} per group.",
+        f"Arrange {total} {item} in {groups} equal groups of {size}. "
+        f"Adding another group would bring the total to {total + size}.",
+    ))
 
 
 class TextFactory:
-    """Makes filler text of roughly N tokens, unique per tag."""
+    """Fit complete questions and reference examples to approximate token budgets."""
 
     def __init__(self, tokens_per_word: float, corpus_words: list[str] | None = None):
+        if corpus_words == []:
+            raise ValueError("The reference corpus is empty")
         self.tpw = tokens_per_word
         self.corpus = corpus_words
 
-    def text(self, rng: random.Random, n_tokens: int, tag: str) -> str:
-        n_words = max(1, int(n_tokens / self.tpw))
-        if self.corpus and len(self.corpus) > n_words:
-            start = rng.randrange(0, len(self.corpus) - n_words)
-            body = self.corpus[start:start + n_words]
+    def text(self, rng: random.Random, n_tokens: int, tag: str, role: str = "user") -> str:
+        if role == "system":
+            lead = TUTOR + " Use the reference material for practice."
+        elif role == "summary":
+            lead = "We reviewed the reference material and practiced explaining each step."
+        elif role == "assistant":
+            lead = ("Which detail in the passage supports your reasoning?" if self.corpus else
+                    "Which number counts the groups? What does the other number tell you?")
+        elif self.corpus:
+            lead = "Can you help me identify the main idea of this passage and explain the evidence?"
         else:
-            body = [rng.choice(WORDS) for _ in range(n_words)]
-        # A unique tag at the start guarantees no accidental prefix sharing.
-        return f"[{tag}] " + " ".join(body)
+            unit, item = rng.choice(SETTINGS)
+            groups, size = rng.randint(2, 30), rng.randint(2, 24)
+            lead = (f"I have {groups} {unit} with {size} {item} each. "
+                    f"How can I find the total number of {item}?")
+
+        # Keep only the system prefix common across students.
+        parts = [f"[{tag}] {lead}"]
+        remaining = int(n_tokens / self.tpw) - len(parts[0].split()) - 1
+        if remaining > 0 and self.corpus:
+            start = rng.randrange(max(1, len(self.corpus) - remaining + 1))
+            words = self.corpus[start:start + remaining]
+            if len(words) < remaining:
+                words = (words * (1 + remaining // len(words)))[:remaining]
+            parts.append("Reference: " + " ".join(words))
+        elif remaining > 0:
+            examples = []
+            while remaining > 0:
+                line = example(rng)
+                size = len(line.split())
+                if size > 2 * remaining:
+                    break
+                examples.append(line)
+                remaining -= size
+            if examples:
+                parts.append("Examples: " + " ".join(examples))
+        return "\n".join(parts)
+
+
+def calibration_sample(corpus_words=None) -> str:
+    """Use the same text generator as the run, with an independent, fixed seed."""
+    factory = TextFactory(1.0, corpus_words)
+    rng = random.Random(0)
+    return "\n".join(factory.text(rng, 400, f"sample-{i}", role)
+                     for i, role in enumerate(("system", "user", "assistant", "user", "summary")))
 
 
 class Session:
@@ -72,7 +107,7 @@ class Session:
                 self.session_turn = k
             for i in range(k):
                 self.history.append({"role": "user", "content": tf.text(rng, prof["turn_new_input_tokens"], f"{sid}-pre{i}u")})
-                self.history.append({"role": "assistant", "content": tf.text(rng, prof["turn_output_tokens"], f"{sid}-pre{i}a")})
+                self.history.append({"role": "assistant", "content": tf.text(rng, prof["turn_output_tokens"], f"{sid}-pre{i}a", "assistant")})
             self.hist_tokens = k * per_turn
 
     def next_messages(self) -> tuple[list[dict], bool]:
@@ -86,7 +121,7 @@ class Session:
                 self.history, self.hist_tokens, self.session_turn = [], 0, 0
             self.session_turn += 1
         elif self.system_tokens + self.hist_tokens + p["turn_new_input_tokens"] > p["compact_at_tokens"]:
-            summary = self.tf.text(self.rng, p["summary_tokens"], f"{self.sid}-sum{self.turn}")
+            summary = self.tf.text(self.rng, p["summary_tokens"], f"{self.sid}-sum{self.turn}", "summary")
             self.history = [{"role": "user", "content": "Summary of our session so far: " + summary},
                             {"role": "assistant", "content": "Understood. Let's continue."}]
             self.hist_tokens = p["summary_tokens"] + 10

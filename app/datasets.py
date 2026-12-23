@@ -118,10 +118,10 @@ def socratic() -> dict:
     profiles = registry.load_registry()["profiles"]
     tf = TextFactory(1.33)
     samples = [{"prompt": tf.text(random.Random(i), 120, f"c8s{i}-t1"),
-                "note": "student message + retrieved text (synthetic filler, unique per turn)"} for i in range(3)]
+                "note": "student question with worked examples"} for i in range(3)]
     return {"available": True, "records": None, "synthetic": True, "profiles": profiles, "samples": samples,
-            "note": "Synthetic: every student shares one long system prompt and re-sends a growing history, so the prefix cache "
-                    "is exercised the way real tutoring exercises it. Text is filler words at the profile's token counts."}
+            "note": "Generated math practice uses a shared system prompt and a separate history for each student. "
+                    "The profile sets approximate token counts to test latency and prefix caching."}
 
 
 def tts() -> dict:

@@ -40,18 +40,18 @@ from bench.core.hardware import GpuSampler
 from bench.core.metrics import summarize
 from bench.evidence.journal import Journal, request, retryable
 from bench.evidence.records import digest, file_sha256, run_record, write_result
-from bench.workloads.llm.conversation import WORDS, Session, TextFactory
+from bench.workloads.llm.conversation import LESSON_VERSION, Session, TextFactory, calibration_sample
 from bench.workloads.llm.scoring import score
 
 # ---------------------------------------------------------------- HTTP layer
 
 def root_url(base_url: str) -> str:
-    return base_url[:-3] if base_url.rstrip("/").endswith("/v1") else base_url.rstrip("/")
+    return base_url.rstrip("/").removesuffix("/v1")
 
 
-async def calibrate_tokens_per_word(http, target, headers) -> float:
-    """Ask vLLM's /tokenize how many tokens our filler words cost."""
-    sample = " ".join(random.Random(0).choice(WORDS) for _ in range(2000))
+async def calibrate_tokens_per_word(http, target, headers, corpus_words=None) -> float:
+    """Estimate the cost of the actual prompt source before starting the clock."""
+    sample = calibration_sample(corpus_words)
     try:
         async with http.post(root_url(target["base_url"]).rstrip("/") + "/tokenize",
                              json={"model": target["model"], "prompt": sample},
@@ -59,8 +59,8 @@ async def calibrate_tokens_per_word(http, target, headers) -> float:
             if r.status == 200:
                 data = await r.json()
                 count = data.get("count") or len(data.get("tokens", []))
-                if count:
-                    return count / 2000
+                if isinstance(count, int) and count > 0:
+                    return count / len(sample.split())
     except Exception as e:  # remote APIs have no /tokenize
         print(f"[calibrate] /tokenize unavailable ({type(e).__name__}); assuming 1.33 tokens/word")
     return 1.33
@@ -396,24 +396,19 @@ async def main_async(a):
     headers = {"Content-Type": "application/json"}
     if target.get("api_key_env") and os.environ.get(target["api_key_env"]):
         headers["Authorization"] = f"Bearer {os.environ[target['api_key_env']]}"
+    corpus = Path(a.corpus).read_text(encoding="utf-8").split() if a.corpus else None
     async with aiohttp.ClientSession() as http:
-        tpw = await calibrate_tokens_per_word(http, target, headers)
-    print(f"[calibrate] {tpw:.3f} tokens per filler word")
-
-    corpus = None
-    if a.corpus:
-        corpus = Path(a.corpus).read_text(encoding="utf-8", errors="ignore").split()
+        tpw = await calibrate_tokens_per_word(http, target, headers, corpus)
+    print(f"[calibrate] {tpw:.3f} tokens per word")
     tf = TextFactory(tpw, corpus)
-    # One system prompt, identical for every student and every level.
-    system_text = ("You are a patient Socratic tutor. Never hand out final answers; ask guiding questions. "
-                   + tf.text(random.Random(12345), prof["system_prompt_tokens"], "SYSTEM-PROMPT-v1"))
+    system_text = tf.text(random.Random(12345), prof["system_prompt_tokens"], "SYSTEM-PROMPT-v2", "system")
 
     out = a.out or f"results/{a.profile}_{a.target}.json"
     run.update(devices=a.gpus, model_revision=os.getenv("GEMMA_REVISION") if a.target=="gemma31b-w4" else None,
                serving=json.loads(os.environ.get("BENCH_SERVING", "{}")),
                input_origin=run["input_origin"] or ("corpus" if a.corpus else "generated"),
                workload_sha256=digest([prof, a.seed, force_len, a.think_time, extra_body,
-                                       file_sha256(a.corpus) if a.corpus else WORDS, system_text]),
+                                       LESSON_VERSION, file_sha256(a.corpus) if a.corpus else None, system_text]),
                seed=a.seed)
     journal = Journal(out, run)
     gpu = GpuSampler(a.gpus.split(",") if a.gpus else None).start()

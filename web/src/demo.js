@@ -68,8 +68,8 @@ const DATA = {
       sources: [{ files: "datasets/ShareGPT_V3_unfiltered_cleaned_split.json", source: "ShareGPT (huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered)", licence: "see the dataset page; internal benchmarking only" }] },
     { key: "socratic", label: "Socratic tutor", kind: "text", available: true, records: null, synthetic: true,
       profiles: { socratic: { system_prompt_tokens: 12000, turn_new_input_tokens: 1000, turn_output_tokens: 1000, compact_at_tokens: 32000, summary_tokens: 1500, turns_per_student_day: 100 } },
-      samples: [{ prompt: "[c8s0-t1] then inside that trade model since paragraph data prove circuit school idea cost idea every river theory story most will letter observation less check wrong reading weight data large war why is each if the test sound star word how height cell moon concept short", note: "student message + retrieved text (synthetic filler, unique per turn)" }],
-      note: "Synthetic: every student shares one long system prompt and re-sends a growing history, so the prefix cache is exercised the way real tutoring exercises it. Text is filler words at the profile's token counts.",
+      samples: [{ prompt: "[c8s0-t1] I have 26 boxes with 15 pencils each. How can I find the total number of pencils?\nExamples: Share 30 players equally among 3 teams. Divide 30 by 3 to get 10 per group. Share 154 pencils equally among 14 boxes. Divide 154 by 14 to get 11 per group. A class has 20 teams with 8 players each. Multiplying 20 by 8 gives 160 players in all. Arrange 66 books in 11 equal groups of 6. Adding another group would bring the total to 72.", note: "student question with worked examples" }],
+      note: "Generated math practice uses a shared system prompt and a separate history for each student. The profile sets approximate token counts to test latency and prefix caching.",
       sources: [{ files: "bench/workloads/llm/conversation.py + config/llm_targets.yaml", source: "generated at run time", licence: "ours" }] },
   ],
 };
