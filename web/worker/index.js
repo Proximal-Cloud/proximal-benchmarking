@@ -59,7 +59,10 @@ export async function serve(request, env, get) {
   let response;
   if (url.pathname.startsWith("/api/")) {
     response = await readCatalog(request, get ?? reader(env, url.origin));
-  } else if (url.pathname === "/" || /^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(url.pathname)) {
+  } else if (
+    url.pathname === "/" ||
+    /^\/assets\/(?:[a-zA-Z0-9_-]+\.(?:js|css)|proximal-icon-[\w-]+\.png)$/.test(url.pathname)
+  ) {
     response = await env.ASSETS.fetch(request);
   } else {
     return json({ detail: "Not found" }, 404);

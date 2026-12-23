@@ -133,8 +133,7 @@ nav {
   gap: 4px;
   margin-right: 22px;
 }
-.brand svg {
-  color: var(--blue);
+.brand img {
   margin-right: 4px;
 }
 strong {

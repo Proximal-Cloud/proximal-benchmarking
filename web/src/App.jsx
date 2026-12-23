@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import proximalIcon from "./proximal-icon.png";
 import HistoryPage from "./pages/HistoryPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
 import MachinePage from "./pages/MachinePage.jsx";
@@ -38,9 +39,7 @@ export default function App() {
       <header>
         <nav aria-label="Benchmark dashboard">
           <div className="brand">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-              <path d="M2 12h5v10H2zm7-6h5v16H9zm7-4h5v20h-5z" />
-            </svg>
+            <img src={proximalIcon} alt="" width="34" height="34" />
             <strong>Proximal</strong> benchmarking
           </div>
           <NavLink to="/data">Benchmark data</NavLink>

@@ -36,6 +36,13 @@ async function waitFor(text) {
 }
 
 await waitFor("Partial");
+const icon = document.querySelector('link[rel="icon"]').getAttribute("href");
+assert.match(icon, /^\/assets\/proximal-icon-[\w-]+\.png$/);
+assert.equal(document.querySelector(".brand img").getAttribute("src"), icon);
+const image = await localFetch(new URL(icon, base));
+assert.equal(image.status, 200);
+assert.match(image.headers.get("content-type"), /^image\/png/);
+assert.deepEqual(Buffer.from(await image.arrayBuffer()), readFileSync("src/proximal-icon.png"));
 assert.equal(document.querySelectorAll("a.run").length, 2);
 document.querySelectorAll(".check input")[0].click();
 await waitFor("Compare (1)");
