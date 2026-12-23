@@ -575,14 +575,15 @@ def main(argv=None) -> int:
     runner = Runner(p, out)
     domains = ["short" if k == "chatbot_sharegpt" else k for k, v in p["cells"].items() if v]
     begin(out, p.get("machine") or config.MACHINE, domains)
-    rc = runner.execute()
     try:
-        path = finish(out, runner.state)
-        if path:
-            print(f"Ready for collection: {path}")
-    except Exception as exc:
-        print(f"Dashboard export pending: {exc}", file=sys.stderr)
-    return rc
+        return runner.execute()
+    finally:
+        try:
+            path = finish(out, "failed" if runner.state == "running" else runner.state)
+            if path:
+                print(f"Ready for collection: {path}")
+        except Exception as exc:
+            print(f"Dashboard export pending: {exc}", file=sys.stderr)
 
 
 if __name__ == "__main__":

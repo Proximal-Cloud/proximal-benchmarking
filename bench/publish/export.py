@@ -3,6 +3,7 @@
 import os
 import re
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 from bench.core.config import load_yaml
@@ -262,12 +263,79 @@ def finish(folder, state):
     info = source(folder / "publication.json")
     if not info:
         raise ValueError("missing original run identity")
+    if info.get("state") not in ("running", state):
+        raise ValueError("terminal state already recorded")
     info["state"] = state
     atomic(folder / "publication.json", encode(info))
     doc = export_run(folder)
     if doc["origin"] == "demo":
         return None
     return enqueue(queue_root(), doc)
+
+
+def attempts(folder, run):
+    """Retain execution attempts separately from billable measurement windows."""
+    records = []
+
+    def record(label, state, elapsed):
+        step = re.fullmatch(r"(?:rep(\d+)/)?(.+)", label)
+        if not step:
+            return
+        key = step[2].split(":")[0]
+        for prefix, domain in (
+            ("asr", "asr"),
+            ("tts", "tts"),
+            ("ocr", "ocr"),
+            ("socratic", "socratic"),
+            ("chatbot_sharegpt", "short"),
+            ("public", "short"),
+        ):
+            if key == prefix or key.startswith(prefix + "_"):
+                records.append(
+                    {
+                        "domain": domain,
+                        "repeat": int(step[1] or 1),
+                        "state": state
+                        if state in ("done", "failed", "cancelled", "skipped")
+                        else "interrupted",
+                        "wall_seconds": elapsed
+                        if elapsed is not None and elapsed >= 0
+                        else None,
+                    }
+                )
+                break
+
+    for step in run.get("steps", []):
+        elapsed = None
+        if step.get("started") and step.get("ended"):
+            elapsed = (
+                datetime.fromisoformat(step["ended"])
+                - datetime.fromisoformat(step["started"])
+            ).total_seconds()
+        record(step.get("key") or "", step.get("state"), elapsed)
+    trail = folder / "trials.tsv"
+    if trail.is_symlink():
+        raise ValueError("unsafe trial journal")
+    if trail.is_file():
+        starts = {}
+        for event in trail.read_text().splitlines():
+            fields = event.split("\t")
+            if len(fields) != 4:
+                continue
+            name, stamp, action, code = fields
+            if action == "started":
+                if name in starts:
+                    record(name, "interrupted", None)
+                starts[name] = int(stamp)
+            elif action == "finished" and name in starts:
+                record(
+                    name,
+                    "done" if code == "0" else "failed",
+                    int(stamp) - starts.pop(name),
+                )
+        for name in starts:
+            record(name, "interrupted", None)
+    return records
 
 
 def export_run(folder, machine=None, legacy_key=None, media_gpus=None):
@@ -278,7 +346,10 @@ def export_run(folder, machine=None, legacy_key=None, media_gpus=None):
     plan = run.get("plan", {})
     report = source(folder / "report.json")
     price = report.get("pricing") or {}
-    if info.get("state") == "running" or run.get("state") == "running":
+    if info.get("state") == "running" or (
+        run.get("state") == "running"
+        and info.get("state") not in ("failed", "cancelled")
+    ):
         raise ValueError("run is still active")
     if not info and not legacy_key:
         raise ValueError(
@@ -401,6 +472,10 @@ def export_run(folder, machine=None, legacy_key=None, media_gpus=None):
     }
     if info.get("hardware"):
         doc["hardware"] = info["hardware"]
+    if info and (windows := attempts(folder, run)):
+        doc["attempts"] = windows
+        if any(w["state"] != "done" for w in windows):
+            doc["status"] = status = "partial"
     if status == "partial":
         doc["reason"] = state if state in ("failed", "cancelled") else "incomplete"
     return validate(doc)

@@ -16,6 +16,11 @@ from bench.core.config import ROOT
 
 SCHEMA = json.loads((ROOT / "contracts/run.schema.json").read_text())
 VALIDATOR = Draft7Validator(SCHEMA)
+CATALOG = json.loads((ROOT / "contracts/catalog.schema.json").read_text())
+INDEXES = {
+    kind: Draft7Validator({**CATALOG, "$ref": f"#/definitions/{kind}"})
+    for kind in ("root", "page", "lookup", "response")
+}
 LIMIT = 256 * 1024
 DECODED = 2 * 1024 * 1024
 DOMAINS = SCHEMA["definitions"]["domain"]["enum"]
@@ -50,6 +55,13 @@ def unique(items):
 
 def read_json(data):
     return json.loads(data, object_pairs_hook=unique)
+
+
+def check_index(kind, data):
+    error = next(INDEXES[kind].iter_errors(data), None)
+    if error:
+        raise ValueError(f"invalid {kind} at {error.json_path}: {error.validator}")
+    return data
 
 
 def validate(doc):

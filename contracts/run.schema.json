@@ -17,6 +17,15 @@
     "status":{"enum":["done","partial","unknown"]},
     "origin":{"enum":["native","legacy","demo"]},
     "reason":{"enum":["cancelled","failed","incomplete"]},
+    "attempts":{"type":"array","maxItems":1024,"items":{
+      "type":"object","additionalProperties":false,"required":["domain","repeat","state","wall_seconds"],
+      "properties":{
+        "domain":{"$ref":"#/definitions/domain"},
+        "repeat":{"type":"integer","minimum":1,"maximum":100},
+        "state":{"enum":["done","skipped","failed","cancelled","interrupted"]},
+        "wall_seconds":{"$ref":"#/definitions/value"}
+      }
+    }},
     "requested":{"type":"array","uniqueItems":true,"items":{"$ref":"#/definitions/domain"}},
     "reported":{"$ref":"#/definitions/count"},
     "revision":{"type":["string","null"],"pattern":"^[a-f0-9]{7,64}$"},

@@ -218,6 +218,34 @@ function Results({ run }) {
           {absent.length ? " Missing " + absent.map((d) => domains[d]).join(", ") + "." : ""}
         </p>
       )}
+      {!!run.attempts?.length && (
+        <details className="attempts">
+          <summary>Execution attempts ({run.attempts.length})</summary>
+          <p>Elapsed time includes setup within each step. Only measured GPU time contributes to cost.</p>
+          <div className="scroll" tabIndex={0}>
+            <table className="numeric" aria-label="Execution attempts">
+              <thead>
+                <tr>
+                  <th>Domain</th>
+                  <th>Repeat</th>
+                  <th>Outcome</th>
+                  <th>Elapsed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {run.attempts.map((item, i) => (
+                  <tr key={i}>
+                    <td>{domains[item.domain]}</td>
+                    <td>{item.repeat}</td>
+                    <td>{item.state}</td>
+                    <td>{duration(item.wall_seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       {!groups.length ? (
         <p>No measured loads.</p>
       ) : (

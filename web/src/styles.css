@@ -1,3 +1,17 @@
+.attempts {
+  margin-top: 16px;
+}
+.attempts summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 550;
+  padding-block: 10px;
+}
+.attempts .scroll {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
 :root {
   font:
     15px/1.5 -apple-system,

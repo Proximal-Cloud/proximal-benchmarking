@@ -41,7 +41,13 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   globalThis.fetch = async (url) => {
     calls.push(url);
     if (url === "/api/v1/runs") return Response.json({ count: 1, offset: 0, rows: [row] });
-    if (url === "/api/v1/runs/" + id) return Response.json({ ...row, reported: 1, trials: [trial] });
+    if (url === "/api/v1/runs/" + id)
+      return Response.json({
+        ...row,
+        reported: 1,
+        trials: [trial],
+        attempts: [{ domain: "asr", repeat: 1, state: "done", wall_seconds: 85 }],
+      });
     throw Error("Unexpected request");
   };
   const entry = readdirSync("dist/assets").find((f) => f.endsWith(".js"));
@@ -56,6 +62,9 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   await waitFor("cdac-831a4341");
   document.querySelector("a.run").click();
   await waitFor("$0.0074");
+  document.querySelector(".attempts summary").click();
+  assert(document.querySelector(".attempts").open);
+  await waitFor("1 min 25 s");
   const price = document.querySelector("input");
   function setPrice(value) {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(price, value);
@@ -77,7 +86,10 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   await waitFor("Benchmark datasets and models");
   assert.deepEqual(calls, ["/api/v1/runs", "/api/v1/runs/" + id]);
   let finish;
-  globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      finish = resolve;
+    });
   document.querySelector('a[href="#/results"]').click();
   await waitFor("Loading runs");
   finish(Response.json({ detail: "Catalog unavailable" }, { status: 503 }));

@@ -2,11 +2,22 @@
 
 import random
 import re
+import sys
 import time
 import uuid
 from collections import defaultdict
 
-from .contract import atomic, digest, encode, pack, read_json, summarize, unpack, utc
+from .contract import (
+    atomic,
+    check_index,
+    digest,
+    encode,
+    pack,
+    read_json,
+    summarize,
+    unpack,
+    utc,
+)
 from .storage import Conflict
 
 ROOT = "v1/current.json"
@@ -24,7 +35,12 @@ def fetch(store, kind, sha):
     data, _ = store.get(key(kind, sha))
     if not data:
         raise ValueError(f"missing {kind} object")
-    doc = unpack(data) if kind == "details" else read_json(data)
+    if kind == "details":
+        doc = unpack(data)
+    else:
+        if len(data) > MAX_INDEX:
+            raise ValueError("oversize index")
+        doc = check_index("page" if kind == "pages" else kind, read_json(data))
     if digest(encode(doc)) != sha:
         raise ValueError("catalog checksum mismatch")
     return doc
@@ -32,9 +48,9 @@ def fetch(store, kind, sha):
 
 def root_at(store):
     blob, etag = store.get(ROOT)
-    root = read_json(blob) if blob else None
-    if root is not None and root.get("schema") != 1:
-        raise ValueError("unsupported catalog")
+    if blob is not None and len(blob) > MAX_INDEX:
+        raise ValueError("oversize catalog")
+    root = check_index("root", read_json(blob)) if blob is not None else None
     return root, etag
 
 
@@ -52,6 +68,9 @@ def rows_at(store, root):
             result[row["id"]] = row
     if len(result) != root["count"]:
         raise ValueError("incorrect catalog length")
+    ordering = [(r["started"] or "", r["id"]) for r in result.values()]
+    if ordering != sorted(ordering, reverse=True):
+        raise ValueError("catalog order mismatch")
     return result
 
 
@@ -88,12 +107,13 @@ def build(rows, blocked):
     }
     if len(encode(root)) > MAX_INDEX:
         raise ValueError("catalog root too large")
-    return root, pending
+    return check_index("root", root), pending
 
 
 def verify(store, root):
     if not root or root.get("schema") != 1:
         raise ValueError("missing catalog or unknown schema")
+    check_index("root", root)
     expected = {key("pages", p["digest"]) for p in root["pages"]}
     rows = rows_at(store, root)
     lookup = {}
@@ -127,7 +147,12 @@ def budget_sizes(store, changes, limit, backfill=False):
     ):
         raise ValueError(f"budget blocked: {projected} projected bytes, limit {limit}")
     if projected >= limit * 0.7:
-        print(f"WARNING: {projected} projected bytes of {limit}")
+        print(f"WARNING: {projected} projected bytes of {limit}", file=sys.stderr)
+    store.forecast = {
+        "current_bytes": total,
+        "projected_bytes": projected,
+        "limit_bytes": limit,
+    }
     return sizes
 
 
@@ -283,8 +308,13 @@ def cleanup(store, journal, apply=False, now=None):
             }
         ),
     )
+    by_prefix = {}
+    for name, size in candidates.items():
+        prefix = name.rsplit("/", 1)[0]
+        by_prefix[prefix] = by_prefix.get(prefix, 0) + size
     return {
         "objects": len(candidates),
         "bytes": sum(candidates.values()),
+        "bytes_by_prefix": by_prefix,
         "deleted": apply,
     }
