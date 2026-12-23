@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bench.evidence.journal import Journal, reconcile, request
 from bench.evidence.records import run_record
+from bench.reporting.decision import session_point, tutor_rows
 from bench.workloads.llm.scoring import rescore, score
 
 POLICY = dict(llm_ttft_p95_s=3, llm_tpot_p95_ms=60, llm_min_joint_pass_fraction=.95,
@@ -33,6 +34,18 @@ class EvidenceTests(unittest.TestCase):
         level["requests"][1]["outcome"] = "timeout"
         m["completed"] -= 1
         self.assertEqual(rescore(level, POLICY)["status"], "failed")
+
+    def test_missing_usage_never_qualifies_for_cost(self):
+        level = fixture()
+        data = dict(run={"criteria": POLICY}, levels=[level])
+        self.assertEqual(session_point(data, POLICY), (level, True))
+        level["requests"][0].update(tpot_ms=None, completion_tokens=None)
+        live = score(level["requests"], 2, 60, POLICY, available=True, warm=True)
+        self.assertEqual(live["status"], "insufficient evidence")
+        self.assertEqual(next(tutor_rows(data, .2))["status"], live["status"])
+        self.assertEqual(session_point(data, POLICY), (None, False))
+        level["requests"] = []
+        self.assertEqual(session_point(data, POLICY), (None, False))
 
     def test_interrupt_and_retry(self):
         with tempfile.TemporaryDirectory() as d:

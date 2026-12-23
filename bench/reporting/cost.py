@@ -24,7 +24,7 @@ from pathlib import Path
 
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
-from bench.reporting.decision import decision_text, session_point
+from bench.reporting.decision import decision_text, session_point, tutor_rows
 from bench.reporting.html import render
 from bench.reporting.pricing import machine_price
 from bench.reporting.protocol import protocol
@@ -249,10 +249,15 @@ def main():
         if pr:
             api_day = (llm_day["cached_input_tokens"] * pr.get("usd_per_m_cached", pr["usd_per_m_input"])
                        + llm_day["uncached_input_tokens"] * pr["usd_per_m_input"] + out_day * pr["usd_per_m_output"]) / 1e6
-        collect(res)
+        lv, ok = None, None
         if res:
-            notes.extend(decision_text(res, price))
-        lv, ok = session_point(res, slo) if res and res.get("levels") else (None, None)
+            points = list(tutor_rows(res, price))
+            lv, ok = session_point(res, slo, rows=points)
+            notes.extend(decision_text(res, points))
+            for point, row in zip(points, res.get("measurements", [])):
+                row.update(status=point["status"], stop_reason=point["reason"],
+                           joint_passed=point["on_time"], joint_passes_per_min=point["on_time_per_min"])
+            collect(res)
         if lv is None:
             reason = "no qualified measurement" if res else "not run yet"
             add(line, label, reason, "-", None, api_day, None, kind="llm", extra={"target": tname})

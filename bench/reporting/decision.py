@@ -2,18 +2,21 @@
 from bench.evidence.records import digest
 from bench.workloads.llm.scoring import rescore
 
-SCORER_VERSION = 1
+SCORER_VERSION = 2
 
 
-def session_point(result, slo):
-    """Cost uses the maximum qualified aggregate output rate under the requested rules."""
+def session_point(result, slo, *, rows=None):
+    """Select a cost basis from the same verified request cohorts used in studies."""
     criteria = {k: v for k, v in slo.items() if k.startswith("llm_")}
     if result.get("run", {}).get("criteria") != criteria:
         return None, False
-    rows = [dict(load_id=i, clients=lv.get("concurrency"), status=lv.get("measurement", {}).get("status"),
-                 output_tok_s=lv.get("output_tok_per_s")) for i, lv in enumerate(result["levels"])]
-    index = selections(rows)["cost_basis"]
-    return (result["levels"][index], True) if index is not None else (None, False)
+    if rows is None:
+        rows = list(tutor_rows(result, None))
+    chosen = selections(rows)["cost_basis"]
+    for level, row in zip(result["levels"], rows):
+        if row["load_id"] == chosen:
+            return level, True
+    return None, False
 
 
 def tutor_rows(data, price, tpot_ms=None):
@@ -21,14 +24,11 @@ def tutor_rows(data, price, tpot_ms=None):
     policy = dict(run.get("criteria") or {})
     if tpot_ms is not None:
         policy["llm_tpot_p95_ms"] = tpot_ms
-    required = {"llm_tpot_p95_ms", "llm_ttft_p95_s", "llm_min_joint_pass_fraction",
-                "llm_max_error_fraction_exclusive"}
     cards = data.get("target", {}).get("gpus")
     trial = run.get("id") or digest(data)
     for i, level in enumerate(data["levels"]):
         recorded = level.get("measurement", {})
-        m = (rescore(level, policy) if required <= policy.keys() else
-             {"status": "insufficient evidence", "stop_reason": "missing recorded criteria"})
+        m = rescore(level, policy, policy_changed=policy != run.get("criteria"))
         worst = m.get("worst_client") or {}
         seconds = recorded.get("duration_s")
         gpu_s = cards * seconds if cards and seconds else None
@@ -59,8 +59,7 @@ def selections(rows):
             "cost_basis": pick([r for r in qualified if (r.get("output_tok_s") or 0) > 0], "output_tok_s")}
 
 
-def decision_text(data, price):
-    rows = list(tutor_rows(data, price))
+def decision_text(data, rows):
     if not rows:
         return []
     by_id = {r["load_id"]: r["clients"] for r in rows}

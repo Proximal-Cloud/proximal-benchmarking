@@ -1,8 +1,32 @@
 """One timing rule for live tutoring and saved request cohorts."""
 from collections import defaultdict
+from math import isfinite
 from statistics import median
 
 from bench.evidence.records import measurement
+
+
+REQUIRED = {"llm_tpot_p95_ms", "llm_ttft_p95_s", "llm_min_joint_pass_fraction",
+            "llm_max_error_fraction_exclusive"}
+
+
+def valid_timing(value):
+    return type(value) in (int, float) and isfinite(value) and value >= 0
+
+
+def complete_attempts(requests):
+    seen = set()
+    for r in requests:
+        key = r.get("session"), r.get("attempt")
+        if not key[0] or key[1] is None or key in seen or not r.get("outcome"):
+            return False
+        seen.add(key)
+        if r["outcome"] == "completed":
+            if not valid_timing(r.get("ttft_s")):
+                return False
+            if not valid_timing(r.get("tpot_ms")) and r.get("completion_tokens") != 1:
+                return False
+    return True
 
 
 def score(requests, concurrency, seconds, policy, *, available, warm):
@@ -13,6 +37,11 @@ def score(requests, concurrency, seconds, policy, *, available, warm):
 
     issued = len(requests)
     completed = sum(r["outcome"] == "completed" for r in requests)
+    if not complete_attempts(requests):
+        row = measurement(f"concurrency {concurrency}", issued, completed, seconds,
+                          checks={}, stop_reason="incomplete request records")
+        row.update(joint_passed=None, joint_passes_per_min=None, clients=[], worst_client=None)
+        return row
     joint = sum(map(passes, requests))
     checks = dict(endpoint_available=available, warmup_completed=warm,
                   joint_latency=joint / issued >= policy["llm_min_joint_pass_fraction"] if issued else None,
@@ -41,22 +70,26 @@ def score(requests, concurrency, seconds, policy, *, available, warm):
     return row
 
 
-def rescore(level, policy):
+def rescore(level, policy, *, policy_changed=False):
     """A percentile or a partial list cannot establish a joint pass rate."""
     recorded = level.get("measurement", {})
     requests = level.get("requests") or []
     checks = recorded.get("checks", {})
     seconds = recorded.get("duration_s")
-    if (not requests or len(requests) != recorded.get("issued") or not seconds or seconds <= 0
-            or any(not r.get("session") or not r.get("outcome") or
-                   (r["outcome"] == "completed" and
-                    (r.get("ttft_s") is None or (r.get("tpot_ms") is None and r.get("completion_tokens") != 1)))
-                   for r in requests)
-            or len({(r["session"], r.get("attempt")) for r in requests}) != len(requests)
-            or sum(r["outcome"] == "completed" for r in requests) != recorded.get("completed")):
+    if not REQUIRED <= policy.keys():
+        return {"status": "insufficient evidence", "stop_reason": "missing recorded criteria"}
+    if (not requests or len(requests) != recorded.get("issued") or not valid_timing(seconds) or not seconds
+            or sum(r.get("outcome") == "completed" for r in requests) != recorded.get("completed")):
         return {"status": "insufficient evidence", "stop_reason": "incomplete request records"}
     row = score(requests, level["concurrency"], seconds, policy,
                 available=checks.get("endpoint_available"), warm=checks.get("warmup_completed"))
+    if row["status"] == "insufficient evidence":
+        return row
+    # Never promote a previously rejected load unless evaluating a different policy.
+    if not policy_changed and row["status"] == "qualified" and recorded.get("status") != "qualified":
+        row["status"] = "insufficient evidence"
+        row["stop_reason"] = "conflicting recorded status"
+        return row
     row["stop_reason"] = recorded.get("stop_reason")
     if row["stop_reason"] != "duration_elapsed":
         row["status"] = "failed"

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
+from bench.workloads.llm.scoring import rescore
 
 from . import trajectories
 from .comparison import NOISE, cost_change
@@ -114,7 +115,8 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
             scalars = {k: v for k, v in lv.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
             timing = None
             if d["bench"] == "llm_sessions":
-                m = lv.get("measurement") or {}
+                policy = (d.get("run") or {}).get("criteria")
+                m = rescore(lv, policy) if policy else lv.get("measurement") or {}
                 if m.get("joint_passed") is not None:
                     worst = m.get("worst_client") or {}
                     cards = (d.get("target") or {}).get("gpus")
