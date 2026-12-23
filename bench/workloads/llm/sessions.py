@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import os
 import random
 import time
@@ -127,7 +128,7 @@ async def one_turn(http, target, headers, messages, out_tokens, force_len, extra
     ttft, pieces, usage, err = None, [], None, None
     try:
         async with http.post(target["base_url"].rstrip("/") + "/chat/completions", json=body,
-                             headers=headers, timeout=aiohttp.ClientTimeout(total=1800)) as r:
+                             headers=headers) as r:
             if r.status != 200:
                 err = f"HTTP {r.status}: {(await r.text())[:300]}"
             else:
@@ -189,7 +190,7 @@ def overlap(a0, a1, b0, b1):
 
 async def run_level(target, prof, sessions, warmup_s, duration_s, think_s,
                     force_len, extra_body, gpu, grace_s,
-                    slo, journal, load_id, warmup_turns=2, retry_timeouts=False):
+                    slo, journal, load_id, warmup_turns=2, retry_timeouts=False, request_timeout_s=1800):
     """Run one load level and measure it in steady state.
 
     The measured window starts only after every student has finished
@@ -200,7 +201,8 @@ async def run_level(target, prof, sessions, warmup_s, duration_s, think_s,
     """
     headers = request_headers(target)
     conn = aiohttp.TCPConnector(limit=0)
-    async with aiohttp.ClientSession(connector=conn, read_bufsize=2 ** 20) as http:
+    timeout = aiohttp.ClientTimeout(total=request_timeout_s, ceil_threshold=math.inf)
+    async with aiohttp.ClientSession(connector=conn, read_bufsize=2 ** 20, timeout=timeout) as http:
         concurrency = len(sessions)
         records: list[dict] = []
         samples: list[dict] = []
@@ -253,7 +255,8 @@ async def run_level(target, prof, sessions, warmup_s, duration_s, think_s,
                         endpoint_failed.set()
                         stop.set()
                         break
-                    await asyncio.sleep(1)
+                    if not retry_of:
+                        await asyncio.sleep(1)
                     continue
                 failure_streaks[i] = 0
                 s.record_reply(reply, rec.get("prompt_tokens"), rec.get("completion_tokens"))
@@ -374,7 +377,8 @@ async def main_async(a):
     run = run_record(a.profile, {k: v for k, v in slo.items() if k.startswith("llm_")},
                      {"concurrency": a.concurrency, "duration_s": a.duration, "warmup_cap_s": a.warmup,
                       "warmup_turns": a.warmup_turns, "grace_s": a.grace, "stop_on_slo": a.stop_on_slo,
-                      "retry_timeouts": a.retry_timeouts})
+                      "retry_timeouts": a.retry_timeouts, "request_timeout_s": a.request_timeout,
+                      "max_retries_per_turn": int(a.retry_timeouts)})
     target = targets["models"][a.target]
     prof = ({"turn_output_tokens": 256, "compaction": False} if a.socraticbench
             else dict(targets["profiles"][a.profile]))
@@ -442,7 +446,7 @@ async def main_async(a):
             lv = await run_level(target, prof, make_sessions(c, a.seed + c), a.warmup, a.duration, a.think_time,
                                  force_len, extra_body, gpu, a.grace,
                                  slo=slo, warmup_turns=a.warmup_turns, journal=journal, retry_timeouts=a.retry_timeouts,
-                                 load_id=f"{run['id']}/{len(levels)}")
+                                 request_timeout_s=a.request_timeout, load_id=f"{run['id']}/{len(levels)}")
             levels.append(lv)
             print(f"  warm-up {lv['warmup_s_used']:.0f}s ({'ok' if lv['warmup_turns_reached'] else 'CAPPED before every student finished its warm-up turns'}), "
                   f"{lv['turns_per_student_in_window']:.1f} measured turns per student")
@@ -489,6 +493,7 @@ def main():
     ap.add_argument("--duration", type=float, default=300, help="measured seconds per level")
     ap.add_argument("--warmup", type=float, default=1200, help="max unmeasured seconds per level (safety cap)")
     ap.add_argument("--warmup-turns", type=int, default=2, help="turns every student completes before measuring")
+    ap.add_argument("--request-timeout", type=float, help="seconds per request (default 1800, or the smaller of 60 and half the window with retries)")
     ap.add_argument("--retry-timeouts", action="store_true", help="retry each timed-out turn once and count both attempts")
     ap.add_argument("--grace", type=float, default=180, help="seconds to let in-flight turns finish")
     ap.add_argument("--think-time", type=float, default=None, help="mean seconds a student pauses between turns (default: the profile's think_time_s, else 0)")
@@ -509,6 +514,14 @@ def main():
     for k in ("system_prompt_tokens", "turn_new_input_tokens", "turn_output_tokens", "compact_at_tokens"):
         ap.add_argument("--" + k.replace("_", "-"), dest=k, type=int, default=None, help="override profile value")
     args = ap.parse_args()
+    if not math.isfinite(args.duration) or args.duration <= 0:
+        ap.error("--duration must be finite and positive")
+    if args.request_timeout is None:
+        args.request_timeout = min(60, args.duration / 2) if args.retry_timeouts else 1800
+    if not math.isfinite(args.request_timeout) or args.request_timeout <= 0:
+        ap.error("--request-timeout must be finite and positive")
+    if args.retry_timeouts and args.request_timeout >= args.duration:
+        ap.error("--request-timeout must be shorter than --duration to allow retries")
     if args.socraticbench:
         if any(value is not None for value in (args.profile, args.system_prompt_tokens, args.turn_new_input_tokens,
                                                args.compact_at_tokens, args.compaction)):

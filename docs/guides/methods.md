@@ -52,7 +52,12 @@ Treat unavailable revisions and missing timestamps as unknown.
 Use the tutoring journal to reconcile started and finished requests after a crash.
 An unfinished request is a reliability observation.
 By default a timeout ends the attempt.
-Use `--retry-timeouts` on the tutor client to repeat that turn once and count both attempts.
+Use `--request-timeout SECONDS` to set the tutor request limit (default 1,800 seconds).
+With `--retry-timeouts`, the default is 60 seconds or half the measurement window, whichever is shorter.
+Set a limit shorter than the window to allow a retry.
+The client retries a timed-out turn once while the load is active.
+It records both attempts and links the retry to the first request.
+It starts no retries during drain.
 
 ```sh
 python -c 'import sys, collections, bench.evidence.journal as j
