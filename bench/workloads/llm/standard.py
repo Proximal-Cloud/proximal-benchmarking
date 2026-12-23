@@ -345,6 +345,8 @@ def main():
     vllm = shlex.split(args.vllm) if args.vllm else [default_vllm()]
     client = PublicClient(vllm, base, target["model"], tokenizer, dataset_args, args.request_rate, args.seed)
     policy = PublicLoadPolicy.from_config(settings)
+    planned_prompts = [args.num_prompts or policy.prompt_count(users) for users in concurrency_levels]
+    run["stop_condition"].update(planned_prompts=planned_prompts, max_warmups=policy.max_warmups)
     levels = []
     out = Path(args.out or f"results/public_{args.target}_{args.dataset}.json")
     payload = {
@@ -370,8 +372,7 @@ def main():
     slo = load_yaml("spec.yaml")["slo"]
     gpu = GpuSampler(args.gpus.split(",") if args.gpus else None).start()
     try:
-        for users in concurrency_levels:
-            planned = args.num_prompts or policy.prompt_count(users)
+        for users, planned in zip(concurrency_levels, planned_prompts):
             if not budget.allows(planned, f"Concurrency {users}"):
                 measurements.append(
                     measurement(

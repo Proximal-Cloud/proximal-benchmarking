@@ -434,7 +434,7 @@ async def main_async(a):
     run.update(devices=a.gpus, model_revision=os.getenv("GEMMA_REVISION") if a.target=="gemma31b-w4" else None,
                serving=json.loads(os.environ.get("BENCH_SERVING", "{}")),
                input_origin=run["input_origin"] or origin,
-               workload_sha256=digest([prof, a.seed, force_len, a.think_time, extra_body, source]),
+               workload_sha256=digest([prof, force_len, a.think_time, extra_body, source]),
                seed=a.seed)
     journal = Journal(out, run)
     gpu = GpuSampler(a.gpus.split(",") if a.gpus else None).start()

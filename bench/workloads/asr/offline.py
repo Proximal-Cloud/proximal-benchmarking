@@ -124,7 +124,8 @@ def main():
 
     limit = load_yaml("spec.yaml")["slo"]["asr_latency_p95_s"]
     run = run_record("ASR batch-1 latency and transcription", {"latency_p95_s_max": limit},
-                     {"latency_samples": a.latency_n, "throughput_audio_min_per_batch": a.throughput_audio_min})
+                     {"latency_samples": a.latency_n, "batch_sizes": a.batch_sizes,
+                      "throughput_audio_min_per_batch": a.throughput_audio_min})
     import torch
 
     device = a.device

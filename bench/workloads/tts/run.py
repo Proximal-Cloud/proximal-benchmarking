@@ -261,7 +261,8 @@ def main():
     metric = "waveform_rtfx_min" if a.mode == "hf" else "estimated_stream_p5_rtfx_min"
     run = run_record(f"TTS {a.mode}", {metric: margin},
                      {"repeats": a.repeats} if a.mode == "hf" else {"duration_s": a.duration, "warmup_s": a.warmup,
-                                                                   "concurrency": a.concurrency})
+                                                                   "concurrency": a.concurrency, "max_tokens": a.max_tokens,
+                                                                   "stop": a.stop})
     texts = load_texts(a.texts)
     res = run_hf(a, texts) if a.mode == "hf" else run_vllm(a, texts)
     if a.mode == "hf":

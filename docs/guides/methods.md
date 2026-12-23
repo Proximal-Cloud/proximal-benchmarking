@@ -99,6 +99,12 @@ Keep region character error distinct from whole-page accuracy.
 Review output quality independently of latency.
 
 Compare runs with matching inputs, workloads, settings, policies and quality coverage.
+Cost comparisons need the current protocol version and recorded input hashes or a complete synthetic input definition.
+Older reports remain readable.
+Rebuild them from the original results if those results contain all required settings.
+The public benchmark records the planned prompt count at each concurrency and the warm-up cap.
+Paired runs must match input identities, load settings and output length controls.
+Use the same seed within each pair and vary it across independent pairs.
 History, Compare and nightly alerts use the baseline price, billing period and utilization for compatible versioned runs.
 Changes below 1% have no winner.
 A partial cost only covers the included workloads.

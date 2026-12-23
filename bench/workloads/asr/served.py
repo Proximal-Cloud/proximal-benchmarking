@@ -21,7 +21,7 @@ from aiohttp import web
 from bench.core.config import load_yaml, resolve_model_dir
 from bench.core.hardware import GpuSampler
 from bench.core.metrics import edit_distance, summarize
-from bench.evidence.records import file_sha256, publish_traces, run_record, write_result
+from bench.evidence.records import digest, file_sha256, publish_traces, run_record, write_result
 from bench.workloads.asr.backend import Backend
 from bench.workloads.asr.batch import SpeechBatcher
 from bench.workloads.asr.inputs import MAX_AUDIO_S, load_clips
@@ -272,7 +272,8 @@ def main():
     limit = load_yaml("spec.yaml")["slo"]["asr_latency_p95_s"]
     report = {
         "bench": "served_asr", "input_origin": "synthetic" if "tts_wavs" in str(args.manifest) else "manifest",
-        "run": run_record("served ASR", {"p95_s": limit}, {"requests": args.requests}),
+        "run": run_record("served ASR", {"p95_s": limit}, {"requests": args.requests, "timeout_s": args.timeout}),
+        "workload_sha256": digest([clip.digest for clip in cohort]),
         "limit_s": limit,
         "model": model,
         "backend": args.backend,

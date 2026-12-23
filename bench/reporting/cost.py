@@ -24,10 +24,16 @@ from pathlib import Path
 
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
-from bench.reporting.decision import decision_text, session_point, tutor_gpu_seconds, tutor_rows, tutor_volumes
+from bench.reporting.decision import (
+    decision_text,
+    session_point,
+    tutor_gpu_seconds,
+    tutor_rows,
+    tutor_volumes,
+)
 from bench.reporting.html import render
 from bench.reporting.pricing import machine_price
-from bench.reporting.protocol import protocol
+from bench.reporting.protocol import PROTOCOL_VERSION, protocol
 
 
 def first(R: Path, *names):
@@ -412,7 +418,7 @@ def main():
     html_path.write_text(page, encoding="utf-8")
     out = Path(a.out or R / "report.md")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (R / "report.json").write_text(json.dumps({"schema_version": 2, "protocols": protocols, "gpu_seconds_per_day": pure_day * 3600 / price if price else sum(r["gpu_s_per_student_day"] for r in chosen), "trials": trials, "evidence": evidence, "pricing": pricing, "lines": rows, "units": units, "llm_comparison": glance,
+    (R / "report.json").write_text(json.dumps({"schema_version": 2, "protocol_version": PROTOCOL_VERSION, "protocols": protocols, "gpu_seconds_per_day": pure_day * 3600 / price if price else sum(r["gpu_s_per_student_day"] for r in chosen), "trials": trials, "evidence": evidence, "pricing": pricing, "lines": rows, "units": units, "llm_comparison": glance,
                                                "total_usd_month_pure_compute": pure_day * dpm, "total_usd_month_at_util": total,
                                                "missing": missing, "notes": notes, "spec": spec}, indent=2, default=str),
                                    encoding="utf-8")

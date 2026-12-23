@@ -6,6 +6,7 @@ from pathlib import Path
 
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
+from bench.reporting.protocol import PROTOCOL_VERSION
 from bench.workloads.llm.scoring import rescore
 
 from . import trajectories
@@ -206,7 +207,7 @@ def summary(R: Path) -> dict | None:
     q = quality(R, spec.get("quality_floors"))
     plan = run.get("plan") or {}
     return {
-        "protocols": rep.get("protocols"),
+        "protocols": rep.get("protocols") if rep.get("protocol_version") == PROTOCOL_VERSION else None,
         "gpu_seconds_per_day": rep.get("gpu_seconds_per_day"),
         "profiles": {k: plan.get(k) for k in ("profile", "compaction", "mode", "cells", "judge")},
         "policy": spec.get("slo"), "volumes": spec.get("student_day"),

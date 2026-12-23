@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 from statistics import median
 
+from bench.reporting.protocol import protocol
+
 
 def median_interval(values):
     """Two-sided, distribution-free interval for the population median of paired differences."""
@@ -28,7 +30,7 @@ def main():
     a = ap.parse_args()
     ids = set()
     differences = []
-    protocol = None
+    reference = None
     for files in a.pair:
         rates = []
         statuses = []
@@ -42,13 +44,15 @@ def main():
                 ap.error(f"{filename}: need one matching level and a distinct run ID")
             ids.add(run["id"])
             row = matches[0]
-            seeds.append(data.get("seed"))
+            seeds.append(data.get("seed", run.get("seed")))
             fingerprints.append(row.get("input_fingerprint"))
-            settings = (data["bench"], run["workload"], run["criteria"], run["stop_condition"], row["unit"],
-                        data.get("dataset"), data.get("dataset_sha256"), data.get("serving", {}).get("cache_state"), data.get("request_rate"), data.get("profile"), data.get("think_time_s"), row["planned"])
-            if protocol is not None and settings != protocol:
+            identity = protocol(data, include_seed=False)
+            if not identity or (data["bench"] == "full-context" and not fingerprints[-1]):
+                ap.error(f"{filename}: missing or inconsistent workload identity")
+            settings = (identity, row["unit"], row["planned"])
+            if reference is not None and settings != reference:
                 ap.error(f"{filename}: workload or measurement settings differ across runs")
-            protocol = settings
+            reference = settings
             if not row["duration_s"] or row["completed"] is None:
                 ap.error(f"{filename}: rate unavailable ({row['stop_reason']}). Include this failure in the comparison.")
             value = (60 * row["completed"] / row["duration_s"] if a.metric == "completed_per_min"
