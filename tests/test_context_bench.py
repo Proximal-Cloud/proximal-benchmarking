@@ -46,6 +46,18 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["capacity_status"], "insufficient evidence")
         self.assertEqual(result["latency_status"], "insufficient evidence")
 
+    def test_public_timings_must_reconcile_with_completion_counts(self):
+        from bench.workloads.llm.evidence import public_requests
+
+        raw = dict(completed=1, failed=1, ttfts=[.1, .2], latencies=[.2, .3], output_lens=[10, 11])
+        self.assertEqual(public_requests(raw), [])
+        self.assertIsNone(public_outcomes(raw, 2, 2, SLO)["joint_passed"])
+        raw["errors"] = ["", "timeout"]
+        self.assertEqual([r["ok"] for r in public_requests(raw)], [True, False])
+        self.assertEqual(public_outcomes(raw, 2, 2, SLO)["joint_passed"], 1)
+        raw["ttfts"][0] = float("nan")
+        self.assertEqual(public_requests(raw), [])
+
     def test_touching_intervals_do_not_overlap(self):
         self.assertEqual(decode_peak([(0, 1), (1, 2), (1, 1)]), 1)
 

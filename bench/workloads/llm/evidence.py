@@ -9,6 +9,7 @@ from pathlib import Path
 from bench.core.hardware import machine_info
 from bench.evidence.records import index_result, publish_traces, save_json
 from bench.reporting.llm import report_rows, write_tables
+from bench.workloads.llm.scoring import valid_timing
 
 
 def verdict(checks):
@@ -45,39 +46,50 @@ def joint_latency(samples, planned, slo):
     }
 
 
+def public_requests(raw):
+    """Only associate vLLM arrays when they reconcile with the reported outcomes."""
+    arrays = [raw.get(k) for k in ("ttfts", "latencies", "output_lens")]
+    if not all(isinstance(a, list) for a in arrays):
+        return []
+    n = len(arrays[0])
+    errors = raw.get("errors") or []
+    if any(len(a) != n for a in arrays) or not isinstance(errors, list) or (errors and len(errors) != n):
+        return []
+    failed = sum(bool(e) for e in errors)
+    if n - failed != raw.get("completed") or raw.get("failed", failed) != failed:
+        return []
+    inputs = raw.get("input_lens") or []
+    starts = raw.get("start_times") or []
+    have_starts = isinstance(starts, list) and len(starts) == n and all(map(valid_timing, starts))
+    rows = []
+    for i, (first, duration, tokens) in enumerate(zip(*arrays)):
+        ok = not errors or not errors[i]
+        row = dict(ok=ok, ttft_s=first, e2e_s=duration, completion_tokens=tokens)
+        if isinstance(inputs, list) and len(inputs) == n:
+            row["prompt_tokens"] = inputs[i]
+        if ok:
+            if (not valid_timing(first) or not valid_timing(duration) or first > duration
+                    or type(tokens) is not int or tokens < 1):
+                return []
+            if tokens > 1:
+                row["tpot_ms"] = 1000 * (duration - first) / (tokens - 1)
+            if have_starts:
+                row["start_offset_s"] = starts[i]
+        rows.append(row)
+    return rows
+
+
 def public_outcomes(raw, users, planned, slo):
-    """Older vLLM versions can omit some or all detailed request arrays."""
-    done = raw.get("completed")
-    complete = done == planned and raw.get("failed", 0) == 0
-    fields = ("ttfts", "latencies", "output_lens")
-    detailed = all(isinstance(raw.get(k), list) for k in fields)
-    samples = None
-    peak = None
-    if (
-        detailed
-        and done is not None
-        and len(raw["ttfts"]) >= done
-        and len({len(raw[k]) for k in fields}) == 1
-    ):
-        intervals = []
-        samples = []
-        starts = raw.get("start_times") or []
-        errors = raw.get("errors") or []
-        has_starts = len(starts) == len(raw["ttfts"]) and all(isinstance(t, (int, float)) for t in starts)
-        for i, (ttft, duration, tokens) in enumerate(zip(*(raw[k] for k in fields))):
-            if i < len(errors) and errors[i]:
-                continue
-            if None in (ttft, duration, tokens):
-                # A successful request without timings cannot establish either outcome.
-                samples = None
-                break
-            if tokens < 2 or duration < ttft:
-                continue
-            samples.append((ttft, 1000 * (duration - ttft) / (tokens - 1)))
-            if has_starts:
-                intervals.append((starts[i] + ttft, starts[i] + duration))
-        if samples is not None and has_starts:
-            peak = decode_peak(intervals)
+    """Ambiguous or missing request details cannot establish latency or concurrency."""
+    complete = raw.get("completed") == planned and raw.get("failed", 0) == 0
+    rows = public_requests(raw)
+    samples = peak = None
+    if rows and len(rows) <= planned:
+        decoded = [r for r in rows if r["ok"] and "tpot_ms" in r]
+        samples = [(r["ttft_s"], r["tpot_ms"]) for r in decoded]
+        if decoded and all("start_offset_s" in r for r in decoded):
+            peak = decode_peak([(r["start_offset_s"] + r["ttft_s"], r["start_offset_s"] + r["e2e_s"])
+                                for r in decoded])
     return {
         "completion_status": verdict([complete]),
         "verified_decode_concurrency": peak,

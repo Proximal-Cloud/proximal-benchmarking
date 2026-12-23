@@ -12,6 +12,7 @@ from pathlib import Path
 from atif import v2
 
 from bench.evidence.records import digest
+from bench.workloads.llm.evidence import public_requests
 
 from .writer import write
 
@@ -166,27 +167,6 @@ def events(identity, rows, base, models, recorded):
     )
 
 
-def public_requests(raw):
-    """vLLM can omit details or omit failures from its arrays."""
-    fields = ("ttfts", "latencies", "output_lens")
-    if not all(isinstance(raw.get(k), list) for k in fields):
-        return
-    n = len(raw["ttfts"])
-    errors = raw.get("errors") or []
-    if any(len(raw[k]) != n for k in fields) or (errors and len(errors) != n):
-        return
-    if n - sum(bool(e) for e in errors) != raw.get("completed"):
-        return
-    inputs = raw.get("input_lens") or []
-    for i, (first, duration, tokens) in enumerate(zip(*(raw[k] for k in fields))):
-        row = dict(ok=not errors or not errors[i], ttft_s=first, e2e_s=duration, completion_tokens=tokens)
-        if len(inputs) == n:
-            row["prompt_tokens"] = inputs[i]
-        if number(tokens) and tokens > 1 and number(duration) and number(first) and duration >= first:
-            row["tpot_ms"] = 1000 * (duration - first) / (tokens - 1)
-        yield row
-
-
 def context_requests(folder):
     for row in json.loads((folder / "requests.json").read_text()):
         if row["state"] == "unissued":
@@ -239,7 +219,7 @@ def loads(path, data):
         for level in levels:
             if workload == "standard":
                 raw = artifacts / f"c{level['concurrency']}" / "raw.json"
-                yield level, public_requests(json.loads(raw.read_text()))
+                yield level, public_requests(json.loads(raw.read_text(), parse_constant=lambda _: None))
             elif workload == "full-context":
                 yield level, context_requests(artifacts / f"ctx{level['context']}-c{level['concurrency']}")
             else:
