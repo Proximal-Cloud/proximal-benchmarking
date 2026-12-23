@@ -13,11 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install -r requirements-app.txt numpy
+      - run: python -m pip install -r requirements-app.txt -r requirements-publish.txt numpy
       - run: python -m unittest discover -s tests
       - run: bash tests/test_end_to_end.sh
       - run: npm ci && npm test && npm run check:worker
         working-directory: web
+      - run: python -m unittest discover -s tests -p check_mock_r2.py
   container:
     runs-on: ubuntu-latest
     steps:
