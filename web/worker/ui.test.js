@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 import { setTimeout as delay } from "node:timers/promises";
 
 test("the built dashboard browses a run, reprices locally and shows the static views", async () => {
-  const { window } = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/results" });
+  const { window } = new JSDOM('<div id="root"></div>', { url: "http://localhost/" });
   window.scrollTo = () => {};
   window.HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -76,13 +76,15 @@ test("the built dashboard browses a run, reprices locally and shows the static v
     }
     assert.fail("Missing " + text + " in " + document.body.textContent.slice(0, 300));
   }
-  await waitFor("cdac-831a4341");
+  await waitFor("12 of 12 measurements");
+  const labels = (selector) => Array.from(document.querySelectorAll(selector), (el) => el.textContent);
+  assert.deepEqual(labels("nav a"), ["Run results", "Benchmark data", "Machines"]);
+  assert.deepEqual(labels(".switcher button"), ["Charts", "All runs", "Best runs"]);
+  assert.equal(document.querySelector('.switcher [aria-pressed="true"]').textContent, "Charts");
   const click = (text) =>
     Array.from(document.querySelectorAll("button"))
       .find((b) => b.textContent === text)
       .click();
-  click("Charts");
-  await waitFor("12 of 12 measurements");
   const plot = document.querySelector(".plot svg");
   assert.equal(plot.querySelectorAll("path").length, 12);
   assert(plot.getAttribute("aria-label").includes("Indic-Transcribe-Core"));
@@ -105,6 +107,7 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   await waitFor("12 of 12 measurements");
   click("All runs");
   await waitFor("cdac-831a4341");
+  assert.equal(location.hash, "#/results?view=all");
   document.querySelector(".check input").click();
   await waitFor("Compare (1)");
   click("Next");

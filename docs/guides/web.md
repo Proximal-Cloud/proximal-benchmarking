@@ -104,7 +104,8 @@ Use `python -m bench.publish publish --pending` with an empty queue to initializ
 
 ## Explore and compare results
 
-**All runs** lists ten entries per page, newest first.
+**Run results** opens on [Charts](#compare-models-across-hardware).
+Select [All runs](http://127.0.0.1:8000/#/results?view=all) to see ten entries per page, newest first.
 Use **Next**, **Previous** or the page selector.
 Search across the full catalog by run ID, machine, workload, model or dataset.
 Use **More filters** for source, dataset, inclusive IST dates, load type, load, GPU count and measurement limits.

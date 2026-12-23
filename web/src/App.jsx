@@ -42,8 +42,8 @@ export default function App() {
             <img src={proximalIcon} alt="" width="34" height="34" />
             <strong>Proximal</strong> benchmarking
           </div>
-          <NavLink to="/data">Benchmark data</NavLink>
           <NavLink to="/results">Run results</NavLink>
+          <NavLink to="/data">Benchmark data</NavLink>
           <NavLink to="/machine">Machines</NavLink>
         </nav>
       </header>

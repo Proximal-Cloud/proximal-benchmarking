@@ -348,7 +348,7 @@ export default function ResultsPage({ id }) {
   return (
     <>
       <Link className="back" to={state?.back || "/results"}>
-        <Icon name="left" /> All runs
+        <Icon name="left" /> Back to results
       </Link>
       {error ? <ErrorNote error={error} reload={reload} /> : data ? <Results run={data} /> : <Loading />}
     </>

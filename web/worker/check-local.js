@@ -35,7 +35,10 @@ async function waitFor(text) {
   assert.fail("Dashboard did not render " + text);
 }
 
-await waitFor("Partial");
+await waitFor("Each point is one load");
+assert.equal(document.querySelector(".switcher button").textContent, "Charts");
+document.querySelectorAll(".switcher button")[1].click();
+await waitFor("Newest first");
 const icon = document.querySelector('link[rel="icon"]').getAttribute("href");
 assert.match(icon, /^\/assets\/proximal-icon-[\w-]+\.png$/);
 assert.equal(document.querySelector(".brand img").getAttribute("src"), icon);

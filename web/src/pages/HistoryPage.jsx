@@ -269,13 +269,16 @@ function Explorer({ data }) {
   const [params, setParams] = useSearchParams();
   const [preview, setPreview] = useState(null);
   const f = Object.fromEntries(params);
-  const best = f.view === "best";
-  const chart = f.view === "charts";
+  // Older list bookmarks carried filters or a cursor without an explicit view.
+  const activeView = f.view || (params.size || !data.rows[0].trials ? "all" : "charts");
+  const best = activeView === "best";
+  const chart = activeView === "charts";
   const metric = best ? (Object.hasOwn(metrics, f.metric) ? f.metric : "rate") : null;
   const byRun = useMemo(() => new Map(data.rows.map((run) => [run.id, measurements(run)])), [data.rows]);
   const catalog = useMemo(() => Array.from(byRun.values()).flat(), [byRun]);
   function change(values, replace = true) {
     const next = new URLSearchParams(params);
+    next.set("view", activeView);
     if (next.has("compare") && !("compare" in values)) next.delete("compare");
     if ("view" in values || keys.some((k) => k in values)) next.delete("group");
     if ("page" in values) next.delete("cursor");
@@ -342,13 +345,13 @@ function Explorer({ data }) {
       <div className="title result-tools">
         <div className="switcher">
           {[
-            ["", "All runs"],
-            ["best", "Best runs"],
             ["charts", "Charts"],
+            ["all", "All runs"],
+            ["best", "Best runs"],
           ].map(([view, label]) => (
             <button
               key={label}
-              aria-pressed={view === (best || chart ? f.view : "")}
+              aria-pressed={view === activeView}
               onClick={() => change({ view, page: null }, false)}
             >
               {label}
@@ -454,7 +457,7 @@ function Explorer({ data }) {
               <button
                 onClick={() =>
                   change({
-                    view: null,
+                    view: "all",
                     metric: null,
                     ...Object.fromEntries(keys.map((k) => [k, null])),
                     page: null,
