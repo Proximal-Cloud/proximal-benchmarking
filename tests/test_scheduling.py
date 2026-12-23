@@ -25,7 +25,8 @@ for key in ("TF_HOME", "HF_HOME", "VENVS", "INPUTS", "BENCH_DB", "BENCH_ALERT_WE
     os.environ.pop(key, None)
 os.chdir(ROOT)
 
-from app import config, db, jobs, machine, plan as planmod, plan_run  # noqa: E402
+from app import config, db, jobs, machine, plan_run  # noqa: E402
+from app import plan as planmod  # noqa: E402
 
 assert Path(tempfile.gettempdir()).resolve() in config.DB_PATH.resolve().parents, f"refusing to test against {config.DB_PATH}"
 _real_popen = subprocess.Popen

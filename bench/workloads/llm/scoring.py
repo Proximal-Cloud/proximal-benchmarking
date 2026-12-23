@@ -5,7 +5,6 @@ from statistics import median
 
 from bench.evidence.records import measurement
 
-
 REQUIRED = {"llm_tpot_p95_ms", "llm_ttft_p95_s", "llm_min_joint_pass_fraction",
             "llm_max_error_fraction_exclusive"}
 
