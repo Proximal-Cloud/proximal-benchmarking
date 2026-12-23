@@ -202,6 +202,22 @@ def lines(path):
             yield json.loads(line)
 
 
+def planned_levels(data):
+    """Keep measurement indices stable even when a stopped load has no artifacts."""
+    levels = data.get("levels", [])
+    measurements = data.get("measurements") or []
+    if not measurements:
+        yield from levels
+        return
+    by_id = {level.get("load_id", i): level for i, level in enumerate(levels)}
+    if len(by_id) != len(levels):
+        raise ValueError("Duplicate level ID")
+    for i, measurement in enumerate(measurements):
+        yield by_id.pop(measurement.get("load_id", i), None)
+    if by_id:
+        raise ValueError("Unmatched level in benchmark evidence")
+
+
 def loads(path, data):
     workload = data["bench"]
     levels = data.get("levels", [])
@@ -215,8 +231,11 @@ def loads(path, data):
                 raise ValueError("Incomplete media request log")
             yield level, rows
     elif workload in {"standard", "full-context", "ocr"}:
-        artifacts = root / Path(data["artifacts"]).name
-        for level in levels:
+        for level in planned_levels(data):
+            if level is None:
+                yield {}, ()
+                continue
+            artifacts = root / Path(data["artifacts"]).name
             if workload == "standard":
                 raw = artifacts / f"c{level['concurrency']}" / "raw.json"
                 yield level, public_requests(json.loads(raw.read_text(), parse_constant=lambda _: None))

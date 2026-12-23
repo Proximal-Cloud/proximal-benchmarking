@@ -158,6 +158,30 @@ class BenchmarkTraceTests(unittest.TestCase):
         rows = self.publish("ocr", artifacts="ocr", levels=[dict(workers=1)])
         self.assertAlmostEqual(rows[-1]["step"]["extensions"][NS]["region_cer"], 0.1)
 
+    def test_stopped_loads_are_visible_without_fabricating_steps(self):
+        from bench.evidence.atif.mapping import export_result
+
+        for workload in ("standard", "full-context"):
+            data = dict(bench=workload, run=self.run, levels=[],
+                        measurements=[dict(load_id="a", stop_reason="wall_budget")])
+            manifest = export_result(self.root / "result.json", data, self.root / workload)
+            self.assertEqual(manifest["unavailable"], [0])
+            self.assertEqual(manifest["steps"], 0)
+
+    def test_stopped_loads_before_and_after_a_public_result(self):
+        from bench.evidence.atif.mapping import NS
+
+        folder = self.root / "raw" / "c2"
+        folder.mkdir(parents=True)
+        raw = dict(completed=1, ttfts=[.2], latencies=[.3], output_lens=[11])
+        (folder / "raw.json").write_text(json.dumps(raw))
+        rows = self.publish("standard", artifacts="raw", levels=[dict(load_id="b", concurrency=2)],
+                            measurements=[dict(load_id=key) for key in "abc"])
+        manifest = json.loads((self.output / "manifest.json").read_text())
+        self.assertEqual(manifest["unavailable"], [0, 2])
+        step, = [r["step"] for r in rows if r["type"] == "step"]
+        self.assertEqual(step["extensions"][NS]["load_index"], 1)
+
     def test_invalid_trace_is_never_published(self):
         from unittest.mock import patch
 
