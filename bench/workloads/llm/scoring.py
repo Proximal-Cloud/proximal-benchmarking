@@ -15,15 +15,24 @@ def valid_timing(value):
 
 def complete_attempts(requests):
     seen = set()
+    request_ids = set()
     for r in requests:
         key = r.get("session"), r.get("attempt")
-        if not key[0] or key[1] is None or key in seen or not r.get("outcome"):
+        if (not isinstance(key[0], str) or not key[0] or type(key[1]) is not int
+                or key in seen or not r.get("outcome")):
             return False
         seen.add(key)
+        if "request_id" in r:
+            request_id = r["request_id"]
+            if not isinstance(request_id, str) or not request_id or request_id in request_ids:
+                return False
+            request_ids.add(request_id)
         if r["outcome"] == "completed":
             if not valid_timing(r.get("ttft_s")):
                 return False
-            if not valid_timing(r.get("tpot_ms")) and r.get("completion_tokens") != 1:
+            if r.get("completion_tokens") == 1 and r.get("tpot_ms") is None:
+                continue
+            if not valid_timing(r.get("tpot_ms")):
                 return False
     return True
 
@@ -77,7 +86,8 @@ def rescore(level, policy, *, policy_changed=False):
     seconds = recorded.get("duration_s")
     if not REQUIRED <= policy.keys():
         return {"status": "insufficient evidence", "stop_reason": "missing recorded criteria"}
-    if (not requests or len(requests) != recorded.get("issued") or not valid_timing(seconds) or not seconds
+    if (not isinstance(requests, list) or not requests or not all(isinstance(r, dict) for r in requests)
+            or len(requests) != recorded.get("issued") or not valid_timing(seconds) or not seconds
             or sum(r.get("outcome") == "completed" for r in requests) != recorded.get("completed")):
         return {"status": "insufficient evidence", "stop_reason": "incomplete request records"}
     row = score(requests, level["concurrency"], seconds, policy,

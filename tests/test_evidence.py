@@ -47,6 +47,15 @@ class EvidenceTests(unittest.TestCase):
         level["requests"] = []
         self.assertEqual(session_point(data, POLICY), (None, False))
 
+    def test_invalid_or_duplicate_attempts_do_not_qualify(self):
+        for bad in (None, {"completion_tokens": 1, "tpot_ms": -1}, {"request_id": "duplicate"},
+                    {"session": "a", "attempt": 1}):
+            with self.subTest(bad=bad):
+                level = fixture()
+                level["requests"][1]["request_id"] = "duplicate"
+                level["requests"][0] = {**level["requests"][0], **bad} if bad else None
+                self.assertEqual(rescore(level, POLICY)["status"], "insufficient evidence")
+
     def test_interrupt_and_retry(self):
         with tempfile.TemporaryDirectory() as d:
             run = run_record("test", POLICY, {})
