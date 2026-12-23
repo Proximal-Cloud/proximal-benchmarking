@@ -7,6 +7,12 @@ import { setTimeout as delay } from "node:timers/promises";
 test("the built dashboard browses a run, reprices locally and shows the static views", async () => {
   const { window } = new JSDOM('<div id="root"></div>', { url: "http://localhost/#/results" });
   window.scrollTo = () => {};
+  window.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  window.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   Object.assign(globalThis, {
     window,
     MutationObserver: window.MutationObserver,
@@ -75,6 +81,30 @@ test("the built dashboard browses a run, reprices locally and shows the static v
     Array.from(document.querySelectorAll("button"))
       .find((b) => b.textContent === text)
       .click();
+  click("Charts");
+  await waitFor("12 of 12 measurements");
+  const plot = document.querySelector(".plot svg");
+  assert.equal(plot.querySelectorAll("path").length, 12);
+  assert(plot.getAttribute("aria-label").includes("Indic-Transcribe-Core"));
+  plot.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  await waitFor("cdac-other-10");
+  plot.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await waitFor("Run preview");
+  assert(document.querySelector("dialog").textContent.includes("cdac-other-10"));
+  click("Add to comparison");
+  await waitFor("Remove from comparison");
+  click("Close");
+  await delay(20);
+  click("Clear selection");
+  await waitFor("Compare (0)");
+  const axis = document.querySelector('[aria-label="X axis"]');
+  axis.value = "date";
+  axis.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await waitFor("No points for these axes");
+  click("Reset axes");
+  await waitFor("12 of 12 measurements");
+  click("All runs");
+  await waitFor("cdac-831a4341");
   document.querySelector(".check input").click();
   await waitFor("Compare (1)");
   click("Next");

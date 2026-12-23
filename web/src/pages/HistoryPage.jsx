@@ -12,6 +12,7 @@ import {
   Status,
   Icon,
 } from "../ui.jsx";
+import RunCharts from "./RunCharts.jsx";
 import { domains } from "../cost.js";
 import { indexURL } from "../api.js";
 import { measurements, representative, matches, leaders, metrics } from "../explore.js";
@@ -269,6 +270,7 @@ function Explorer({ data }) {
   const [preview, setPreview] = useState(null);
   const f = Object.fromEntries(params);
   const best = f.view === "best";
+  const chart = f.view === "charts";
   const metric = best ? (Object.hasOwn(metrics, f.metric) ? f.metric : "rate") : null;
   const byRun = useMemo(() => new Map(data.rows.map((run) => [run.id, measurements(run)])), [data.rows]);
   const catalog = useMemo(() => Array.from(byRun.values()).flat(), [byRun]);
@@ -339,11 +341,15 @@ function Explorer({ data }) {
       )}
       <div className="title result-tools">
         <div className="switcher">
-          {["All runs", "Best runs"].map((label, i) => (
+          {[
+            ["", "All runs"],
+            ["best", "Best runs"],
+            ["charts", "Charts"],
+          ].map(([view, label]) => (
             <button
               key={label}
-              aria-pressed={best === !!i}
-              onClick={() => change({ view: i ? "best" : null, page: null }, false)}
+              aria-pressed={view === (best || chart ? f.view : "")}
+              onClick={() => change({ view, page: null }, false)}
             >
               {label}
             </button>
@@ -412,61 +418,75 @@ function Explorer({ data }) {
           <button onClick={() => change({ compare: null })}>Back to results</button>
         </div>
       )}
-      <div className="subline">
-        <span aria-live="polite">
-          <strong>
-            {group
-              ? results.length + " comparable runs"
-              : best
-                ? results.length + " groups"
-                : filtered.length + " of " + data.count + " runs"}
-          </strong>{" "}
-          · {group ? "Best first" : best ? "Most runs first" : "Newest first"}
-        </span>
-        <span>{data.published && "Updated " + dateTime(data.published) + " IST"}</span>
-      </div>
-      {!results.length ? (
-        <div className="sheet empty">
-          <h2>{best ? "No comparable runs" : "No matching runs"}</h2>
-          <p>
-            {best
-              ? "Choose a different metric or widen the filters to include two runs at the same load."
-              : "Try a different workload, date or measurement."}
-          </p>
-          <button
-            onClick={() =>
-              change({
-                view: null,
-                metric: null,
-                ...Object.fromEntries(keys.map((k) => [k, null])),
-                page: null,
-              })
-            }
-          >
-            Show all runs
-          </button>
-        </div>
+      {chart && filtered.length > 0 ? (
+        <RunCharts
+          compare={(points) => change({ compare: encodePoints(points) }, false)}
+          points={filtered.flat()}
+          filters={f}
+          change={change}
+          picks={picks}
+          pick={pick}
+          byRun={byRun}
+        />
       ) : (
-        <div className="sheet">
-          <ResultsTable
-            items={results.slice(start, start + 10)}
-            metric={metric}
-            group={group}
-            showGroup={(p) => change({ group: p.key, page: null }, false)}
-            picks={picks}
-            toggle={pick}
-            preview={(i) => setPreview(start + i)}
-            compare={(points) => change({ compare: encodePoints(points) }, false)}
-          />
-          <div className="table-footer">
-            <span>
-              {best
-                ? "Unrecorded status means completion is unverified."
-                : "Preview shows all loads. A dash means data is missing."}
+        <>
+          <div className="subline">
+            <span aria-live="polite">
+              <strong>
+                {group
+                  ? results.length + " comparable runs"
+                  : best
+                    ? results.length + " groups"
+                    : filtered.length + " of " + data.count + " runs"}
+              </strong>{" "}
+              · {group ? "Best first" : best ? "Most runs first" : "Newest first"}
             </span>
-            <Pager page={page} total={total} change={change} />
+            <span>{data.published && "Updated " + dateTime(data.published) + " IST"}</span>
           </div>
-        </div>
+          {!results.length ? (
+            <div className="sheet empty">
+              <h2>{best ? "No comparable runs" : "No matching runs"}</h2>
+              <p>
+                {best
+                  ? "Choose a different metric or widen the filters to include two runs at the same load."
+                  : "Try a different workload, date or measurement."}
+              </p>
+              <button
+                onClick={() =>
+                  change({
+                    view: null,
+                    metric: null,
+                    ...Object.fromEntries(keys.map((k) => [k, null])),
+                    page: null,
+                  })
+                }
+              >
+                Show all runs
+              </button>
+            </div>
+          ) : (
+            <div className="sheet">
+              <ResultsTable
+                items={results.slice(start, start + 10)}
+                metric={metric}
+                group={group}
+                showGroup={(p) => change({ group: p.key, page: null }, false)}
+                picks={picks}
+                toggle={pick}
+                preview={(i) => setPreview(start + i)}
+                compare={(points) => change({ compare: encodePoints(points) }, false)}
+              />
+              <div className="table-footer">
+                <span>
+                  {best
+                    ? "Unrecorded status means completion is unverified."
+                    : "Preview shows all loads. A dash means data is missing."}
+                </span>
+                <Pager page={page} total={total} change={change} />
+              </div>
+            </div>
+          )}
+        </>
       )}
       {current && (
         <Preview

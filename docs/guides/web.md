@@ -150,6 +150,29 @@ The first upgrade reads each detail once to build the compressed measurement ind
 Rebuild any static snapshot after the upgrade.
 The local Cloudflare launcher upgrades its simulated bucket on startup.
 
+### Compare models across hardware
+
+Open [Charts](http://127.0.0.1:8000/#/results?view=charts) under **Run results**.
+Each plot shows one model and workload across the filtered catalog.
+The default view groups throughput by hardware.
+Points spread horizontally within a hardware column to make overlapping observations visible.
+Their height shows the measured value.
+A hollow marker indicates a partial run.
+The chart omits missing values and token estimates.
+A plot marked **log scale** uses equal distances for equal ratios.
+
+- Select **Focus** to expand a model and workload.
+  Filter by dataset, GPU count and load for a closer comparison.
+- Change the X axis to **Latency p95** for a scatterplot or **Date (IST)** for a timeline.
+  The load axis separates clients, workers, batches and other load types.
+- Hover over a point for values or select it to preview the exact load.
+  With the keyboard, use Tab to focus a plot, the arrow keys to move and Enter to open a preview.
+  Use **Add to comparison** to compare up to four runs.
+- **Compare matched** selects one eligible observation per machine for a shared configuration using the Best runs criteria.
+  If no configuration matches, **Compare peaks** or **Compare lows** shows the best eligible Y value per machine for a common dataset.
+  These observations can differ in load, GPU count or protocol.
+  Check the hardware and load rows before you interpret the result.
+
 ## Inspect a run
 
 Open a record to inspect measured GPU time, costs, repeats and per-load metrics.

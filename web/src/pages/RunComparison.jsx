@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { dateTime, machine, runName, Status, duration, num, pct, usd, Icon } from "../ui.jsx";
 import { domains, unit } from "../cost.js";
+import { hardware } from "../scatter.js";
 import { metrics, change, valueOf, groupKey } from "../explore.js";
 
 export const sources = { native: "Native", legacy: "Historical", demo: "Demo" };
@@ -70,7 +71,6 @@ const facts = [
   ["Model", (p) => p.trial.model],
   ["Dataset", (p) => p.trial.dataset],
   ["Mode", (p) => p.trial.mode],
-  ["GPU count", (p) => p.load.gpus],
   ["Repeat", (p) => p.trial.repeat],
   ["Completed", (p) => p.load.completed],
   ["Issued", (p) => p.load.issued],
@@ -133,6 +133,17 @@ export function Comparison({ points, byRun, update, close }) {
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td>Hardware</td>
+                {points.map((p) => (
+                  <td key={p.key}>
+                    <strong>{hardware[p.run.machine]}</strong> ·{" "}
+                    {p.load.gpus == null
+                      ? "GPU count unknown"
+                      : p.load.gpus + " GPU" + (p.load.gpus === 1 ? "" : "s")}
+                  </td>
+                ))}
+              </tr>
               <tr>
                 <td>Load</td>
                 {points.map((p) => (
