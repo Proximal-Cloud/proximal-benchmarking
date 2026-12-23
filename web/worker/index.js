@@ -5,6 +5,7 @@ import { readCatalog, json } from "./catalog.js";
 let keys, issuer;
 async function authorized(request, env) {
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!env.ACCESS_HOST || new URL(request.url).host !== env.ACCESS_HOST) return false;
   if (!token || !env.ACCESS_AUD || !/^[a-z0-9-]+$/.test(env.ACCESS_TEAM || "")) return false;
   const team = "https://" + env.ACCESS_TEAM + ".cloudflareaccess.com";
   if (issuer !== team) {
@@ -52,12 +53,12 @@ function reader(env, origin) {
   };
 }
 
-export async function serve(request, env) {
+export async function serve(request, env, get) {
   const url = new URL(request.url);
   if (!["GET", "HEAD"].includes(request.method)) return json({ detail: "Read only" }, 405);
   let response;
   if (url.pathname.startsWith("/api/")) {
-    response = await readCatalog(request, reader(env, url.origin));
+    response = await readCatalog(request, get ?? reader(env, url.origin));
   } else if (url.pathname === "/" || /^\/assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(url.pathname)) {
     response = await env.ASSETS.fetch(request);
   } else {

@@ -43,7 +43,7 @@ def count(value):
     return int(float(value)) if value and float(value).is_integer() else None
 
 
-def ledger(path):
+def ledger(path, audit=None):
     if (
         path.name
         not in (
@@ -59,7 +59,8 @@ def ledger(path):
     groups = defaultdict(list)
     skipped = 0
     with path.open(encoding="utf-8-sig") as f:
-        for r in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        for r in reader:
             task = (
                 (r.get("task") or r.get("area") or r.get("workload", ""))
                 .lower()
@@ -72,6 +73,10 @@ def ledger(path):
                 domain = "short" if "sharegpt" in task_label else "socratic"
             else:
                 skipped += 1
+                if audit is not None:
+                    audit.append(
+                        {"line": reader.line_num, "excluded": "unsupported task"}
+                    )
                 continue
             if (
                 r.get("workload") == "LLM correctness"
@@ -80,6 +85,13 @@ def ledger(path):
                 or r.get("status") == "not run"
             ):
                 skipped += 1
+                if audit is not None:
+                    audit.append(
+                        {
+                            "line": reader.line_num,
+                            "excluded": "synthetic, unmeasured or out of scope",
+                        }
+                    )
                 continue
             stamp = (
                 r.get("launch_utc")
@@ -92,6 +104,15 @@ def ledger(path):
             origin = r.get("trial") or r.get("source")
             if not origin:
                 raise ValueError("missing trial reference")
+            if audit is not None:
+                audit.append(
+                    {
+                        "line": reader.line_num,
+                        "id": identifier(
+                            f"{path.stem}:{origin}:{domain}:{stamp}:{r.get('model')}"
+                        ),
+                    }
+                )
             groups[(origin, domain, stamp, r.get("model"))].append(r)
     docs = []
     for (origin, domain, stamp, label), rows in groups.items():

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from bench.core.config import ROOT
 from bench.publish import catalog, contract
-from bench.publish.__main__ import collect, snapshot
+from bench.publish.__main__ import allocation, collect, snapshot
 from bench.publish.export import begin, export_run, finish
 from bench.publish.legacy import ledger
 from bench.publish.storage import Conflict, Directory
@@ -189,3 +189,106 @@ class PublicationTests(unittest.TestCase):
         self.publish(withdraw=self.doc["id"])
         with self.assertRaises(ValueError):
             catalog.seed(self.store, target, 10**7)
+
+    def test_terminal_attempts_and_interrupted_recovery(self):
+        self.write(
+            "run",
+            {
+                "state": "running",
+                "steps": [
+                    {"key": "rep2/asr", "state": "cancelled", "error": "private"}
+                ],
+            },
+        )
+        self.write(
+            "publication",
+            {
+                "id": self.doc["id"],
+                "machine": "cdac",
+                "state": "running",
+                "requested": ["asr"],
+            },
+        )
+        with patch.dict("os.environ", BENCH_OUTBOX=str(self.home / "ready")):
+            result = contract.read_export(finish(self.run, "cancelled"))
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["reason"], "cancelled")
+        self.assertEqual(
+            result["attempts"],
+            [
+                {
+                    "domain": "asr",
+                    "repeat": 2,
+                    "state": "cancelled",
+                    "wall_seconds": None,
+                }
+            ],
+        )
+        with self.assertRaises(ValueError):
+            finish(self.run, "done")
+        self.write("run", {})
+        (self.run / "trials.tsv").write_text(
+            "asr_nemo\t100\tstarted\t-\nasr_nemo\t105\tfinished\t1\nasr_hf\t106\tstarted\t-\n"
+        )
+        attempts = export_run(self.run)["attempts"]
+        self.assertEqual([a["state"] for a in attempts], ["failed", "interrupted"])
+        self.assertEqual(attempts[0]["wall_seconds"], 5)
+
+    def test_contract_and_production_guards(self):
+        demo = contract.read_json(
+            (ROOT / "contracts/examples/all-domains.json").read_bytes()
+        )
+        self.assertEqual(contract.summarize(contract.validate(demo))["cost"], 0.05)
+        with patch.object(self.store, "remote", True), self.assertRaises(ValueError):
+            self.publish(demo)
+        with self.assertRaises(ValueError):
+            contract.validate(
+                demo
+                | {
+                    "trials": [
+                        demo["trials"][0]
+                        | {"loads": [demo["trials"][0]["loads"][0] | {"completed": 11}]}
+                    ]
+                }
+            )
+        root = self.publish(self.doc)
+        with self.assertRaises(ValueError):
+            catalog.verify(self.store, root | {"unsupported": "field"})
+        data = {
+            "checked_at": time.time(),
+            "bucket": "test",
+            "limit_bytes": 8_000_000_000,
+            "other_reserved_bytes": 3_000_000_000,
+            "operations_fraction": 0,
+        }
+        path = self.home / "budget.json"
+        path.write_bytes(contract.encode(data))
+        self.assertEqual(allocation(self.home, "test"), 5_000_000_000)
+        for override in (
+            {"checked_at": 0},
+            {"operations_fraction": 0.85},
+            {"bucket": "other"},
+        ):
+            path.write_bytes(contract.encode(data | override))
+            with self.assertRaises(ValueError):
+                allocation(self.home, "test")
+
+    def test_conditional_publish_rebases_after_concurrent_writer(self):
+        other = self.doc | {"id": contract.identifier("concurrent")}
+        original = self.store.put
+        raced = False
+
+        def write(key, data, expected=None):
+            nonlocal raced
+            if key == catalog.ROOT and not raced:
+                raced = True
+                self.publish(other)
+            original(key, data, expected)
+
+        with (
+            patch.object(self.store, "put", write),
+            patch("bench.publish.catalog.time.sleep"),
+        ):
+            root = self.publish(self.doc)
+        self.assertEqual(root["count"], 2)
+        catalog.verify(self.store, root)
