@@ -23,7 +23,7 @@ The hosted snapshot remains an option before activation.
 The C-DAC pilot wrote 130 trial groups with 146 loads.
 It used 131,278 bytes and 243 Class A and 245 Class B publisher operations in the simulator, excluding retries and subsequent verification.
 Reimport created no new objects.
-The complete local release uses 137,094 bytes of detail data and 172,735 bytes of indexes and root data.
+The initial 327-record pilot uses 137,094 bytes of detail data and 172,735 bytes of indexes and root data.
 The compressed measurement index uses 36,843 of those bytes.
 At 511 objects, the 1 KiB planning margin per object brings the estimate to 833,093 bytes.
 
@@ -53,10 +53,30 @@ The plan includes work that still needs site and cloud validation.
    Verify the generation, switch the Worker to signed reads and build without the snapshot.
    Keep the same application and URLs.
 
-The local pilot contains 186 C-DAC records, 140 Intel records and one Adani record.
+The first local pilot contained 186 C-DAC records, 140 Intel records and one Adani record.
 These are historical trial groups and one run folder, with 429 measured loads in total.
-The active catalog occupies 309,829 bytes across 511 files, excluding UI assets and rollback history.
-The Intel run ledger still needs reconciliation.
+That catalog used 309,829 bytes across 511 files, excluding UI assets and rollback history.
+
+A second local import added 144 Intel and 74 Adani records from private archives.
+The expanded catalog holds **545 records and 672 measured loads**.
+Its active objects use 533,342 bytes.
+The Worker reads the root and two compressed measurement files to filter the full catalog.
+Both local copies passed verification and the original 327 records stayed unchanged.
+
+| Site | Records | Measured loads |
+| --- | ---: | ---: |
+| C-DAC | 186 | 226 |
+| Intel | 284 | 349 |
+| Adani | 75 | 97 |
+
+Seven measured Intel LLM rows overlap the Gemma table.
+The import used the more precise table values once and retained the ledger identities.
+It skipped the overnight trials already covered by the Intel serving ledger.
+It used L40S result files and checked the 34 ShareGPT sweep and 40 media measurements against their tables.
+The additional trials include partial results and records with missing dates or GPU counts.
+Historical throughput rankings cannot establish successful completion.
+Keep the private exports and source mapping with the publisher.
+Use the verified catalog for migration because the public ledgers alone cannot reproduce it.
 No GPU site, Cloudflare resource or billing setting was changed for this pilot.
 
 The publisher uses a local file lock, a gzip checksum in each filename and optional receipt return on reconnection.

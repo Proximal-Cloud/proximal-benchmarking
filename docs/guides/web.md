@@ -26,7 +26,9 @@ If you omit `BENCH_PORT`, use [port 8787](http://127.0.0.1:8787/#/results).
 The launcher prepares missing dependencies, builds the same React app, starts Wrangler and initializes an empty bucket.
 It copies the current verified local catalog when available.
 Otherwise it loads the three reviewed C-DAC and Intel ledgers, which contain 326 records.
-The private Adani folder brings the pilot on the publisher to 327.
+The original private Adani folder brought the pilot to 327.
+The [expanded local catalog](../reference/r2-dashboard.md#hosted-release-options) includes 218 additional historical entries from private archives.
+A fresh checkout needs a copy of that verified catalog or the private exports to show all 545 entries.
 Stop with Ctrl-C and use the same command to resume.
 Existing mock data takes precedence over the original import.
 
@@ -245,7 +247,9 @@ The Adani command requires the private folder on the publisher.
 Run it only if available.
 Together with the C-DAC tuning pilot, these inputs produced 327 historical entries with 429 measured loads.
 The C-DAC run ledger excluded 16 rows.
-Keep the Intel run ledger separate until overlapping sources and machine assignments are reconciled.
+Do not load the entire Intel run ledger on top of the expanded catalog.
+Several Gemma and media measurements are already present.
+Use the private source mapping to check any remaining candidates before import.
 An exact replay is safe.
 For a correction, isolate one pending revision, compare it with the saved original and use `publish --expected PREVIOUS_DIGEST`.
 
