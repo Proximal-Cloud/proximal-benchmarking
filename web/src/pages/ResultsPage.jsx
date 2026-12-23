@@ -1,6 +1,19 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useLoad, usd, pct, num, Loading, ErrorNote, runName, machine, dateTime } from "../ui.jsx";
+import {
+  useLoad,
+  usd,
+  pct,
+  num,
+  Loading,
+  ErrorNote,
+  runName,
+  machine,
+  dateTime,
+  duration,
+  Status,
+  Icon,
+} from "../ui.jsx";
 import { domains, total, unit, unitCost, selected } from "../cost.js";
 
 const metric = (x, suffix = " s", places = 2) => (x == null ? "–" : num(x, places) + suffix);
@@ -14,8 +27,6 @@ const load = (r) =>
         ? "Batch " + r.load
         : r.load + " " + r.axis;
 const rate = (r, d) => metric(r?.rate, " " + unit(d)[2], 2);
-const duration = (s) =>
-  s == null ? "Unavailable" : (s >= 60 ? Math.floor(s / 60) + " min " : "") + num(s % 60, 2) + " s";
 const columns = {
   asr: ["p95", "p99", "rate", "wer", "cer"],
   tts: ["first", "p95", "playback", "rate", "wer", "cer"],
@@ -86,7 +97,7 @@ function Trial({ trial: t, price, active, choose }) {
         )}
       </div>
       <div className="scroll" tabIndex={0}>
-        <table className="numeric">
+        <table className="numeric" aria-label="Measurements by load">
           <thead>
             <tr>
               <th>Load</th>
@@ -101,7 +112,10 @@ function Trial({ trial: t, price, active, choose }) {
           <tbody>
             {t.loads.map((r, i) => (
               <tr className={active && t.selected === i ? "picked" : ""} key={i}>
-                <td>{load(r)}</td>
+                <td>
+                  {load(r)}
+                  {active && t.selected === i && t.loads.length > 1 && <small>In overview</small>}
+                </td>
                 {cols.map(([name, fmt]) => (
                   <td key={name}>{fmt(r)}</td>
                 ))}
@@ -127,6 +141,7 @@ function Results({ run }) {
   const [picks, setPicks] = useState({});
   const price =
     edit === null ? run.price : edit.trim() !== "" && Number.isFinite(+edit) && +edit >= 0 ? +edit : null;
+  const invalid = edit !== null && price === null;
   const all = total(run.trials, price, run.status === "partial");
   const groups = Object.keys(domains)
     .map((d) => [d, run.trials.filter((t) => t.domain === d && t.loads.length)])
@@ -150,40 +165,53 @@ function Results({ run }) {
                 run.hardware.memory_gb +
                 " GB"}{" "}
             · {dateTime(run.started)}
-            {run.started?.includes("T") ? " IST" : ""} · {run.status}
-            {run.origin === "native" ? "" : " · " + run.origin}
+            {run.started?.includes("T") ? " IST" : ""}
+            {run.origin === "native" ? "" : run.origin === "demo" ? " · Demo" : " · Historical"}
+          </small>
+          <small className="record-state">
+            Status <Status value={run.status} />
           </small>
         </div>
-        <div className="facts" aria-live="polite">
-          <label>
-            $ per GPU-hour
-            <input
-              type="number"
-              min="0"
-              step="any"
-              placeholder="Not set"
-              value={edit ?? run.price ?? ""}
-              onChange={(e) => setEdit(e.target.value)}
-            />
-          </label>
-          {edit !== null && <button onClick={() => setEdit(null)}>Reset</button>}
-          <div>
-            GPU time<b>{duration(all.seconds)}</b>
+        <div className="pricing">
+          <div className="facts">
+            <div className="price-input">
+              <label htmlFor="gpu-price">$ per GPU-hour</label>
+              <input
+                id="gpu-price"
+                type="number"
+                step="any"
+                min="0"
+                aria-invalid={invalid}
+                aria-describedby="price-note"
+                placeholder="Not set"
+                value={edit ?? run.price ?? ""}
+                onChange={(e) => setEdit(e.target.value)}
+              />
+              <button disabled={edit === null} onClick={() => setEdit(null)}>
+                Reset
+              </button>
+            </div>
+            <div>
+              GPU time<b>{duration(all.seconds)}</b>
+            </div>
+            <div aria-live="polite">
+              {all.incomplete ? "Known subtotal" : edit === null ? "Total cost" : "Estimated cost"}
+              <b>{usd(all.cost, 4)}</b>
+            </div>
           </div>
-          <div>
-            {all.incomplete ? "Known subtotal" : "Total cost"}
-            <b>{usd(all.cost, 4)}</b>
-          </div>
+          <small id="price-note" role="status" className={invalid ? "invalid" : ""}>
+            {invalid
+              ? "Enter a price of zero or more."
+              : edit !== null
+                ? "This estimate applies to this view only."
+                : price === null
+                  ? "Enter a GPU price to estimate costs."
+                  : run.price_status === "placeholder"
+                    ? "The recorded price is a placeholder."
+                    : "Change the price to estimate costs for this view."}
+          </small>
         </div>
       </div>
-      {price === null && (
-        <p>
-          {edit === null
-            ? "No recorded price. Enter a GPU price to estimate costs."
-            : "Enter a nonnegative price."}
-        </p>
-      )}
-      {run.price_status === "placeholder" && <p>Recorded price is a placeholder.</p>}
       {all.incomplete && (
         <p className="notice">
           Incomplete measurement. Totals cover known GPU time only.
@@ -197,7 +225,7 @@ function Results({ run }) {
           <h2>Overview by domain</h2>
           <p>Latencies are p95 at the selected load. Run cost includes all measured loads and repeats.</p>
           <div className="sheet scroll" tabIndex={0}>
-            <table className="numeric">
+            <table className="numeric overview" aria-label="Overview by domain">
               <thead>
                 <tr>
                   {[
@@ -292,7 +320,7 @@ export default function ResultsPage({ id }) {
   return (
     <>
       <Link className="back" to={state?.back || "/results"}>
-        ← All runs
+        <Icon name="left" /> All runs
       </Link>
       {error ? <ErrorNote error={error} reload={reload} /> : data ? <Results run={data} /> : <Loading />}
     </>

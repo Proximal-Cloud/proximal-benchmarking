@@ -6,8 +6,8 @@ export default function MachinePage() {
       <p>
         Read from <a href={__REFERENCE__.spec}>config/spec.yaml</a>.
       </p>
-      <div className="sheet scroll" tabIndex={0}>
-        <table>
+      <div className="sheet">
+        <table className="machines" aria-label="Configured machines">
           <thead>
             <tr>
               {["Machine", "GPUs", "GPU type", "Memory per GPU", "Host", "$ per GPU-hour"].map((h) => (
@@ -22,11 +22,13 @@ export default function MachinePage() {
                   <strong>{m.name}</strong>
                   <small>{m.id}</small>
                 </td>
-                <td>{m.gpu_count ?? "Not set"}</td>
-                <td>{m.gpu_type || "Not set"}</td>
-                <td>{m.memory_gb ? m.memory_gb + " GB" : "Not set"}</td>
-                <td className="wrap">{m.host || "Not set"}</td>
-                <td>
+                <td data-label="GPUs">{m.gpu_count ?? "Not set"}</td>
+                <td data-label="GPU type">{m.gpu_type || "Not set"}</td>
+                <td data-label="Memory per GPU">{m.memory_gb ? m.memory_gb + " GB" : "Not set"}</td>
+                <td data-label="Host" className="wrap">
+                  {m.host || "Not set"}
+                </td>
+                <td data-label="$ per GPU-hour" className="amount">
                   <strong>{m.price == null ? "Not set" : usd(m.price)}</strong>
                   {m.placeholder && <small>Placeholder</small>}
                 </td>

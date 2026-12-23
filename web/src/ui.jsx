@@ -10,9 +10,42 @@ export const usd = (x, d = 2) =>
 export const num = (x, d = 2) =>
   x == null ? "–" : Number(x).toLocaleString("en-US", { maximumFractionDigits: d });
 export const pct = (x, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
-export const signedPct = (x) => (x == null ? "–" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
-export const minutes = (m) =>
-  m == null ? "–" : m < 60 ? `~${Math.round(m)} min` : `~${(m / 60).toFixed(1)} h`;
+export function duration(seconds) {
+  if (seconds == null) return "–";
+  const rounded = Math.round(seconds * 100) / 100;
+  return (rounded >= 60 ? Math.floor(rounded / 60) + " min " : "") + num(rounded % 60) + " s";
+}
+
+const icons = {
+  left: "M14 5l-7 7 7 7",
+  right: "M10 5l7 7-7 7",
+  refresh: "M20 10a8 8 0 1 0-1 6 M20 4v6h-6",
+};
+export function Icon({ name }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
+export function Status({ value }) {
+  return (
+    <span className={"badge " + value}>
+      {value === "unknown" ? "Not recorded" : value === "done" ? "Complete" : "Partial"}
+    </span>
+  );
+}
 
 // ---- data loading: { data, error, loading, reload }; refetches every `every` ms when set
 export function useLoad(url, { every = 0, enabled = true } = {}) {
@@ -35,7 +68,9 @@ export function useLoad(url, { every = 0, enabled = true } = {}) {
       const mine = new AbortController();
       ac = mine;
       busy = true;
-      if (clear) setState((s) => nextLoadState(s, { type: "url", url: key }));
+      setState((s) =>
+        clear ? nextLoadState(s, { type: "url", url: key }) : { ...s, loading: true, error: null },
+      );
       return runGuarded(gate.current, (u, opts) => api.get(u, opts), key, { signal: mine.signal }).then(
         (res) => {
           if (ac === mine) busy = false;
@@ -69,7 +104,11 @@ export function useLoad(url, { every = 0, enabled = true } = {}) {
 }
 
 export function Loading({ what = "Loading" }) {
-  return <p className="muted">{what}…</p>;
+  return (
+    <p role="status" className="muted">
+      {what}…
+    </p>
+  );
 }
 
 export const machine = (id) =>

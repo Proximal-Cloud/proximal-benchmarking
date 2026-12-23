@@ -15,10 +15,10 @@ function Detail({ redirect }) {
 }
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, search]);
   return (
     <>
       <a
@@ -34,6 +34,9 @@ export default function App() {
       <header>
         <nav aria-label="Benchmark dashboard">
           <div className="brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+              <path d="M2 12h5v10H2zm7-6h5v16H9zm7-4h5v20h-5z" />
+            </svg>
             <strong>Proximal</strong> benchmarking
           </div>
           <NavLink to="/data">Benchmark data</NavLink>

@@ -57,9 +57,16 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   document.querySelector("a.run").click();
   await waitFor("$0.0074");
   const price = document.querySelector("input");
-  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(price, "0.4");
-  price.dispatchEvent(new window.Event("input", { bubbles: true }));
+  function setPrice(value) {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(price, value);
+    price.dispatchEvent(new window.Event("input", { bubbles: true }));
+  }
+  setPrice("-0.2");
+  await waitFor("Enter a price of zero or more.");
+  assert.equal(price.getAttribute("aria-invalid"), "true");
+  setPrice("0.4");
   await waitFor("$0.0149");
+  assert.equal(price.getAttribute("aria-invalid"), "false");
   Array.from(document.querySelectorAll("button"))
     .find((b) => b.textContent === "Reset")
     .click();
@@ -69,5 +76,15 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   document.querySelector('a[href="#/data"]').click();
   await waitFor("Benchmark datasets and models");
   assert.deepEqual(calls, ["/api/v1/runs", "/api/v1/runs/" + id]);
+  let finish;
+  globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+  document.querySelector('a[href="#/results"]').click();
+  await waitFor("Loading runs");
+  finish(Response.json({ detail: "Catalog unavailable" }, { status: 503 }));
+  await waitFor("Catalog unavailable");
+  globalThis.fetch = async () => Response.json({ count: 0, offset: 0, rows: [] });
+  document.querySelector('[role="alert"] button').click();
+  await waitFor("No published runs");
+  assert(!document.querySelector('[role="alert"]'));
   window.close();
 });
