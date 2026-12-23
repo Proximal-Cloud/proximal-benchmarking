@@ -1,6 +1,9 @@
 """Socratic tutoring-session benchmark for the tutor LLMs in config/llm_targets.yaml.
 
-Why sessions and not random prompts: the spec assumes ~91% of the tutor LLM's
+Use --socraticbench PATH to replay recorded student and teacher histories
+instead of generating sessions. Each request ends just before a teacher reply.
+
+For generated sessions, the spec assumes ~91% of the tutor LLM's
 input (2M of 2.2M tokens/day) is served from prefix cache. That only happens if
 every student shares one long system prompt and each turn re-sends that
 student's growing history. Random prompts would show almost no cache hits and
@@ -42,11 +45,20 @@ from bench.evidence.journal import Journal, request, retryable
 from bench.evidence.records import digest, file_sha256, run_record, write_result
 from bench.workloads.llm.conversation import LESSON_VERSION, Session, TextFactory, calibration_sample
 from bench.workloads.llm.scoring import score
+from bench.workloads.llm.socraticbench import ReplaySession, load_dialogues, replay_sessions
 
 # ---------------------------------------------------------------- HTTP layer
 
 def root_url(base_url: str) -> str:
     return base_url.rstrip("/").removesuffix("/v1")
+
+
+def request_headers(target):
+    headers = {"Content-Type": "application/json"}
+    key_env = target.get("api_key_env")
+    if key_env and os.environ.get(key_env):
+        headers["Authorization"] = f"Bearer {os.environ[key_env]}"
+    return headers
 
 
 async def calibrate_tokens_per_word(http, target, headers, corpus_words=None) -> float:
@@ -175,8 +187,8 @@ def overlap(a0, a1, b0, b1):
     return max(0.0, min(a1, b1) - max(a0, b0))
 
 
-async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf,
-                    system_text, system_tokens, force_len, extra_body, gpu, seed, grace_s,
+async def run_level(target, prof, sessions, warmup_s, duration_s, think_s,
+                    force_len, extra_body, gpu, grace_s,
                     slo, journal, load_id, warmup_turns=2, retry_timeouts=False):
     """Run one load level and measure it in steady state.
 
@@ -186,15 +198,10 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
     1-token request. Without both, the window is dominated by first turns
     whose history was never cached, which inflates TTFT and cost at high load.
     """
-    headers = {"Content-Type": "application/json"}
-    key_env = target.get("api_key_env")
-    if key_env and os.environ.get(key_env):
-        headers["Authorization"] = f"Bearer {os.environ[key_env]}"
+    headers = request_headers(target)
     conn = aiohttp.TCPConnector(limit=0)
     async with aiohttp.ClientSession(connector=conn, read_bufsize=2 ** 20) as http:
-        rng = random.Random(seed)
-        sessions = [Session(f"c{concurrency}s{i}", prof, tf, system_text, system_tokens,
-                            random.Random(rng.random()), preseed=True) for i in range(concurrency)]
+        concurrency = len(sessions)
         records: list[dict] = []
         samples: list[dict] = []
         turns_done = [0] * concurrency
@@ -204,19 +211,15 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
         st = {"t_warm": None, "t_stop": None, "warm_turns_reached": False}
 
         # 1) prime: put each student's starting history into the prefix cache
-        async def prime(s: Session):
-            if s.history:
-                await one_turn(http, target, headers, [s.system, *s.history, {"role": "user", "content": "ok"}],
-                               1, False, extra_body)
-        if prof.get("keep_history", True):
-            await asyncio.gather(*[prime(s) for s in sessions])
+        await asyncio.gather(*(one_turn(http, target, headers, messages, 1, False, extra_body)
+                               for s in sessions if (messages := s.prime_messages())))
 
         def finish(rec, identity):
             rec.update(identity)
             records.append(rec)
             journal.write("finished", **request(rec))
 
-        async def worker(i: int, s: Session):
+        async def worker(i: int, s: Session | ReplaySession):
             attempt = 0
             retry_of = None
             while not stop.is_set():
@@ -225,6 +228,8 @@ async def run_level(target, prof, concurrency, warmup_s, duration_s, think_s, tf
                     msgs, compacted = s.next_messages()
                 identity = dict(session=s.sid, attempt=attempt,
                                 request_id=f"{load_id}/{s.sid}/{attempt}")
+                if isinstance(s, ReplaySession):
+                    identity.update(episode=s.episode, source_index=s.source_index, source_turn=s.turn)
                 if retry_of:
                     identity["retry_of"] = retry_of
                 start = time.time()
@@ -371,7 +376,8 @@ async def main_async(a):
                       "warmup_turns": a.warmup_turns, "grace_s": a.grace, "stop_on_slo": a.stop_on_slo,
                       "retry_timeouts": a.retry_timeouts})
     target = targets["models"][a.target]
-    prof = dict(targets["profiles"][a.profile])
+    prof = ({"turn_output_tokens": 256, "compaction": False} if a.socraticbench
+            else dict(targets["profiles"][a.profile]))
     for k in ("system_prompt_tokens", "turn_new_input_tokens", "turn_output_tokens", "compact_at_tokens"):
         v = getattr(a, k)
         if v is not None:
@@ -385,30 +391,46 @@ async def main_async(a):
     if a.compaction is not None:
         prof["compaction"] = a.compaction
     prof["compaction"] = bool(prof.get("compaction", True))
-    if not prof["compaction"]:
+    if not prof["compaction"] and not a.socraticbench:
         n = int(prof.get("turns_per_session") or prof.get("turns_per_student_day") or 1)
         longest = (prof["system_prompt_tokens"] + (n - 1) * (prof["turn_new_input_tokens"] + prof["turn_output_tokens"])
                    + prof["turn_new_input_tokens"] + prof["turn_output_tokens"])
         print(f"[compaction] off: history kept for {n} turns per session; the last turn needs ~{longest:,} tokens of context")
-    force_len = target.get("local", False) if a.force_len is None else a.force_len
+    force_len = (target.get("local", False) and not a.socraticbench) if a.force_len is None else a.force_len
     extra_body = json.loads(a.extra_body) if a.extra_body else {}
 
-    headers = {"Content-Type": "application/json"}
-    if target.get("api_key_env") and os.environ.get(target["api_key_env"]):
-        headers["Authorization"] = f"Bearer {os.environ[target['api_key_env']]}"
-    corpus = Path(a.corpus).read_text(encoding="utf-8").split() if a.corpus else None
-    async with aiohttp.ClientSession() as http:
-        tpw = await calibrate_tokens_per_word(http, target, headers, corpus)
-    print(f"[calibrate] {tpw:.3f} tokens per word")
-    tf = TextFactory(tpw, corpus)
-    system_text = tf.text(random.Random(12345), prof["system_prompt_tokens"], "SYSTEM-PROMPT-v2", "system")
+    if a.socraticbench:
+        dialogues = load_dialogues(a.socraticbench)
+        tpw = None
+        origin = "socraticbench"
+        source = ["socraticbench-v1", digest(dialogues)]
+        print(f"[replay] {len(dialogues)} SocraticBench dialogues, {sum(map(len, dialogues))} teacher turns")
 
+        def make_sessions(count, seed):
+            return replay_sessions(dialogues, count, seed)
+    else:
+        corpus = Path(a.corpus).read_text(encoding="utf-8").split() if a.corpus else None
+        async with aiohttp.ClientSession() as http:
+            tpw = await calibrate_tokens_per_word(http, target, request_headers(target), corpus)
+        print(f"[calibrate] {tpw:.3f} tokens per word")
+        tf = TextFactory(tpw, corpus)
+        system_text = tf.text(random.Random(12345), prof["system_prompt_tokens"], "SYSTEM-PROMPT-v2", "system")
+        origin = "corpus" if a.corpus else "generated"
+        source = [LESSON_VERSION, system_text]
+
+        def make_sessions(count, seed):
+            rng = random.Random(seed)
+            return [Session(f"c{count}s{i}", prof, tf, system_text, prof["system_prompt_tokens"],
+                            random.Random(rng.random())) for i in range(count)]
+
+    if a.socraticbench or a.corpus:
+        run["dataset_sha256"] = file_sha256(a.socraticbench or a.corpus)
+        source.append(run["dataset_sha256"])
     out = a.out or f"results/{a.profile}_{a.target}.json"
     run.update(devices=a.gpus, model_revision=os.getenv("GEMMA_REVISION") if a.target=="gemma31b-w4" else None,
                serving=json.loads(os.environ.get("BENCH_SERVING", "{}")),
-               input_origin=run["input_origin"] or ("corpus" if a.corpus else "generated"),
-               workload_sha256=digest([prof, a.seed, force_len, a.think_time, extra_body,
-                                       LESSON_VERSION, file_sha256(a.corpus) if a.corpus else None, system_text]),
+               input_origin=run["input_origin"] or origin,
+               workload_sha256=digest([prof, a.seed, force_len, a.think_time, extra_body, source]),
                seed=a.seed)
     journal = Journal(out, run)
     gpu = GpuSampler(a.gpus.split(",") if a.gpus else None).start()
@@ -417,13 +439,15 @@ async def main_async(a):
     try:
         for c in concurrencies:
             print(f"\n=== {a.profile}:{a.target}  concurrency={c}  warmup={a.warmup}s  window={a.duration}s ===")
-            lv = await run_level(target, prof, c, a.warmup, a.duration, a.think_time, tf, system_text,
-                                 prof["system_prompt_tokens"], force_len, extra_body, gpu, a.seed + c, a.grace,
+            lv = await run_level(target, prof, make_sessions(c, a.seed + c), a.warmup, a.duration, a.think_time,
+                                 force_len, extra_body, gpu, a.grace,
                                  slo=slo, warmup_turns=a.warmup_turns, journal=journal, retry_timeouts=a.retry_timeouts,
                                  load_id=f"{run['id']}/{len(levels)}")
             levels.append(lv)
             print(f"  warm-up {lv['warmup_s_used']:.0f}s ({'ok' if lv['warmup_turns_reached'] else 'CAPPED before every student finished its warm-up turns'}), "
                   f"{lv['turns_per_student_in_window']:.1f} measured turns per student")
+            if a.socraticbench:
+                print(f"  {lv['measurement']['unique_inputs']} distinct prompts in {len(lv['requests'])} attempts")
             if lv["turns_per_student_in_window"] < 2:
                 print("  WARNING: under 2 measured turns per student; raise --duration for a stable number.")
             print(f"  out tok/s {fmt(lv['output_tok_per_s'],0)} | turns/s {fmt(lv['turns_per_s'],3)} | "
@@ -444,6 +468,8 @@ async def main_async(a):
         "bench": "llm_sessions", "run": run, "seed": a.seed, "profile_name": a.profile, "target_name": a.target,
         "target": {k: v for k, v in target.items() if k != "api_key_env"},
         "profile": prof, "tokens_per_word": tpw, "force_output_length": force_len,
+        "dataset": origin if a.socraticbench or a.corpus else LESSON_VERSION,
+        "dataset_sha256": run.get("dataset_sha256"),
         "think_time_s": a.think_time, "levels": levels,
         "measurements": [lv["measurement"] for lv in levels],
     })
@@ -457,7 +483,7 @@ async def main_async(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--profile", default="socratic", help="session shape under profiles: in config/llm_targets.yaml")
+    ap.add_argument("--profile", help="session shape under profiles: in config/llm_targets.yaml")
     ap.add_argument("--target", required=True, help="model name under models: in config/llm_targets.yaml")
     ap.add_argument("--concurrency", default="1,2,4,8,16,32", help="comma list of simultaneous students")
     ap.add_argument("--duration", type=float, default=300, help="measured seconds per level")
@@ -469,7 +495,9 @@ def main():
     ap.add_argument("--gpus", default=None, help="GPU indices to sample, e.g. 0 or 1,2")
     ap.add_argument("--base-url", default=None, help="override the target's base_url")
     ap.add_argument("--gpu-count", type=int, default=None, help="override how many GPUs the deployment uses (for cost)")
-    ap.add_argument("--corpus", default=None, help="text file (e.g. textbook chapters) to sample RAG text from")
+    inputs = ap.add_mutually_exclusive_group()
+    inputs.add_argument("--corpus", type=Path, help="UTF-8 reference text for generated reading exercises")
+    inputs.add_argument("--socraticbench", type=Path, help="replay SocraticBench human-eval JSON (default reply cap 256)")
     ap.add_argument("--extra-body", default=None, help='JSON merged into each request, e.g. \'{"chat_template_kwargs":{"enable_thinking":false}}\'')
     ap.add_argument("--force-len", dest="force_len", action="store_true", default=None, help="force exact output length (vLLM only)")
     ap.add_argument("--no-force-len", dest="force_len", action="store_false")
@@ -480,7 +508,15 @@ def main():
     ap.add_argument("--out", default=None)
     for k in ("system_prompt_tokens", "turn_new_input_tokens", "turn_output_tokens", "compact_at_tokens"):
         ap.add_argument("--" + k.replace("_", "-"), dest=k, type=int, default=None, help="override profile value")
-    asyncio.run(main_async(ap.parse_args()))
+    args = ap.parse_args()
+    if args.socraticbench:
+        if any(value is not None for value in (args.profile, args.system_prompt_tokens, args.turn_new_input_tokens,
+                                               args.compact_at_tokens, args.compaction)):
+            ap.error("--socraticbench uses recorded inputs and cannot use profile, input length or compaction settings")
+        args.profile = "socraticbench"
+    else:
+        args.profile = args.profile or "socratic"
+    asyncio.run(main_async(args))
 
 
 if __name__ == "__main__":

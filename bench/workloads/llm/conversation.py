@@ -110,6 +110,11 @@ class Session:
                 self.history.append({"role": "assistant", "content": tf.text(rng, prof["turn_output_tokens"], f"{sid}-pre{i}a", "assistant")})
             self.hist_tokens = k * per_turn
 
+    def prime_messages(self):
+        if self.history:
+            return [self.system, *self.history, {"role": "user", "content": "ok"}]
+        return None
+
     def next_messages(self) -> tuple[list[dict], bool]:
         p = self.p
         self.turn += 1

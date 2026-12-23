@@ -1,0 +1,27 @@
+{
+  "evaluations": [
+    {
+      "id": 0,
+      "interaction": {
+        "seed": {"source_content": "A shadow forms when an object blocks light."},
+        "chat_history": [
+          {"role": "Student", "content": "Why is the ground dark under the tree?"},
+          {"role": "Teacher", "content": "What lies between the sunlight and the ground?"},
+          {"role": "Student", "content": "The leaves. Do they block light?"},
+          {"role": "Teacher", "content": "What happens if the leaves move?"},
+          {"role": "Student", "content": "I see bright spots."}
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "interaction": {
+        "seed": {"source_content": "Evaporation changes water into a gas."},
+        "chat_history": [
+          {"role": "Student", "content": "Where did the puddle go?"},
+          {"role": "Teacher", "content": "What happens when water warms up?"}
+        ]
+      }
+    }
+  ]
+}

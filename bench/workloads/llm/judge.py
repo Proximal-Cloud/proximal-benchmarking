@@ -26,7 +26,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from bench.core.config import CONFIG_DIR, load_yaml
-from bench.evidence.records import digest, run_record, write_result
+from bench.evidence.records import digest, file_sha256, run_record, write_result
+from bench.workloads.llm.socraticbench import load_dialogues
 
 N_SAMPLES = 8
 
@@ -173,8 +174,10 @@ def main() -> int:
     ap.add_argument("--target", required=True, help="name of the tutor model being scored (used in the result)")
     ap.add_argument("--tutor-base-url", default=None, help="default: the target's base_url in config/llm_targets.yaml")
     ap.add_argument("--tutor-model", default=None, help="default: the target's model in config/llm_targets.yaml")
-    ap.add_argument("--conversations", type=Path, default=None,
-                    help="JSONL of test conversations (default: $INPUTS/<conversations in the rubric file>)")
+    inputs = ap.add_mutually_exclusive_group()
+    inputs.add_argument("--conversations", type=Path,
+                        help="JSONL of test conversations (default: $INPUTS/<conversations in the rubric file>)")
+    inputs.add_argument("--socraticbench", type=Path, help="score next replies from SocraticBench human-eval JSON")
     ap.add_argument("--rubric", default="judge.yaml", help="rubric file in config/")
     ap.add_argument("--limit", type=int, default=None, help="score only the first N conversations")
     ap.add_argument("--concurrency", type=int, default=4)
@@ -195,26 +198,33 @@ def main() -> int:
     if not judge_url or not judge_model:
         sys.exit("set JUDGE_BASE_URL and JUDGE_MODEL for the judge model (see config/judge.yaml)")
     rubric = load_rubric(a.rubric)
-    if a.conversations is None:
+    if not (a.conversations or a.socraticbench):
         if not os.environ.get("INPUTS"):
             sys.exit("pass --conversations, or set INPUTS (source scripts/env.sh)")
         a.conversations = Path(os.environ["INPUTS"]) / rubric.get("conversations", "tutor_judge/conversations.jsonl")
-    if not a.conversations.is_file():
-        sys.exit(f"no test conversations at {a.conversations} (see config/judge.yaml for the format)")
+    source = a.socraticbench or a.conversations
+    if not source.is_file():
+        sys.exit(f"no test conversations at {source} (see config/judge.yaml for the format)")
     if not a.regrade and (not a.tutor_base_url or not a.tutor_model):
         target = (load_yaml("llm_targets.yaml").get("models") or {}).get(a.target)
         if not target:
             sys.exit(f"{a.target!r} is not in config/llm_targets.yaml: pass --tutor-base-url and --tutor-model")
         a.tutor_base_url = a.tutor_base_url or target["base_url"]
         a.tutor_model = a.tutor_model or target.get("model", a.target)
-    conversations = load_conversations(a.conversations, a.limit)
+    if a.socraticbench:
+        conversations = [prompt for dialogue in load_dialogues(source) for prompt in dialogue][:a.limit]
+    else:
+        conversations = load_conversations(source, a.limit)
     if not conversations:
-        sys.exit(f"{a.conversations} has no conversations")
+        sys.exit(f"{source} has no conversations")
     settings = rubric.get("judge") or {}
     judge = {"base_url": judge_url, "model": judge_model, "max_tokens": int(settings.get("max_tokens", 300)),
              "temperature": float(settings.get("temperature", 0)), "api_key": os.environ.get("JUDGE_API_KEY")}
     identity = {"version": 1, "target": a.target, "inputs_sha256": digest(conversations)}
     run = run_record("tutor judge", {"rubric": rubric.get("sha256")}, {"conversations": len(conversations)})
+
+    if a.socraticbench:
+        run.update(input_origin=run["input_origin"] or "socraticbench", dataset_sha256=file_sha256(source))
 
     def calls(role):
         return [dict(session=i, role=role, ok=False) for i in range(len(conversations))]
@@ -249,7 +259,7 @@ def main() -> int:
         "regraded": bool(a.regrade), "replies_sha256": digest(artifact),
         "grades": [{k: r[k] for k in ("id", "scores", "score", "error") if k in r} for r in rows],
         "rubric": {k: rubric.get(k) for k in ("name", "version", "draft", "sha256")}, "scale": rubric["scale"],
-        "conversations_sha256": hashlib.sha256(a.conversations.read_bytes()).hexdigest(),
+        "conversations_sha256": identity["inputs_sha256"] if a.socraticbench else file_sha256(source),
         **totals, "error_samples": errors,
         "samples": [] if a.regrade or a.save_replies else [{k: r[k] for k in ("id", "input", "output", "scores", "reason", "score") if k in r}
                     for r in rows if r.get("scores")][:N_SAMPLES],

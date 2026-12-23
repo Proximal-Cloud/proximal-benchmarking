@@ -9,8 +9,9 @@ def event(file, **fields):
     file.flush()
 
 
-FIELDS = ("session", "attempt", "retry_of", "t_start", "t_end", "ttft_s", "tpot_ms",
-          "prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens", "compacted", "max_chunk_gap_s")
+FIELDS = ("session", "episode", "source_index", "source_turn", "attempt", "retry_of", "t_start", "t_end",
+          "ttft_s", "tpot_ms", "prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens",
+          "compacted", "max_chunk_gap_s")
 
 
 def outcome(record):

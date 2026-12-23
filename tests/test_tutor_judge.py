@@ -103,6 +103,15 @@ class JudgeTests(unittest.TestCase):
                 self.assertEqual(result["score"], d["score"])
                 self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(result["samples"], [])
+                replay = Path(tmp) / "replay.json"
+                subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo",
+                                "--tutor-base-url", url, "--tutor-model", "tutor", "--socraticbench",
+                                str(ROOT / "tests/fixtures/llm/socraticbench.json"), "--limit", "2",
+                                "--out", str(replay)], env=env, check=True)
+                scored = json.loads(replay.read_text())
+                self.assertEqual(scored["run"]["input_origin"], "socraticbench")
+                self.assertEqual([g["id"] for g in scored["grades"]], ["0/1", "0/2"])
+                self.assertEqual(scored["scored"], 2)
                 env.pop("JUDGE_MODEL")
                 missing = subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo", "--tutor-base-url", url,
                                           "--tutor-model", "tutor", "--conversations", str(conv), "--out", str(out)],

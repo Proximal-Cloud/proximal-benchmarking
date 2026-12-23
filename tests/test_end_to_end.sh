@@ -13,6 +13,24 @@ bash scripts/smoke_llm.sh mock "$PORT"
 python3 -m bench.workloads.llm.sessions --target gemma31b-w4 --base-url http://localhost:$PORT/v1 \
   --concurrency 2,8 --duration 25 --warmup-turns 2 --grace 60 --turn-output-tokens 80 \
   --out "$OUT/socratic_gemma31b-w4.json"
+python3 -m bench.workloads.llm.sessions --target gemma31b-w4 --base-url http://localhost:$PORT/v1 \
+  --socraticbench tests/fixtures/llm/socraticbench.json --concurrency 1 --duration 3 --warmup-turns 1 \
+  --turn-output-tokens 8 --out "$OUT/replay.json"
+python3 - "$OUT/replay.json" <<'CHECK'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+data = json.loads(path.read_text())
+assert data["dataset"] == data["profile_name"] == data["run"]["input_origin"] == "socraticbench"
+assert data["tokens_per_word"] is None and not data["force_output_length"]
+assert len(data["dataset_sha256"]) == 64
+rows = data["levels"][0]["requests"]
+assert rows and all(r["outcome"] == "completed" and not r["compacted"] for r in rows)
+assert data["measurements"][0]["unique_inputs"] == 3 < len(rows)
+episodes = {r["episode"] for r in rows}
+manifest = json.loads((path.parent / "traces" / data["run"]["id"] / "manifest.json").read_text())
+assert manifest["steps"] == len(rows) and manifest["trajectories"] == len(episodes) > 1
+CHECK
 python3 -m bench.workloads.tts.run --mode vllm --base-url http://localhost:$PORT/v1 --concurrency 1,4 \
   --duration 10 --warmup 2 --max-tokens 100 --out "$OUT/tts_vllm.json"
 mkdir -p "$OUT/tok" && printf '[{"conversations":[]}]' > "$OUT/sharegpt.json"

@@ -19,6 +19,8 @@ def score(requests, concurrency, seconds, policy, *, available, warm):
                   error_fraction=(issued-completed) / issued < policy["llm_max_error_fraction_exclusive"] if issued else None)
     row = measurement(f"concurrency {concurrency}", issued, completed, seconds, checks=checks,
                       stop_reason="endpoint_failed" if available is False else "duration_elapsed")
+    if requests and all("source_index" in r and "source_turn" in r for r in requests):
+        row["unique_inputs"] = len({(r["source_index"], r["source_turn"]) for r in requests})
     row.update(joint_passed=joint, joint_passes_per_min=60*joint/seconds if seconds else None)
     groups = defaultdict(list)
     for turn in requests:

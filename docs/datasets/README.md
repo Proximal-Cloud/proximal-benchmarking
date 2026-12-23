@@ -24,6 +24,7 @@ The [Bodhan OCR and ASR datasets](bodhan.md) require a Hugging Face account with
 | --- | --- | --- |
 | [ShareGPT V3](https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered) | `ShareGPT_V3_unfiltered_cleaned_split.json` | Measure throughput and latency for independent chat requests. |
 | [Socratic tutoring sessions](../../bench/workloads/llm/sessions.py) | Simulated students share a system prompt and keep separate conversation histories. | Measure response time and cache use as conversations grow. |
+| [SocraticBench replay](../workloads/llm.md#replay-socraticbench-conversations) | 130 recorded conversations with 1,905 teacher replies. | **Optional** compare next replies with the same history and measure latency. |
 | [Random prompts](../../bench/workloads/llm/standard.py) | 1,024 input tokens and 128 output tokens by default | **Optional** fixed-length load test. |
 
 ## OCR

@@ -264,7 +264,7 @@ def conversations(workload, rows):
     if workload in {"llm_sessions", "tutor_judge"}:
         sessions = defaultdict(list)
         for row in rows:
-            sessions[row["session"]].append(row)
+            sessions[row["session"], row.get("episode")].append(row)
         yield from sessions.values()
     else:
         for row in rows:
