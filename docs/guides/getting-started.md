@@ -1,0 +1,278 @@
+# Run a GPU benchmark
+
+After cloning the repository, run the commands from its root.
+For a test without a GPU, use the [CPU demo](methods.md#run-a-cpu-demo).
+
+## What you need
+
+- **Linux with NVIDIA GPUs** and a recent driver (tested: 3× A100 40GB PCIe, driver 595, CUDA 13.2, Ubuntu 24.04).
+  Intel XPU works too (for example B70 32GB).
+  That machine has `xpu-smi`, not `nvidia-smi`.
+  The prep script installs the XPU vLLM wheel and does not install NVIDIA packages.
+  - Gemma 4 31B (4-bit) needs one GPU with **40 GB or more**.
+    A 32 GB B70 has about 3 GiB left for KV cache, and a 40K context needs about 7 GiB.
+    On that machine the serve script uses two B70s (tensor parallel).
+  - ASR, TTS and OCR need about 10 GB each and run on another GPU, or on the same GPU afterwards on a 1-GPU machine.
+- **About 150 GB of free disk** for Python environments, model weights and test inputs.
+- **Internet access** from the machine (Hugging Face, PyPI). No sudo and no Docker needed.
+- **A Hugging Face account** that has accepted the terms of the models you'll download.
+  At minimum, open the pages of `google/gemma-4-31B-it-qat-w4a16-ct` and of each `bodhan-ai/...` model
+  (Indic-Transcribe-core, Indic-Speak, IndicOCR; Indic Open Model License) and accept their terms.
+- **tmux**, so a 3-hour run survives a dropped SSH connection.
+
+---
+
+## Step by step
+
+All commands run on the benchmark machine unless a step says otherwise.
+
+### 1. Get the code
+
+```bash
+git clone https://github.com/Proximal-Cloud/proximal-benchmarking.git
+cd proximal-benchmarking
+```
+
+### 2. Choose where the big files go
+
+Everything large goes under `DATA_ROOT` (default `/data`). If you can't write to `/data`,
+pick a folder with ~150 GB free and export it **before** sourcing the environment.
+Do this in every new shell:
+
+```bash
+export DATA_ROOT=/data            # or e.g. $HOME/bench-data
+source scripts/env.sh
+```
+
+### 3. Add your machine's price
+
+Open `config/spec.yaml` and add your machine under `machines:` with its cost per
+GPU-hour (what you pay, or your internal cost):
+
+```yaml
+machines:
+  cdac:
+    label: C-DAC Airawat (cn14, A100 40GB PCIe)
+    usd_per_gpu_hour: 0.20
+    hosts: ["cn14*"]
+  mybox:                          # the name you'll pass as MACHINE=mybox
+    label: My lab box (2x L40S)
+    usd_per_gpu_hour: 0.65
+    hosts: []                     # optional: hostname patterns that mean this machine
+```
+
+You can still change the price later without re-running anything (see "Reprice a report").
+
+### 4. Install the Python environments (~15 min)
+
+```bash
+scripts/00_prep_machine.sh
+```
+
+This checks the GPUs and disk, installs `uv`, then builds two environments:
+`$VENVS/vllm` (vLLM 0.23 on NVIDIA, vLLM 0.34 XPU on Intel, ~10 GB) and `$VENVS/bench` (the benchmark clients).
+On Intel, do not install the PyPI `vllm` package.
+That wheel is CUDA-only and pulls `nvidia-*` packages.
+
+### 5. Log in to Hugging Face (once per machine)
+
+Use the team's **Proximal** Hugging Face account (the one that accepted the Gemma and Bodhan
+terms), not a personal account. Create a **read** token for it at
+<https://huggingface.co/settings/tokens>, then:
+
+```bash
+$VENVS/bench/bin/python -c "from huggingface_hub import login; login()"
+```
+
+Paste the token when asked. It's stored under `$HF_HOME` on the machine, not in this repo.
+Never paste the token into chat, a ticket or a commit.
+Don't use `pip install` on the system Python: Ubuntu blocks it ("externally managed"),
+and everything needed is already in the environments from step 4.
+
+### 6. Download the models and the public benchmark data (~35 GB)
+
+```bash
+scripts/01_download_models.sh
+```
+
+This downloads Gemma 4 31B, the three Bodhan models and ShareGPT (the public chat
+dataset used for the public LLM benchmark). Anything already on the machine is skipped,
+so it's safe to re-run if the connection drops.
+
+### 7. Set up the ASR / TTS / OCR models
+
+```bash
+scripts/02_setup_bodhan_envs.sh
+```
+
+This adds three small packages to the vLLM environment, and the Bodhan models run from there.
+If a Bodhan model later fails because of a package clash with vLLM, re-run with
+`SEPARATE_ENVS=1` to give each model its own environment.
+
+### 8. Build the test inputs (ASR recordings, OCR pages)
+
+```bash
+$VENVS/tts/bin/python -m bench.datasets.public --out "$INPUTS" --cache "$TF_HOME/dataset-cache"
+```
+
+This downloads and trims public datasets: children's and adult read speech in Hindi, Marathi
+and Kannada for ASR, and handwritten answers, textbook pages and scanned book pages for OCR.
+The summary at the end says how many clips and pages it made. If a source fails, run it
+again with `--inspect` to see that dataset's columns, or `--only <name>` to retry just that source.
+
+> **Licences:** some of these datasets are non-commercial or research-only. Use them for
+> internal benchmarking only; don't redistribute them or train on them. `$INPUTS/SOURCES.md` lists each one.
+
+If you skip this step, the run still works: ASR uses audio generated by the TTS
+benchmark and OCR uses placeholder pages. Both make the numbers less realistic.
+
+### 9. Check each model starts (~10 min)
+
+```bash
+scripts/serve_llm.sh gemma31b-w4                   # starts Gemma on GPU 0, waits until ready
+scripts/smoke_llm.sh gemma31b-w4 8001              # asks one tutoring question; check the reply
+scripts/serve_llm.sh stop gemma31b-w4
+scripts/smoke_bodhan.sh                            # one TTS sentence, transcribes it back, OCRs one page
+```
+
+If Gemma doesn't start, the reason is in `$TF_HOME/logs/tf-gemma31b-w4.log`
+(see Troubleshooting).
+
+### 10. Quick dry run (~30 min)
+
+Short load levels, to catch problems before the full run:
+
+```bash
+QUICK=1 MACHINE=mybox scripts/run_all.sh
+```
+
+It should end with a line starting `Report:`. Open that file to check every section has numbers.
+
+### 11. Full run (~2.5–3 hours)
+
+```bash
+tmux new -s bench
+cd proximal-benchmarking && export DATA_ROOT=/data && source scripts/env.sh
+scripts/serve_llm.sh stop all
+mkdir -p results && MACHINE=mybox scripts/run_all.sh 2>&1 | tee results/run_all_$(date +%Y%m%d-%H%M).log
+```
+
+Press **Ctrl-b, then d** to leave it running; you can log out. To check on it later:
+`tmux attach -t bench`.
+
+The run goes in this order, and each benchmark's log goes in the run's folder as it finishes:
+
+| Order | Benchmark | Load levels | Time |
+| --- | --- | --- | --- |
+| 1 | Gemma 4 31B, Socratic tutoring sessions (our spec) | 2, 4, 8, 16 students | ~45 min |
+| 2 | Gemma 4 31B, public benchmark (ShareGPT via `vllm bench serve`) | 2, 4, 8, 16 requests at once | ~20 min |
+| 3 | TTS, one stream end to end | 1 stream | ~10 min |
+| 4 | ASR | batch 1 | ~5 min |
+| 5 | OCR | 1, 2, 4, 8 model copies | ~40 min |
+| 6 | TTS, batched on vLLM | 1–64 streams | ~20 min |
+| 7 | Cost report | | seconds |
+
+A failed benchmark leaves the other workloads available for reporting.
+Check its recorded outcomes and the runner log.
+The sweep writes trial starts, finishes, and exit codes to `trials.tsv`, including ASR fallback attempts.
+
+### 12. Get the report
+
+When the run prints `Report: …/results/report_<machine>-<date-time>.html`, copy it to
+your laptop. Run this on the laptop:
+
+```bash
+scp '<user>@<server>:<path to proximal-benchmarking>/results/report_<machine>-*.html' .
+```
+
+Open it in a browser. All raw results and logs are in `results/<machine>-<date-time>/`.
+
+---
+
+## Comparing benchmark runs
+
+Use the [comparison guide](comparisons.md) for matched trials, context capacity and retrieval.
+
+<a id="full-context-capacity-and-retrieval"></a>
+<a id="matched-repetitions"></a>
+
+- [Measure full-context capacity and retrieval](comparisons.md#full-context-capacity-and-retrieval)
+- [Compare matched repetitions](comparisons.md#matched-repetitions)
+
+## Web app
+
+Use the [web app guide](web.md) to start the app, set up accounts, run a plan and configure alerts.
+
+<a id="tutor-quality-the-judge-model"></a>
+<a id="nightly-run-with-alerts"></a>
+
+- [Set up the tutor judge](web.md#tutor-quality-the-judge-model)
+- [Schedule a nightly run with alerts](web.md#nightly-run-with-alerts)
+
+## Reading the report
+
+- **Top bar:** which machine and $/GPU-hour the numbers use. Pick another machine or type
+  any price, and every $ figure, ratio and the chart update. **Reset** goes back.
+- **Headline cards:** cost per student-day and per student-month at 100% GPU utilization
+  ("pure compute") and at the planning utilization (30%), against the $2 target.
+- **LLM: Socratic sessions vs public benchmark:** the same model on our long-context tutoring
+  workload and on short ShareGPT requests, as $ per 1M output tokens and as a multiple of
+  the hosted API price for the same tokens.
+- **Unit costs (raw):** GPU-seconds per unit for every line. Multiply by your own $/GPU-second
+  to price them yourself.
+- **Cost by utilization:** the same costs at 10–100% utilization (share of the day the GPU does useful work).
+- **Operating points:** the load each cost is based on (the highest load that met the latency
+  targets), with each target and the measured value.
+- **Details:** every load level of every benchmark.
+
+## Reprice or rebuild a report without re-running
+
+```bash
+source scripts/env.sh
+$VENVS/vllm/bin/python -m bench.reporting.cost --results results/<machine>-<date-time>                 # after editing config
+$VENVS/vllm/bin/python -m bench.reporting.cost --results results/<machine>-<date-time> --machine mybox
+$VENVS/vllm/bin/python -m bench.reporting.cost --results results/<machine>-<date-time> --usd-per-gpu-hour 0.35
+```
+
+This rewrites `report.html`, `report.md` and `report.json` inside that run's folder.
+Use it after changing the student-day volumes, latency targets, utilization or prices in
+`config/spec.yaml`.
+
+## Run options
+
+Set these in front of `scripts/run_all.sh`:
+
+| Variable | Effect |
+| --- | --- |
+| `MACHINE=<name>` | machine from `spec.yaml` (sets the price; saved with the results) |
+| `QUICK=1` | short load levels (~30 min) |
+| `MODELS="a b"` | LLMs to run (default: all in `config/llm_targets.yaml`) |
+| `SKIP_LLM=1`, `SKIP_SOCRATIC=1`, `SKIP_PUBLIC=1` | skip all LLM benchmarks, or one of the two |
+| `KEEP_LLM=1` | do not stop or restart an LLM that is already serving |
+| `PREFIX_CACHE=0` (for `scripts/serve_llm.sh`) | serve with prefix caching off, for the cache-off baseline |
+| `MAX_MODEL_LEN=N` (for `scripts/serve_llm.sh`) | tutor LLM context length (default 40960); raise it for sessions without compaction |
+| `SKIP_BODHAN=1`, `SKIP_TTS_VLLM=1` | skip ASR/one-stream TTS/OCR, or the batched TTS |
+| `LLM_GPU=0`, `BODHAN_GPU=2` | which GPUs to use (defaults: first GPU for the LLM, last for the rest) |
+
+## Workload guides
+
+Use the [model and dataset list](../datasets/README.md) to check the inputs for each test.
+See [LLM serving](../workloads/llm.md), [ASR](../workloads/asr.md), [TTS](../workloads/tts.md) and [OCR](../workloads/ocr.md) for individual runs.
+For the four-card Intel host, see the [B70 profiles](../hardware/intel-b70/README.md).
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `error: externally-managed-environment` from pip | Don't install into the system Python. Use the environments: `$VENVS/vllm/bin/python`, `$VENVS/bench/bin/python`. |
+| Hugging Face 401 / "gated repo" | Accept the model's terms on its Hugging Face page, then log in (step 5). |
+| **On NVIDIA machines only**: Gemma fails to load with a `head_dim` error | transformers is too new. `VIRTUAL_ENV=$VENVS/vllm uv pip install transformers==5.12.1`. **Do not do this on Intel**. |
+| `xpu-smi` rejects `--query-gpu`, or the vLLM install pulls `nvidia-*` | Re-run `scripts/00_prep_machine.sh`. Intel uses `xpu-smi discovery` and the XPU wheel. |
+| vLLM fails with "Could not find nvcc" | NVIDIA only. Already handled by `VLLM_USE_FLASHINFER_SAMPLER=0` in `scripts/env.sh`; make sure you sourced it. |
+| A script exits silently | Source `scripts/env.sh` first, and check `DATA_ROOT` points to a folder you can write to. |
+| Downloads keep stalling | Re-run the same script: downloads resume and finished files are skipped. |
+| `Cannot find any model weights` | The cache has the tokenizer but not the weights. Re-run `scripts/01_download_models.sh`. Gemma 4 31B (4-bit) needs `model.safetensors`, about 23 GB. Do not delete the cache first: a partial file is resumed. |
+| `cannot find -lze_loader` | Triton needs the Level Zero loader to compile XPU kernels. `scripts/env.sh` adds a link when only `libze_loader.so.1` is installed. If the message says the library is missing, install it: `sudo apt-get install -y libze1 libze-dev`. |
+| `No such file or directory: 'ocloc'` | Triton needs the Intel offline compiler. Install the package that matches the compute runtime already on the machine: `sudo apt-get install -y intel-ocloc`. |
+| KV cache needed is larger than available memory | A 32 GB B70 cannot hold Gemma 4 31B (4-bit) and a 40K context on one GPU. Pull the latest scripts and re-run; they use GPUs 0 and 1. `TP=1 MAXLEN=3456` is only a smoke test and cannot run the 12K system prompt. |
+| Any benchmark failed | Its log is in `results/<machine>-<date-time>/<benchmark>.log`; vLLM server logs are in `$TF_HOME/logs/`. |

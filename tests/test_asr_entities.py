@@ -2,9 +2,9 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from asr_entities import matches, score
-from voicearena_score import matched
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.workloads.asr.entities import matches, score
+from bench.workloads.asr.voicearena_score import matched
 
 
 def label(text, start=0):

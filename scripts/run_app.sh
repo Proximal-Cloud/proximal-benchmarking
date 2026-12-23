@@ -28,7 +28,7 @@ if [ ! -x "$APP_ENV/bin/python" ]; then
   echo "== creating the app environment in $APP_ENV"
   if command -v uv >/dev/null; then uv venv -q --python 3.12 "$APP_ENV"; else python3 -m venv "$APP_ENV"; fi
 fi
-if ! "$APP_ENV/bin/python" -c "import fastapi, uvicorn, yaml, aiohttp" 2>/dev/null; then
+if ! "$APP_ENV/bin/python" -c "import fastapi, uvicorn, yaml, aiohttp, atif.v2, pydantic" 2>/dev/null; then
   if command -v uv >/dev/null; then VIRTUAL_ENV="$APP_ENV" uv pip install -q -r requirements-app.txt
   else "$APP_ENV/bin/python" -m pip install -q -r requirements-app.txt; fi
 fi

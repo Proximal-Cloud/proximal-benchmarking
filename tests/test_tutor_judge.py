@@ -11,8 +11,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bench"))
-import tutor_judge  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from bench.workloads.llm import judge as tutor_judge
 
 RUBRIC = {"scale": {"min": 1, "max": 5}, "criteria": [{"key": "correct", "description": "x"}, {"key": "guides", "description": "y"}]}
 
@@ -28,7 +28,7 @@ class Stub(BaseHTTPRequestHandler):
             text = "I cannot grade this." if bad else "Here you go: " + json.dumps({"scores": dict.fromkeys(keys, 4), "reason": "fine"})
         else:
             text = f"What do you already know? ({body['messages'][-1]['content']})"
-        out = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+        out = json.dumps({"usage": {"cost_usd": .01}, "choices": [{"message": {"content": text}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out)))
@@ -73,7 +73,7 @@ class JudgeTests(unittest.TestCase):
                                         for i in ("c001", "c002", "c003")))
                 out = Path(tmp) / "tutor_judge_demo.json"
                 env = {**os.environ, "JUDGE_BASE_URL": url, "JUDGE_MODEL": "judge"}
-                done = subprocess.run([sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo", "--tutor-base-url", url,
+                done = subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo", "--tutor-base-url", url,
                                        "--tutor-model", "tutor", "--conversations", str(conv), "--out", str(out)],
                                       env=env, capture_output=True, text=True, timeout=120)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -82,8 +82,38 @@ class JudgeTests(unittest.TestCase):
                 self.assertAlmostEqual(d["score"], 0.75)
                 self.assertEqual(len(d["samples"]), 2)
                 self.assertTrue(d["rubric"]["draft"])
+                saved = Path(tmp) / "replies.json"
+                args = [sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo",
+                        "--conversations", str(conv)]
+                subprocess.run(args + ["--tutor-base-url", url, "--tutor-model", "tutor",
+                               "--save-replies", str(saved), "--out", str(Path(tmp)/"first.json")],
+                               env=env, check=True)
+                again = Path(tmp)/"again.json"
+                subprocess.run(args + ["--regrade", str(saved), "--out", str(again)],
+                               env=env, check=True)
+                result = json.loads(again.read_text())
+                for record, expected in ((d, 6), (result, 3)):
+                    folder = Path(tmp) / "traces" / record["run"]["id"]
+                    self.assertEqual(json.loads((folder / "manifest.json").read_text())["steps"], expected)
+                    self.assertNotIn("What do you already know", (folder / "events.atif-e.jsonl").read_text())
+                costs = Path(tmp) / "traces" / result["run"]["id"] / "trajectories.atif.jsonl"
+                steps = [json.loads(line) for line in costs.read_text().splitlines()]
+                self.assertAlmostEqual(sum(r["step"]["metrics"]["cost_usd"] for r in steps if r["type"] == "step"), .03)
+                self.assertTrue(result["regraded"])
+                self.assertEqual(result["score"], d["score"])
+                self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(result["samples"], [])
+                replay = Path(tmp) / "replay.json"
+                subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo",
+                                "--tutor-base-url", url, "--tutor-model", "tutor", "--socraticbench",
+                                str(ROOT / "tests/fixtures/llm/socraticbench.json"), "--limit", "2",
+                                "--out", str(replay)], env=env, check=True)
+                scored = json.loads(replay.read_text())
+                self.assertEqual(scored["run"]["input_origin"], "socraticbench")
+                self.assertEqual([g["id"] for g in scored["grades"]], ["0/1", "0/2"])
+                self.assertEqual(scored["scored"], 2)
                 env.pop("JUDGE_MODEL")
-                missing = subprocess.run([sys.executable, str(ROOT / "bench" / "tutor_judge.py"), "--target", "demo", "--tutor-base-url", url,
+                missing = subprocess.run([sys.executable, "-m", "bench.workloads.llm.judge", "--target", "demo", "--tutor-base-url", url,
                                           "--tutor-model", "tutor", "--conversations", str(conv), "--out", str(out)],
                                          env=env, capture_output=True, text=True, timeout=60)
                 self.assertNotEqual(missing.returncode, 0)

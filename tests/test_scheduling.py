@@ -25,7 +25,8 @@ for key in ("TF_HOME", "HF_HOME", "VENVS", "INPUTS", "BENCH_DB", "BENCH_ALERT_WE
     os.environ.pop(key, None)
 os.chdir(ROOT)
 
-from app import config, db, jobs, machine, plan as planmod, plan_run  # noqa: E402
+from app import config, db, jobs, machine, plan_run  # noqa: E402
+from app import plan as planmod  # noqa: E402
 
 assert Path(tempfile.gettempdir()).resolve() in config.DB_PATH.resolve().parents, f"refusing to test against {config.DB_PATH}"
 _real_popen = subprocess.Popen
@@ -234,17 +235,36 @@ class OwnServers(unittest.TestCase):
         self.assertEqual(r.owned, [])
         cmd, env = self.command("serve_llm.sh gemma31b-w4")
         self.assertEqual(env["GPU_IDS"], "0")
-        cmd, _ = self.command("bench/llm_sessions.py")
+        cmd, _ = self.command("bench.workloads.llm.sessions")
         self.assertEqual(cmd[cmd.index("--gpus"):cmd.index("--gpus") + 4], ["--gpus", "0", "--gpu-count", "1"])
-        _, env = self.command("bench/asr_bench.py")
+        _, env = self.command("bench.workloads.asr.offline")
         self.assertEqual((env["CUDA_VISIBLE_DEVICES"], env["ZE_AFFINITY_MASK"]), ("1", None))
+
+    def test_exporter_preflight_fails_before_server_start(self):
+        runner = self.runner(cells={"socratic": ["gemma31b-w4"]})
+        runner.must = mock.Mock(side_effect=RuntimeError("missing SDK"))
+        self.assertEqual(self.execute(runner), "failed")
+        runner.must.assert_called_once_with([runner.py, "-m", "bench.evidence.preflight"])
+        self.assertFalse(self.commands)
+
+    def test_asr_fallback_only_before_native_result(self):
+        runner = self.runner(cells={"asr": ["indic-transcribe"]}, gpus={"speech": "1"})
+        runner.run = mock.Mock(return_value=1)
+        runner.must = mock.Mock()
+        runner.asr(runner.out)
+        self.assertIn("hf", runner.must.call_args.args[0])
+        runner.must.reset_mock()
+        (runner.out / "asr.json").write_text('{"backend":"nemo"}')
+        with self.assertRaisesRegex(RuntimeError, "Preserved"):
+            runner.asr(runner.out)
+        runner.must.assert_not_called()
 
     def test_an_asr_run_stops_no_server_at_all(self):
         self.execute(self.runner(cells={"asr": ["indic-transcribe"]}, gpus={"speech": "1"}))
         self.assertEqual(self.stops, [])
 
     def test_a_cancelled_run_stops_only_the_servers_it_started(self):
-        r = self.runner(cancel_at="bench/llm_sessions.py", cells={"socratic": ["gemma31b-w4"], "tts": ["indic-speak"]})
+        r = self.runner(cancel_at="bench.workloads.llm.sessions", cells={"socratic": ["gemma31b-w4"], "tts": ["indic-speak"]})
         self.assertEqual(self.execute(r), "cancelled")
         self.assertEqual(self.stops, ["gemma31b-w4"])                     # Indic-Speak was never started here
         r = self.runner(cancel_at="--mode vllm", cells={"socratic": ["gemma31b-w4"], "tts": ["indic-speak"]})
@@ -279,10 +299,10 @@ class OwnServers(unittest.TestCase):
         self.execute(r)
         _, env = self.command("serve_llm.sh gemma31b-w4")
         self.assertEqual(env["GPU_IDS"], "0,1")
-        for script in ("bench/llm_sessions.py", "bench/standard_bench.py"):     # both charge for the two cards
+        for script in ("bench.workloads.llm.sessions", "bench.workloads.llm.standard"):     # both charge for the two cards
             cmd, _ = self.command(script)
             self.assertEqual(cmd[cmd.index("--gpus"):cmd.index("--gpus") + 4], ["--gpus", "0,1", "--gpu-count", "2"], script)
-        _, env = self.command("bench/ocr_bench.py")
+        _, env = self.command("bench.workloads.ocr.run")
         self.assertEqual((env["ZE_AFFINITY_MASK"], env["CUDA_VISIBLE_DEVICES"]), ("2", None))
         self.assertEqual(r.setup["gpu_ids"]["llm"], "0,1")
 

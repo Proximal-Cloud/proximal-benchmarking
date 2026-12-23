@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from tts_compare import compare
-from tts_workload import playback, workload
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.workloads.tts.compare import compare
+from bench.workloads.tts.inputs import playback, workload
 
 
 class WorkloadTest(unittest.TestCase):
@@ -66,7 +66,7 @@ class ArrivalTest(unittest.IsolatedAsyncioTestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from tts_waveform import measure_level
+        from bench.workloads.tts.waveform import measure_level
 
         calls = 0
 
@@ -89,7 +89,7 @@ class ArrivalTest(unittest.IsolatedAsyncioTestCase):
 
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("tts_waveform.request", respond),
+            patch("bench.workloads.tts.waveform.request", respond),
         ):
             args = SimpleNamespace(
                 out=Path(tmp),
@@ -122,7 +122,7 @@ class ArrivalTest(unittest.IsolatedAsyncioTestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from tts_waveform import measure_level
+        from bench.workloads.tts.waveform import measure_level
 
         valid = {
             "audible_start_s": 0.5,
@@ -142,7 +142,7 @@ class ArrivalTest(unittest.IsolatedAsyncioTestCase):
         ]
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch("tts_waveform.request", side_effect=responses),
+            patch("bench.workloads.tts.waveform.request", side_effect=responses),
         ):
             args = SimpleNamespace(
                 out=Path(tmp),
@@ -164,7 +164,7 @@ class ScheduleTest(unittest.TestCase):
     def test_poisson_schedule_is_repeatable_and_nonuniform(self):
         from itertools import pairwise
 
-        from tts_waveform import arrival_offsets
+        from bench.workloads.tts.waveform import arrival_offsets
 
         offsets = arrival_offsets(10, 2, "poisson", 42)
         self.assertEqual(offsets, arrival_offsets(10, 2, "poisson", 42))
@@ -175,7 +175,7 @@ class ScheduleTest(unittest.TestCase):
 
 class CoverageTest(unittest.TestCase):
     def test_restarts_count_one_prompt_and_preserve_unissued_rows(self):
-        from tts_coverage import audit
+        from bench.workloads.tts.coverage import audit
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

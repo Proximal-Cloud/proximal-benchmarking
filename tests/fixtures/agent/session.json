@@ -1,0 +1,8 @@
+{
+  "session_id": "synthetic-01",
+  "calls": [
+    {"id":"a","timestamp":"2026-01-01T00:00:00Z","model":"tutor","role":"main","outcome":"timed_out","input_tokens":100,"output_tokens":0,"cache_read_tokens":60,"reasoning_tokens":0,"cost_usd":0.001,"cost_source":"estimated"},
+    {"id":"b","timestamp":"2026-01-01T00:00:10Z","model":"tutor","role":"main","retry_of":"a","outcome":"completed","input_tokens":100,"output_tokens":20,"cache_read_tokens":100,"reasoning_tokens":8,"cost_usd":0.004,"cost_source":"estimated"},
+    {"id":"c","timestamp":"2026-01-01T00:00:12Z","model":"summary","role":"helper","outcome":"completed","input_tokens":25,"output_tokens":4,"cache_read_tokens":0,"reasoning_tokens":0,"cost_usd":0.001,"cost_source":"estimated"}
+  ]
+}

@@ -84,8 +84,12 @@ class NightlyTests(unittest.TestCase):
         problems = nightly.find_problems("partial", summary, baseline, 0.10)
         self.assertEqual(len(problems), 4, problems)
         text = nightly.message("r1", "nightly", problems, summary, baseline)
-        for part in ("'partial'", "3. OCR", "ASR word error rate", "up 30%", "cdac-base", "4 thing(s)"):
+        for part in ("'partial'", "3. OCR", "ASR word error rate", "Cost not compared", "cdac-base", "4 thing(s)"):
             self.assertIn(part, text)
+        self.assertNotIn("up 30%", text)
+        eligible = dict(summary, below_floor=[], slo_missed=[])
+        problems = nightly.find_problems("done", eligible, baseline, 0.10)
+        self.assertIn("up 30%", nightly.message("r1", "nightly", problems, eligible, baseline))
         self.assertEqual(nightly.find_problems("failed", None, None, 0.10), ["The run ended as 'failed', not 'done'.", "There is no cost report."])
         self.assertEqual(nightly.find_problems("done", {"total_usd_month_at_util": 1.30}, None, 0.10), [])   # no baseline: not compared
 

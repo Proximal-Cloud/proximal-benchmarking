@@ -145,7 +145,7 @@ export default function RunPage() {
           <p className="muted small">
             Started from here, from the command line or by the nightly schedule. A new run waits in the queue until the GPUs it needs are free.
           </p>
-          <table>
+          <table className="active-runs">
             <tbody>
               {queue.map((r) => (
                 <tr key={r.id}>

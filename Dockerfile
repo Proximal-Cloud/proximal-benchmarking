@@ -20,9 +20,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends bash curl git c
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /app
-COPY requirements-app.txt ./
+COPY requirements-app.txt requirements-atif.txt ./
 RUN uv pip install --system --no-cache -r requirements-app.txt
-COPY . .
+COPY app/ app/
+COPY bench/ bench/
+COPY config/ config/
+COPY plans/ plans/
+COPY scripts/ scripts/
+COPY tests/ tests/
 COPY --from=web /web/dist ./web/dist
 # Everything big or lasting goes on the volume, including the Pythons uv downloads for the GPU environments.
 ENV DATA_ROOT=/data \

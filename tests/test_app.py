@@ -35,24 +35,24 @@ from app import config as app_config  # noqa: E402
 
 assert Path(tempfile.gettempdir()).resolve() in app_config.DB_PATH.resolve().parents, f"refusing to test against {app_config.DB_PATH}"
 
-# An Intel (XPU) machine is recognised through bench/common.py's detection, like an NVIDIA one.
-import common  # noqa: E402
+# An Intel (XPU) machine is recognised through bench/core/hardware.py's detection, like an NVIDIA one.
+from bench.core import hardware
 from app import machine  # noqa: E402
 
-_saved = {name: getattr(common, name, None) for name in ("gpu_backend", "xpu_device_lines")}
-common.gpu_backend = lambda: "xpu"
-common.xpu_device_lines = lambda: ["0, Intel(R) Arc(TM) Pro B70 Graphics, 32768 MiB, 1.6.1", "1, Intel XPU, unknown, unknown"]
+_saved = {name: getattr(hardware, name, None) for name in ("gpu_backend", "xpu_device_lines")}
+hardware.gpu_backend = lambda: "xpu"
+hardware.xpu_device_lines = lambda: ["0, Intel(R) Arc(TM) Pro B70 Graphics, 32768 MiB, 1.6.1", "1, Intel XPU, unknown, unknown"]
 intel = machine.detect_gpus()
 assert [(g["name"], g["backend"], g["memory_gb"], g["driver"], g["tier"]) for g in intel] == [
     ("Intel(R) Arc(TM) Pro B70 Graphics", "xpu", 32.0, "1.6.1", 0), ("Intel XPU", "xpu", None, None, 0)], intel
 assert machine.check_machine()["gpu_backend"] == "xpu" and machine.check_machine()["steps"][0]["ok"]
-common.gpu_backend = lambda: "none"
+hardware.gpu_backend = lambda: "none"
 assert machine.detect_gpus() == []
 for name, value in _saved.items():
     if value is None:
-        delattr(common, name)
+        delattr(hardware, name)
     else:
-        setattr(common, name, value)
+        setattr(hardware, name, value)
 
 
 def google_signin(client, claims, state=None):
@@ -181,6 +181,18 @@ with TestClient(main.app) as c:
     s = d["summary"]
     assert s["total_usd_month_at_util"] > 0 and s["usd_per_gpu_hour"] == 0.2 and s["demo"]
     soc = next(x for x in d["benchmarks"] if x["workload"] == "socratic")
+    trace = soc["trace"]
+    assert trace["steps"] >= trace["trajectories"] > 0
+    url = f"/api/runs/{a['id']}/traces/{trace['trial']}"
+    page = c.get(url).json()
+    assert 0 < len(page["rows"]) <= page["page_size"]
+    assert page["rows"][0]["duration_ms"] > 0
+    following = c.get(url, params={"offset": page["page_size"]}).json()
+    assert following["rows"] and following["rows"][0] != page["rows"][0]
+    assert TestClient(main.app).get(url).status_code == 401
+    assert not {"text", "content", "extensions", "model"} & page["rows"][0].keys()
+    assert c.get(url + "?offset=-1").status_code == 422
+    assert c.get(url.replace(a['id'], b['id'])).status_code == 404
     m = next(x for x in soc["levels"][0]["metrics"] if x["key"] == "ttft_s")
     assert all(m[k] is not None for k in ("p50", "p95", "p99", "mean", "max")) and m["p99_low_confidence"]
     assert soc["samples"] and soc["samples"][0]["output"]
@@ -192,13 +204,13 @@ with TestClient(main.app) as c:
 
     c.patch(f"/api/runs/{a['id']}", json={"is_baseline": True}).raise_for_status()
     runs = {r["id"]: r for r in c.get("/api/runs").json()["runs"]}
-    assert runs[a["id"]]["is_baseline"] and runs[b["id"]]["vs_baseline"]["delta"] > 0.5 and runs[b["id"]]["vs_baseline"]["cheaper"] is False
+    assert runs[a["id"]]["is_baseline"] and runs[b["id"]]["vs_baseline"]["delta"] is None and runs[b["id"]]["vs_baseline"]["cheaper"] is None
     base_card = c.get(f"/api/runs/{b['id']}/detail").json()["baseline"]       # the Results page's "vs baseline"
-    assert base_card["id"] == a["id"] and base_card["delta"] > 0.5 and base_card["note"] is None
+    assert base_card["id"] == a["id"] and base_card["delta"] is None and "profiles" in base_card["note"]
     assert runs[a["id"]]["baseline_group"]["label"] == "gemma31b-w4 on cdac (demo)"
     cmp_ = c.get("/api/compare", params={"a": a["id"], "b": b["id"]}).json()
     cost = cmp_["rows"][0]
-    assert cost["better"] == "a" and cost["delta"] > 0.5 and any("priced differently" in w for w in cmp_["warnings"])
+    assert cost["better"] is None and cost["delta"] is None and any("priced differently" in w for w in cmp_["warnings"])
     assert next(x for x in cmp_["setup"] if x["key"] == "history compaction")["changed"]
 
     # three repeats: the middle result is the one reported (ASR only, so it takes seconds)

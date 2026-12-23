@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from ocr_workers import run_level
-from ocr_workload import Page, load_pages, markdown_artifacts, text_score
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.workloads.ocr.inputs import Page, load_pages, markdown_artifacts, text_score
+from bench.workloads.ocr.workers import run_level
 
 
 class OcrTest(unittest.TestCase):
@@ -133,7 +133,7 @@ class OcrTest(unittest.TestCase):
             )
             output = root / "result.json"
             proc = subprocess.run(
-                [sys.executable, str(Path(__file__).resolve().parents[1] / "bench/ocr_bench.py"),
+                [sys.executable, "-m", "bench.workloads.ocr.run",
                  "--repo", tmp, "--pages-dir", tmp, "--workers", "1", "--passes", "1",
                  "--parser-kwargs", '{"device":"cpu"}', "--out", str(output)],
                 capture_output=True, text=True, timeout=30,
@@ -145,8 +145,8 @@ class OcrTest(unittest.TestCase):
             self.assertEqual(result["measurements"][0]["status"], "failed")
 
     def test_export_keeps_page_name_and_rejects_partial_pass(self):
-        from ocr_export import export
-        from common import file_sha256
+        from bench.evidence.records import file_sha256
+        from bench.workloads.ocr.export import export
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

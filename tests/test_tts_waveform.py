@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from tts_waveform import SAMPLES_PER_FRAME, TOKENS_PER_FRAME, VLLM, Prompt, request
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.workloads.tts.waveform import SAMPLES_PER_FRAME, TOKENS_PER_FRAME, VLLM, Prompt, request
 
 
 class AudioChunks:
@@ -26,7 +26,7 @@ class AudioTest(unittest.TestCase):
         prompt = Prompt("en", "Amit", "Hello.", 1)
         with (
             patch.dict(sys.modules, soundfile=MagicMock()),
-            patch("tts_waveform.time.perf_counter", side_effect=times),
+            patch("bench.workloads.tts.waveform.time.perf_counter", side_effect=times),
         ):
             return asyncio.run(
                 request(AudioChunks(chunks), prompt, Path("example.wav"), 0.25)

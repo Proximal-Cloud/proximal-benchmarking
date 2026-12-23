@@ -12,9 +12,10 @@ from unittest.mock import patch
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bench"))
-from asr_batch import SpeechBatcher
-from served_asr import SpeechService, load_clips, measure, parse_args
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench.workloads.asr.batch import SpeechBatcher
+from bench.workloads.asr.inputs import load_clips
+from bench.workloads.asr.served import SpeechService, measure, parse_args
 
 
 class FakeBackend:
@@ -86,7 +87,7 @@ class ServedASRTest(unittest.IsolatedAsyncioTestCase):
                 for path, lang in zip(paths, languages, strict=True)
             ]
 
-        with ThreadPoolExecutor(1) as worker, patch("asr_batch.decode_batch", echo):
+        with ThreadPoolExecutor(1) as worker, patch("bench.workloads.asr.batch.decode_batch", echo):
             batcher = SpeechBatcher(FakeBackend(), worker, 40, max_batch=20)
             languages = ["hi", "mr", "kn"] * 8
             results = await asyncio.gather(
@@ -126,20 +127,20 @@ class ServedASRTest(unittest.IsolatedAsyncioTestCase):
                     return_exceptions=True,
                 )
 
-            with patch("asr_batch.decode_batch", side_effect=echo) as decode:
+            with patch("bench.workloads.asr.batch.decode_batch", side_effect=echo) as decode:
                 responses = await pair()
                 decode.assert_called_once()
                 self.assertEqual(
                     [(r["text"], r["batch_size"]) for r in responses],
                     [("ahi", 2), ("bmr", 2)],
                 )
-            with patch("asr_batch.decode_batch", side_effect=echo):
+            with patch("bench.workloads.asr.batch.decode_batch", side_effect=echo):
                 batcher = SpeechBatcher(Backend(), worker, 5, max_batch=4)
                 responses = await asyncio.gather(
                     *(batcher.transcribe(b"x", "hi", 0) for _ in range(4))
                 )
                 self.assertEqual([r["batch_size"] for r in responses], [4] * 4)
             with patch(
-                "asr_batch.decode_batch", side_effect=ValueError("decode failed")
+                "bench.workloads.asr.batch.decode_batch", side_effect=ValueError("decode failed")
             ):
                 self.assertTrue(all(isinstance(r, ValueError) for r in await pair()))

@@ -1,4 +1,4 @@
-"""Benchmark web app: a thin FastAPI service over bench/*.py (roadmap 1.1).
+"""Benchmark web app: a thin FastAPI service over the bench package (roadmap 1.1).
 
     source scripts/env.sh
     scripts/run_app.sh                 # http://<host>:8000
@@ -8,18 +8,20 @@ and serves the React UI from web/dist."""
 from __future__ import annotations
 
 import hmac
-import json
 import time
 import urllib.parse
 from contextlib import asynccontextmanager
 from pathlib import Path
+from uuid import UUID
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, baselines, config, datasets, db, jobs, machine, plan as planmod, registry, results
-from common import load_yaml  # noqa: E402
+from bench.core.config import load_yaml
+
+from . import auth, baselines, config, datasets, db, jobs, machine, registry, results, trajectories
+from . import plan as planmod
 
 WEB = config.ROOT / "web" / "dist"
 
@@ -443,6 +445,18 @@ def run_detail(rid: str, user: dict = user_dep):
     return d
 
 
+@app.get("/api/runs/{rid}/traces/{trial}")
+def trace_page(rid: str, trial: UUID, offset: int = Query(0, ge=0), _: dict = user_dep):
+    """Only return the numeric fields used by the Results table."""
+    root = Path(_run_or_404(rid)["dir"])
+    try:
+        return trajectories.page(root, trial, offset)
+    except FileNotFoundError:
+        raise HTTPException(404, "No trajectory for this trial.")
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(422, "The trajectory file is incomplete.")
+
+
 @app.get("/api/runs/{rid}/report")
 def run_report(rid: str, _: dict = user_dep):
     """GET /api/runs/{rid}/report: the run's self-contained HTML report (report.html)."""
@@ -464,9 +478,6 @@ def compare(a: str, b: str, _: dict = user_dep):
     if "warnings" in out and ra["baseline_group"]["key"] != rb["baseline_group"]["key"]:
         out["warnings"].append(f"The runs are in different baseline groups ({ra['baseline_group']['label']} vs "
                                f"{rb['baseline_group']['label']}); baselines and the savings ledger are kept per model per machine.")
-    note = baselines.coverage_note(rb.get("summary") or {}, ra.get("summary") or {}, (rb["id"], ra["id"])) if "warnings" in out else None
-    if note:
-        out["warnings"].append(note + " Their totals aren't the same thing, so the cost change says little.")
     return out
 
 

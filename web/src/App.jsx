@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api.js";
 import { Loading } from "./ui.jsx";
 import Login from "./pages/Login.jsx";
@@ -26,12 +26,19 @@ const NAV = [
 ];
 
 export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  const [error, setError] = useState(null);
   const [state, setState] = useState(null);
-  const refresh = useCallback(() => api.get("/api/state").then(setState), []);
+  const refresh = useCallback(() => {
+    setError(null);
+    return api.get("/api/state").then(setState).catch(setError);
+  }, []);
   useEffect(() => {
     refresh();
   }, [refresh]);
 
+  if (error) return <main className="center"><div role="alert"><p>Could not load the workspace.</p><button onClick={refresh}>Try again</button></div></main>;
   if (!state) return <div className="center"><Loading /></div>;
   if (!state.user) return <Login needsSetup={state.needs_setup} google={state.google} onDone={refresh} />;
   const user = state.user;
@@ -40,12 +47,13 @@ export default function App() {
   return (
     <Session.Provider value={{ user, refresh, google: state.google }}>
       <div className="shell">
+        <a href="#main-content" className="skip" onClick={(event) => { event.preventDefault(); document.getElementById("main-content").focus(); }}>Skip to content</a>
         <aside className="side">
           <div className="brand">
             Proximal
             <span>benchmarking</span>
           </div>
-          <nav>
+          <nav aria-label="Benchmark workspace">
             {NAV.map(([to, label]) => (
               <NavLink key={to} to={to} end={to === "/"}>
                 {label}
@@ -65,7 +73,7 @@ export default function App() {
             </button>
           </div>
         </aside>
-        <main className="main">
+        <main className="main" id="main-content" tabIndex={-1}>
           <Routes>
             <Route path="/" element={<RunPage />} />
             <Route path="/runs/:id" element={<RunStatus />} />

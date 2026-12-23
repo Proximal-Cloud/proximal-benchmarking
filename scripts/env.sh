@@ -81,7 +81,7 @@ model_gpus() { # $1 model name, $2 requested id or list
 
 # Print how many GPUs the management tool can see. Echoes 0 if it cannot tell.
 gpu_count() {
-  python3 "$BENCH_ROOT/bench/common.py" gpu-count 2>/dev/null || echo 0
+  (cd "$BENCH_ROOT" && python3 -m bench.core.hardware gpu-count) 2>/dev/null || echo 0
 }
 
 # True when the Hugging Face cache holds a weight file for this repo.

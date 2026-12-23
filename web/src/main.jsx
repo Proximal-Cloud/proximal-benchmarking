@@ -8,7 +8,7 @@ import "./styles.css";
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <HashRouter>
-      {isDemo && <div className="demo-banner">Preview with sample data. It isn't connected to a server: nothing here is a measurement, and changes aren't saved.</div>}
+      {isDemo && <div className="demo-banner">Sample data only. Changes last until you reload.</div>}
       <App />
     </HashRouter>
   </React.StrictMode>

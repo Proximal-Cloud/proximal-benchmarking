@@ -1,13 +1,16 @@
-"""Read a run folder (the JSON the bench/*.py scripts and cost_report.py already
-write) into what the Results, Detailed results, History and Compare pages show."""
+"""Read benchmark artifacts for Results, Detailed results, History and Compare."""
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
-from . import config  # noqa: F401
-from common import load_yaml  # noqa: E402
+from bench.core.config import load_yaml
+from bench.evidence.records import load_json
+from bench.reporting.protocol import PROTOCOL_VERSION
+from bench.workloads.llm.scoring import rescore
+
+from . import trajectories
+from .comparison import NOISE, cost_change
 
 METRIC_NAMES = {
     "ttft_s": "Time to first token",
@@ -22,20 +25,11 @@ METRIC_NAMES = {
     "stream_speed_x_realtime": "Stream speed vs playback",
     "ttfa_s": "Time to first audio",
 }
-NOISE = 0.01      # changes smaller than this are shown without a better/worse verdict
 LEVEL_KEYS = (
     ("concurrency", "{} at once"),
     ("workers", "{} model copies"),
     ("batch_size", "batch {}"),
 )
-
-
-def load_json(path: Path):
-    """Read a JSON file; None when it is missing or not valid JSON."""
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
 
 
 def spec_now() -> dict:
@@ -120,7 +114,19 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
             label = next((fmt.format(lv[k]) for k, fmt in LEVEL_KEYS if k in lv), "-")
             n = lv.get("completed") or lv.get("turns_completed_in_window") or lv.get("pages")
             scalars = {k: v for k, v in lv.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-            levels.append({"label": label, "metrics": metric_tables(lv, n, p99_min), "values": scalars,
+            timing = None
+            if d["bench"] == "llm_sessions":
+                policy = (d.get("run") or {}).get("criteria")
+                m = rescore(lv, policy) if policy else lv.get("measurement") or {}
+                if m.get("joint_passed") is not None:
+                    worst = m.get("worst_client") or {}
+                    cards = (d.get("target") or {}).get("gpus")
+                    elapsed = m.get("duration_s")
+                    timing = dict(issued=m.get("issued"), passed=m["joint_passed"],
+                                  per_min=m.get("joint_passes_per_min"), worst_pass=worst.get("joint_passed"),
+                                  worst_issued=worst.get("issued"), status=m.get("status"),
+                                  gpu_seconds=cards * elapsed if cards and elapsed else None)
+            levels.append({"label": label, "timing": timing, "metrics": metric_tables(lv, n, p99_min), "values": scalars,
                            "errors": lv.get("errors") or lv.get("failed") or 0, "quality": _level_quality(lv)})
         top = metric_tables(d, None, p99_min)     # e.g. ASR's batch-1 latency sits at the top level
         if top:
@@ -133,6 +139,7 @@ def benchmarks(R: Path, p99_min: int) -> list[dict]:
         if d.get("bench") == "tutor_judge" and d.get("score") is not None:
             quality["judge_score"] = d["score"]
         out.append({"file": f.name, "workload": workload, "title": title, "model": model, "levels": levels,
+                    "trace": trajectories.summary(R, d),
                     "samples": samples, "quality": quality, "quality_by_lang": d.get("quality_by_lang"),
                     "demo_fixture": bool(d.get("demo_fixture")), "log": f.with_suffix(".log").name if f.with_suffix(".log").exists() else None})
     return out
@@ -148,7 +155,7 @@ def _quality_entry(workload: str, label: str, value: float, floor, lower_is_bett
 def _tts_intelligibility(R: Path) -> dict | None:
     """Word and character error rate of an ASR transcript of the TTS audio, over every scored clip.
 
-    Read from <run>/tts_intelligibility/quality.json, which bench/tts_intelligibility.py writes."""
+    Read from <run>/tts_intelligibility/quality.json, which bench/workloads/tts/intelligibility.py writes."""
     d = load_json(R / "tts_intelligibility" / "quality.json") or {}
     groups = [g for g in d.get("groups") or [] if g.get("words")]
     words, chars = sum(g["words"] for g in groups), sum(g.get("chars", 0) for g in groups)
@@ -196,9 +203,15 @@ def summary(R: Path) -> dict | None:
                                             "usd_day_compute", "usd_month_at_util", "api_usd_month", "slo_met", "checks",
                                             "ttft_p95_s", "tpot_p95_ms", "cache_hit_rate", "latency_p95_s", "wer",
                                             "stream_speed_p5_x", "target")}
-                     | {"throughput_value": _first_number(r.get("throughput")) if r.get("gpu_s_per_student_day") is not None else None})
-    q = quality(R, spec_now().get("quality_floors"))
+                     | {"throughput_value": r.get("throughput_value", _first_number(r.get("throughput"))) if r.get("gpu_s_per_student_day") is not None else None})
+    q = quality(R, spec.get("quality_floors"))
+    plan = run.get("plan") or {}
     return {
+        "protocols": rep.get("protocols") if rep.get("protocol_version") == PROTOCOL_VERSION else None,
+        "gpu_seconds_per_day": rep.get("gpu_seconds_per_day"),
+        "profiles": {k: plan.get(k) for k in ("profile", "compaction", "mode", "cells", "judge")},
+        "policy": spec.get("slo"), "volumes": spec.get("student_day"),
+        "quality_basis": [spec.get("quality_floors"), sorted(q)],
         "total_usd_month_at_util": rep.get("total_usd_month_at_util"),
         "total_usd_month_pure_compute": rep.get("total_usd_month_pure_compute"),
         "usd_per_gpu_hour": (rep.get("pricing") or {}).get("usd_per_gpu_hour"),
@@ -220,7 +233,7 @@ def detail(R: Path) -> dict:
     rep = load_json(R / "report.json") or {}
     run = load_json(R / "run.json") or {}
     spec = rep.get("spec") or spec_now()
-    p99_min = int((spec_now().get("report") or {}).get("p99_min_samples", 1000))
+    p99_min = int((spec.get("report") or {}).get("p99_min_samples", 1000))
     return {
         "summary": summary(R), "run": run, "repeats": load_json(R / "repeats.json"),
         "report": {k: rep.get(k) for k in ("pricing", "lines", "units", "llm_comparison", "notes", "missing")},
@@ -250,9 +263,10 @@ def compare(A: Path, B: Path) -> dict:
     sa, sb = summary(A), summary(B)
     if not sa or not sb:
         return {"error": "both runs need a finished report"}
+    change = cost_change(sb, sa)
     rows = [
-        _comparison_row("Cost", "$ per student-month at the planning utilization", sa["total_usd_month_at_util"], sb["total_usd_month_at_util"], "$", True, "usd"),
-        _comparison_row("Cost", "$ per student-month, pure compute", sa["total_usd_month_pure_compute"], sb["total_usd_month_pure_compute"], "$", True, "usd"),
+        _comparison_row("Cost", "$ per student-month at the planning utilization", change.get("baseline_month", sa["total_usd_month_at_util"]), change.get("month", sb["total_usd_month_at_util"]), "$", True, "usd"),
+        _comparison_row("Cost", "$ per student-month, pure compute", change.get("baseline_pure", sa["total_usd_month_pure_compute"]), change.get("pure", sb["total_usd_month_pure_compute"]), "$", True, "usd"),
     ]
     la, lb = {r["line"].split(" (")[0]: r for r in sa["lines"]}, {r["line"].split(" (")[0]: r for r in sb["lines"]}
     for name in list(la) + [n for n in lb if n not in la]:
@@ -291,9 +305,12 @@ def compare(A: Path, B: Path) -> dict:
     fa, fb = flat(ra, setup_a), flat(rb, setup_b)
     setup = [{"key": k, "a": fa.get(k), "b": fb.get(k), "changed": fa.get(k) != fb.get(k)} for k in list(fa) + [k for k in fb if k not in fa]]
     warnings = []
-    if sa["usd_per_gpu_hour"] != sb["usd_per_gpu_hour"]:
-        warnings.append(f"The runs are priced differently (${sa['usd_per_gpu_hour']:.2f} vs ${sb['usd_per_gpu_hour']:.2f} per GPU-hour), "
-                        "so $ changes mix price and performance. GPU-seconds are comparable.")
+    if change["delta"] is None:
+        for row in rows:
+            row.update(better=None, delta=None)
+        warnings.append(change["note"] or "No comparable baseline cost.")
+    if sa["usd_per_gpu_hour"] != sb["usd_per_gpu_hour"] or sa["utilization"] != sb["utilization"] or sa["days_per_month"] != sb["days_per_month"]:
+        warnings.append("The runs are priced differently. Comparable totals use A's hourly rate, utilization and billing days.")
     if sa.get("tier") is not None and sb.get("tier") is not None and sa["tier"] != sb["tier"]:
         warnings.append("The runs are on different hardware tiers, so speed changes mix hardware and software.")
     if sa["demo"] or sb["demo"]:

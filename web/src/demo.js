@@ -61,16 +61,16 @@ const DATA = {
         {"lang": "en", "speaker": "Amit", "text": "Let's break this problem into smaller steps. What do we already know about the speed of the train?", "default": true},
       ],
       note: "Default sentences. A CLI run can override them with --texts. The audio this benchmark writes is reused as ASR input when there are no recordings.",
-      sources: [{ files: "bench/tts_texts.py", source: "default sentences (override with --texts)", licence: "ours" }] },
+      sources: [{ files: "bench/workloads/tts/texts.py", source: "default sentences (override with --texts)", licence: "ours" }] },
     { key: "ocr", label: "OCR", kind: "image", available: true, records: 60, by: { source: { printed: 40, handwritten: 20 } }, samples: [], note: NO_MEDIA,
       sources: [{ files: "pages/*", source: "public page-image datasets", licence: "see $INPUTS/SOURCES.md" }] },
     { key: "chatbot_sharegpt", label: "Chatbot (ShareGPT)", kind: "text", available: true, records: null, size_gb: 0.63, samples: [], note: NO_MEDIA,
       sources: [{ files: "datasets/ShareGPT_V3_unfiltered_cleaned_split.json", source: "ShareGPT (huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered)", licence: "see the dataset page; internal benchmarking only" }] },
     { key: "socratic", label: "Socratic tutor", kind: "text", available: true, records: null, synthetic: true,
       profiles: { socratic: { system_prompt_tokens: 12000, turn_new_input_tokens: 1000, turn_output_tokens: 1000, compact_at_tokens: 32000, summary_tokens: 1500, turns_per_student_day: 100 } },
-      samples: [{ prompt: "[c8s0-t1] then inside that trade model since paragraph data prove circuit school idea cost idea every river theory story most will letter observation less check wrong reading weight data large war why is each if the test sound star word how height cell moon concept short", note: "student message + retrieved text (synthetic filler, unique per turn)" }],
-      note: "Synthetic: every student shares one long system prompt and re-sends a growing history, so the prefix cache is exercised the way real tutoring exercises it. Text is filler words at the profile's token counts.",
-      sources: [{ files: "bench/llm_sessions.py + config/llm_targets.yaml", source: "generated at run time", licence: "ours" }] },
+      samples: [{ prompt: "[c8s0-t1] I have 26 boxes with 15 pencils each. How can I find the total number of pencils?\nExamples: Share 30 players equally among 3 teams. Divide 30 by 3 to get 10 per group. Share 154 pencils equally among 14 boxes. Divide 154 by 14 to get 11 per group. A class has 20 teams with 8 players each. Multiplying 20 by 8 gives 160 players in all. Arrange 66 books in 11 equal groups of 6. Adding another group would bring the total to 72.", note: "student question with worked examples" }],
+      note: "Generated math practice uses a shared system prompt and a separate history for each student. The profile sets approximate token counts to test latency and prefix caching.",
+      sources: [{ files: "bench/workloads/llm/conversation.py + config/llm_targets.yaml", source: "generated at run time", licence: "ours" }] },
   ],
 };
 
@@ -101,8 +101,20 @@ export async function handle(method, url, body) {
     const q = new URLSearchParams(url.split("?")[1] || "");
     const ids = APP.runs.map((r) => r.id);
     if (!ids.includes(q.get("a")) || !ids.includes(q.get("b"))) throw fail(404, "No such run.");
-    // One comparison is stored (baseline first). Asked the other way round, it is still that one.
-    return copy(APP.compare);
+    const data = copy(APP.compare);
+    if (q.get("a") === q.get("b")) return { error: "Choose two different runs." };
+    if (q.get("a") !== data.runs.a.id) {
+      for (const pair of [data, data.runs, ...data.setup, ...data.rows]) {
+        [pair.a, pair.b] = [pair.b, pair.a];
+      }
+      for (const row of data.rows) {
+        if (row.below_floor) row.below_floor = { a: row.below_floor.b, b: row.below_floor.a };
+        row.delta = row.delta == null || !row.a ? null : row.b / row.a - 1;
+        row.better = row.delta == null || Math.abs(row.delta) < 0.01 ? null :
+          (row.delta < 0) === row.lower_is_better ? "b" : "a";
+      }
+    }
+    return data;
   }
   const run = path.match(/^\/api\/runs\/([^/]+)(\/detail|\/log)?$/);
   if (run && method === "GET") {

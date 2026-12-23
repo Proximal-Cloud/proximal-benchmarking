@@ -5,8 +5,9 @@ speech/OCR models and the workload list from config/models.yaml. Both end up in 
 same `models` dict with the same fields, so the rest of the app treats them alike."""
 from __future__ import annotations
 
-from . import config  # noqa: F401  (puts bench/ on sys.path)
-from common import load_yaml  # noqa: E402
+from bench.core.config import load_yaml
+
+from . import config
 
 LLM_WORKLOADS = ["socratic", "chatbot_sharegpt"]
 DEFAULT_LLM_ENGINE = "vLLM"     # an llm_targets.yaml model can set its own `engine:` (for example SGLang)

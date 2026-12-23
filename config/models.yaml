@@ -15,27 +15,27 @@ workloads:
   socratic:
     label: Socratic tutor
     kind: llm
-    script: bench/llm_sessions.py
+    module: bench.workloads.llm.sessions
     minutes: {quick: 6, full: 45}          # per model, for the duration estimate
   chatbot_sharegpt:                        # the public benchmark: `vllm bench serve` on ShareGPT
     label: Chatbot (ShareGPT, vllm bench)
     kind: llm
-    script: bench/standard_bench.py
+    module: bench.workloads.llm.standard
     minutes: {quick: 4, full: 20}
   asr:
     label: ASR
     kind: speech
-    script: bench/asr_bench.py
+    module: bench.workloads.asr.offline
     minutes: {quick: 5, full: 5}
   tts:
     label: TTS
     kind: speech
-    script: bench/tts_bench.py
+    module: bench.workloads.tts.run
     minutes: {quick: 8, full: 30}          # one stream end to end + batched on vLLM
   ocr:
     label: OCR
     kind: speech
-    script: bench/ocr_bench.py
+    module: bench.workloads.ocr.run
     minutes: {quick: 10, full: 40}
   # Planned workloads: shown in the grid, greyed out until their benchmark exists.
   chatbot_onyx:
