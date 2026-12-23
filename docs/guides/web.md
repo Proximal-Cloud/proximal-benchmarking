@@ -7,9 +7,76 @@ Keep the old local job database for scheduled runs and alerts.
 
 | Mode | Where results live | When new results appear |
 | --- | --- | --- |
+| Local Worker with mock R2 | Persistent Wrangler storage on this computer | Refresh after a mock sync |
 | Local | Private directory on the publisher | Refresh after publication with `scripts/run_app.sh` running |
 | Worker snapshot | Verified aggregate files in the Worker release | Rebuild and deploy after publication |
 | Worker with R2 | Private Standard bucket | Refresh after publication |
+
+## Run the complete local Cloudflare stack
+
+Use Node 22.19 or later and uv.
+From the repository root, run the following command.
+
+```bash
+BENCH_PORT=8000 scripts/run_local_cloudflare.sh
+```
+
+Open [Run results](http://127.0.0.1:8000/#/results).
+If you omit `BENCH_PORT`, use [port 8787](http://127.0.0.1:8787/#/results).
+The launcher prepares missing dependencies, builds the same React app, starts Wrangler and initializes an empty bucket.
+It copies the current verified local catalog when available.
+Otherwise it loads the three reviewed C-DAC and Intel ledgers, which contain 326 records.
+The private Adani folder brings the pilot on the publisher to 327.
+Stop with Ctrl-C and use the same command to resume.
+Existing mock data takes precedence over the original import.
+
+Use a second terminal from the repository root.
+
+```bash
+source .venv/bin/activate
+python -m bench.publish --mock-r2 status
+python -m bench.publish --mock-r2 verify
+python -m bench.publish --mock-r2 cleanup
+```
+
+To publish another finished run, supply a directory of sealed exports.
+Use the site ID that matches the files.
+
+```bash
+python -m bench.publish --mock-r2 sync --site cdac --source /private/path/to/ready
+```
+
+Refresh the open tab.
+There is no rebuild for new measurements.
+For a VPN handoff, use `--mock-r2 collect` while connected and `--mock-r2 publish --pending` after disconnecting.
+Keep `--mock-r2` before the subcommand for all operations against this bucket.
+It places profiles, receipts, the simulated budget and persistent state under `.bench-publish/mock-r2/`.
+Changing `BENCH_PUBLISH_HOME` changes the parent directory.
+Keep the mock state separate from a live bucket.
+Mock receipts identify the target as `simulation` and cannot confirm a production backup.
+
+Wrangler uses [local R2 simulation](https://developers.cloudflare.com/r2/local-development/) with an experimental S3 endpoint.
+The publisher signs requests with temporary local credentials.
+The development Worker reads the same bucket through a binding.
+No Cloudflare account, real bucket or production key is necessary.
+Keep Wrangler on loopback.
+The simulator exposes development endpoints and has no Access login.
+Never tunnel this port, publish the temporary configuration or deploy the mock entry point.
+Production uses `web/worker/index.js`, checks the hostname and Access token, and signs reads with separate credentials.
+
+### Verify the integration
+
+With the publisher environment active, use a separate temporary bucket for tests.
+
+```bash
+(cd web && npm ci && npm test && npm run check:worker)
+python -m unittest discover -s tests -p check_mock_r2.py
+```
+
+The integration checks start their own Wrangler processes.
+They test fresh initialization, offline handoff, read-only browsing, quota refusal, lost responses, restore, withdrawal, and repeat import.
+Set `BENCH_DEMO_RUN` to a completed local CPU demo directory to include that record in the disposable test.
+Do not use a live result directory for this option.
 
 ## Preview without a Cloudflare account
 
@@ -103,6 +170,11 @@ A sync publishes the entire pending batch.
 A dry run of publication leaves that batch on disk.
 A receipt records successful catalog publication on this computer.
 It does not confirm a Worker deployment.
+On an approved writable site, add `--return-receipts` to the next `collect` or `sync`.
+It copies prior receipts for verified files into `.receipts/` inside the ready directory.
+Use ordinary collection for a read-only site.
+Inspect `rejected/` under the target state directory after a validation failure.
+For ledger imports, `sources/` records the file hash, source line numbers, assigned IDs and exclusions.
 Collection leaves the remote originals in place.
 Check the backup and release before clearing site files under the site's retention policy.
 
@@ -143,12 +215,14 @@ Add these top-level settings, replacing the example values and the existing `var
   "routes": [{"pattern": "bench.example.org", "custom_domain": true}],
   "vars": {
     "STORAGE": "snapshot",
+    "ACCESS_HOST": "bench.example.org",
     "ACCESS_TEAM": "team-slug",
     "ACCESS_AUD": "application-audience"
   }
 }
 ```
 
+Set `ACCESS_HOST` to the exact hostname from the route.
 Use the team slug without the domain suffix.
 The Worker checks the [Access JWT](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) before it serves the app or data.
 Missing configuration denies access.

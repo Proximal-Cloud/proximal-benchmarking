@@ -38,7 +38,8 @@ Keep raw results, model outputs and generated studies in private storage outside
 ## Development
 
 See the [dashboard design](reference/r2-dashboard.md) and [execution order](reference/r2-dashboard.md#implementation-and-execution-order).
-Use a [Worker snapshot](guides/web.md#release-a-snapshot-without-r2) while R2 is unavailable.
+Start the [local Worker and mock R2](guides/web.md#run-the-complete-local-cloudflare-stack) for development.
+Use a [Worker snapshot](guides/web.md#release-a-snapshot-without-r2) for a hosted release before R2 activation.
 
 Use the [repository map](reference/repository.md) and [benchmark package guide](../bench/README.md) to find the code.
 Review [open decisions](reference/decisions.md) and [verification steps](guides/methods.md#verify-a-change) before changing how a run is scored.

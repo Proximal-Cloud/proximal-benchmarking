@@ -2,7 +2,38 @@
 
 **23 December 2026 · Local release verified · Cloudflare deployment pending**
 
-## Current release without R2
+## Current release with local R2
+
+The [local Cloudflare stack](../guides/web.md#run-the-complete-local-cloudflare-stack) runs all six initial changes together.
+The publisher makes signed S3 requests to Wrangler.
+The local Worker uses a simulated bucket binding for read-only browsing.
+The hosted snapshot remains an option before activation.
+
+| Change | Local evidence |
+| --- | --- |
+| 01 Contract | The run and catalog schemas cover details, indexes and paged responses. Python and JavaScript test the same five-domain fixture. |
+| 02 Runner setup | The standalone runner and nightly demo completed. The local alert identified missed TTS and OCR latency targets. |
+| 03 Offline export | Tests cover terminal states, attempts, partial coverage and rejection of demo data from real R2. |
+| 04 Local catalog | Conditional replacement, competing writers, interrupted transfers, quota refusal, receipt return and replay are tested. |
+| 05 Worker reads | Wrangler reads the simulated bucket after a restart. Tests check read counts, denied writes and withdrawn IDs. Separate tests use local signed identity fixtures and intercept production S3 reads. |
+| 06 React dashboard | The production build opens a run from the simulated bucket, switches between all five domains, changes and resets price, and returns to history. |
+
+### Storage measurements
+
+The C-DAC pilot wrote 130 trial groups with 146 loads.
+It used 115,406 bytes and 242 Class A and 244 Class B publisher operations in the simulator, excluding retries and subsequent verification.
+Reimport created no new objects.
+The complete local release uses 137,094 bytes of detail data and 135,813 bytes of indexes and root data.
+At 510 objects, the 1 KiB planning margin brings the estimate to 795,147 bytes.
+
+For a sizing exercise, cycle through the 327 pilot rows with distinct IDs and digests, reuse the measured compressed sizes and rebuild the indexes.
+At ten records a day the modeled active catalog uses 252,767 bytes after 30 days and 2,919,492 bytes after 365 days.
+With the object margin, the annual estimate is 6,958,148 bytes.
+This excludes rollback history, orphan files and other applications.
+Full multi-domain runs can be larger.
+Measure these separately before allocating production space.
+
+### Hosted release options
 
 Use the [operating guide](../guides/web.md) for the commands and configuration in this release.
 The remaining sections describe the target design and acceptance criteria.
@@ -27,8 +58,8 @@ The initial active catalog occupies 272,907 bytes across 510 files, excluding UI
 The Intel run ledger still needs reconciliation.
 No GPU site, Cloudflare resource or billing setting was changed for this pilot.
 
-The first release uses a local file lock, a gzip checksum in each filename and local receipts.
-Remote acknowledgement, automatic account usage collection and scheduled cleanup remain operational work.
+The publisher uses a local file lock, a gzip checksum in each filename and optional receipt return on reconnection.
+Real VPN and jump-host tests, account usage collection, production identity and lifecycle checks, and scheduled site cutover remain operational work.
 Keep one publisher and use the manual budget and cleanup checks in the guide.
 
 ## Target workflow
