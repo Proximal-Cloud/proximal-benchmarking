@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from test_evidence import POLICY, fixture
 
-from bench.reporting.decision import selections
+from bench.core.config import load_yaml
+from bench.reporting.decision import selections, tutor_gpu_seconds, tutor_volumes
 from bench.reporting.media import media_rows
 from bench.reporting.protocol import protocol
 from bench.reporting.study import collect, ledger_faults, publish
@@ -65,6 +66,15 @@ class StudyTests(unittest.TestCase):
             timing = benchmarks(Path(tmp), 100)[0]["levels"][0]["timing"]
             self.assertEqual((timing["issued"], timing["passed"], timing["worst_pass"]), (20, 19, 0))
             self.assertEqual(timing["gpu_seconds"], 120)
+
+    def test_tutor_day_follows_the_measured_profile(self):
+        spec = load_yaml("spec.yaml")
+        profile = load_yaml("llm_targets.yaml")["profiles"]["tutor_master_plan"]
+        level = {"output_tok_per_s": 100}
+        data = {"target": {"gpus": 1}, "profile": profile}
+        self.assertEqual(tutor_volumes(data, spec), profile["student_day"])
+        self.assertEqual(tutor_gpu_seconds(data, level, spec), 90)
+        self.assertEqual(tutor_gpu_seconds(dict(data, profile={}), level, spec), 1000)
 
     def test_choices_are_distinct(self):
         rows = [dict(clients=i, load_id=i, status="qualified" if i < 4 else "failed",

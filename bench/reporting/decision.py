@@ -5,6 +5,17 @@ from bench.workloads.llm.scoring import rescore
 SCORER_VERSION = 2
 
 
+def tutor_volumes(result, spec):
+    """Daily token counts for this session profile, with the spec as the default."""
+    profile = (result or {}).get("profile") or {}
+    return {**spec["student_day"]["llm"], **(profile.get("student_day") or {})}
+
+
+def tutor_gpu_seconds(result, level, spec):
+    output = tutor_volumes(result, spec)["output_tokens"]
+    return output * result["target"].get("gpus", 1) / level["output_tok_per_s"]
+
+
 def session_point(result, slo, *, rows=None):
     """Select a cost basis from the same verified request cohorts used in studies."""
     criteria = {k: v for k, v in slo.items() if k.startswith("llm_")}

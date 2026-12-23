@@ -4,7 +4,7 @@ from pathlib import Path
 
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
-from bench.reporting.decision import session_point
+from bench.reporting.decision import session_point, tutor_gpu_seconds
 
 
 def number(value):
@@ -59,7 +59,7 @@ def main():
                 point, meets_slo = session_point(data, spec["slo"])
                 if meets_slo:
                     throughput = point["output_tok_per_s"]
-                    gpu_seconds = spec["student_day"]["llm"]["output_tokens"] * data["target"]["gpus"] / throughput
+                    gpu_seconds = tutor_gpu_seconds(data, point, spec)
                     summary = (f"{point['concurrency']} students, {throughput:.2f} output tok/s, "
                                f"{gpu_seconds:.0f} GPU-seconds per student-day")
                 else:

@@ -24,7 +24,7 @@ from pathlib import Path
 
 from bench.core.config import load_yaml
 from bench.evidence.records import load_json
-from bench.reporting.decision import decision_text, session_point, tutor_rows
+from bench.reporting.decision import decision_text, session_point, tutor_gpu_seconds, tutor_rows, tutor_volumes
 from bench.reporting.html import render
 from bench.reporting.pricing import machine_price
 from bench.reporting.protocol import protocol
@@ -241,9 +241,7 @@ def main():
         line = f"{n}. {label}"
         pname, pr = llm_price(api, tcfg)
         res = first(R, f"socratic_{tname}.json", f"workhorse_{tname}.json")
-        # The session profile the run used may set its own student-day volumes
-        # (profiles.<name>.student_day in llm_targets.yaml); otherwise spec.yaml's.
-        llm_day = ((res or {}).get("profile") or {}).get("student_day") or day["llm"]
+        llm_day = tutor_volumes(res, spec)
         out_day = llm_day["output_tokens"]
         api_day = None
         if pr:
@@ -260,14 +258,14 @@ def main():
             collect(res)
         if lv is None:
             reason = "no qualified measurement" if res else "not run yet"
-            add(line, label, reason, "-", None, api_day, None, kind="llm", extra={"target": tname})
+            add(line, label, reason, "-", None, api_day, None, kind="llm", extra={"target": tname, "student_day": llm_day})
             unit(line, label, "1M output tokens, all-in", reason, None, None)
             if res and res.get("levels"):
                 raw["sessions"].append((res, None, label))
         else:
             raw["sessions"].append((res, lv["concurrency"], label))
             gpus = res["target"].get("gpus", 1)
-            gpu_s = out_day / lv["output_tok_per_s"] * gpus
+            gpu_s = tutor_gpu_seconds(res, lv, spec)
             mix = lv["mix_per_turn"]
             turns = out_day / (mix["completion_tokens"] or 1)
             cached_day = (mix["cached_tokens"] or 0) * turns if mix["cached_tokens"] is not None else None
@@ -291,7 +289,7 @@ def main():
                      (1 - share) * gpu_s_turn / mix["completion_tokens"] * 1e6, mref.get("llm_usd_per_m_output"), "approximate split")
             add(line, label, f"Socratic, {lv['concurrency']} {plural} x {gpus} GPU", f"{lv['output_tok_per_s']:.0f} out tok/s",
                 gpu_s, api_day, ok, kind="llm",
-                extra={"target": tname, "load_id": lv.get("load_id"), "throughput_value": lv["output_tok_per_s"], "ttft_p95_s": lv["ttft_s"].get("p95"), "tpot_p95_ms": lv["tpot_ms"].get("p95"),
+                extra={"target": tname, "student_day": llm_day, "load_id": lv.get("load_id"), "throughput_value": lv["output_tok_per_s"], "ttft_p95_s": lv["ttft_s"].get("p95"), "tpot_p95_ms": lv["tpot_ms"].get("p95"),
                        "checks": [chk("wait for first token, p95", lv["ttft_s"].get("p95"), slo["llm_ttft_p95_s"], "s"),
                                   chk("time per output token, p95", lv["tpot_ms"].get("p95"), slo["llm_tpot_p95_ms"], "ms")],
                        "cache_hit_rate": lv.get("cache_hit_rate_usage") or lv.get("cache_hit_rate_metrics"),
@@ -355,6 +353,9 @@ def main():
     speech = [r for r in rows if r["kind"] == "speech"]
     llms = [r for r in rows if r["kind"] == "llm" and r["usd_day_compute"] is not None]
     llm_pick = min(llms, key=lambda r: r["usd_day_compute"]) if llms else None
+    if llm_pick:
+        # The saved scenario drives the web app and baseline comparisons.
+        spec = {**spec, "student_day": {**day, "llm": llm_pick["student_day"]}}
     chosen = [r for r in speech if r["usd_day_compute"] is not None and r["slo_met"] is True] + ([llm_pick] if llm_pick else [])
     missing = [r["line"].split(" (")[0] for r in speech if r not in chosen] + ([] if llm_pick else ["LLM"])
     pure_day = sum(r["usd_day_compute"] for r in chosen)

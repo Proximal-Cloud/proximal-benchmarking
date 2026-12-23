@@ -352,13 +352,14 @@ def render(ctx: dict) -> str:
                    "Socratic turns carry ~20K tokens of prompt each; public-benchmark (ShareGPT) requests carry a few hundred.</p>")
 
     # ---- usage
-    lv = day["llm"]
     out.append("<h2>Usage per student-day</h2>")
-    out.append('<p class="small muted">Fixed for this report; edit <code>student_day</code> in <code>config/spec.yaml</code> '
-               "and re-run <code>python -m bench.reporting.cost</code> (no new benchmark needed).</p>")
+    out.append('<p class="small muted">Each tutor uses the daily volumes in its saved session profile. '
+               'Unspecified volumes come from <code>config/spec.yaml</code>.</p>')
     urows = [["1. ASR", f"{day['asr_minutes']} min of audio"], ["2. TTS", f"{day['tts_minutes']} min of audio"],
              ["3. OCR", f"{day['ocr_pages']} pages"]]
+    volumes = {r["line"]: r["student_day"] for r in llm_rows}
     for r in llm_rows:
+        lv = volumes[r["line"]]
         urows.append([e(r["line"]), f"{lv['cached_input_tokens']:,} cached + {lv['uncached_input_tokens']:,} new input + "
                                     f"{lv['output_tokens']:,} output tokens"])
     out.append(table(["Line", "Daily volume"], urows))
@@ -393,6 +394,7 @@ def render(ctx: dict) -> str:
     ex = next((u for u in units if u["unit"].endswith("all-in") and u["gpu_s_per_unit"]), None)
     if ex:
         gs = ex["gpu_s_per_unit"]
+        lv = volumes[ex["line"]]
         per_day_gs = gs * lv["output_tokens"] / 1e6
         out.append(f'<p class="small"><b>Worked example</b> ({e(ex["model"])}, {e(ex["throughput"])}): '
                    f'1,000,000 output tokens take {gs:,.0f} GPU-seconds ({gs / 3600:.2f} GPU-hours) → '
@@ -535,6 +537,7 @@ def render(ctx: dict) -> str:
                          numeric=set(range(6))))
 
     out.append("<h2>Assumptions</h2><ul>")
+    lv = day["llm"]
     out.append(f"<li>Per student-day: {day['asr_minutes']} min ASR, {day['tts_minutes']} min TTS, {day['ocr_pages']} OCR pages; "
                f"LLM {lv['cached_input_tokens'] / 1e6:.1f}M cached + {lv['uncached_input_tokens'] / 1e3:.0f}K input + "
                f"{lv['output_tokens'] / 1e3:.0f}K output tokens.</li>")
