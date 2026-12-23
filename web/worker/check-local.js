@@ -37,6 +37,15 @@ async function waitFor(text) {
 
 await waitFor("Partial");
 assert.equal(document.querySelectorAll("a.run").length, 2);
+document.querySelectorAll(".check input")[0].click();
+await waitFor("Compare (1)");
+document.querySelectorAll(".check input")[1].click();
+await waitFor("Compare (2)");
+document.querySelector(".primary").click();
+await waitFor("Some settings differ");
+assert(document.querySelector(".comparison select"));
+document.querySelector(".subline button").click();
+await waitFor("Clear selection");
 document.querySelectorAll("a.run")[1].click();
 await waitFor("Detailed results");
 await waitFor("$0.0500");

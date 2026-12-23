@@ -327,9 +327,6 @@ td.domains {
   white-space: normal;
   max-width: 280px;
 }
-.history td {
-  padding-block: 15px;
-}
 .run {
   font:
     550 13px/1.6 ui-monospace,
@@ -503,24 +500,15 @@ section th {
   td {
     padding-inline: 10px;
   }
-  .history .run {
-    font-size: 12px;
-  }
-  .history {
-    font-size: 13px;
-  }
   .pricing {
     width: 100%;
   }
 }
 @media (max-width: 1020px) {
-  .history,
   .machines,
-  .history tbody,
   .machines tbody {
     display: block;
   }
-  .history thead,
   .machines thead {
     position: absolute;
     width: 1px;
@@ -528,47 +516,20 @@ section th {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .history tr,
   .machines tr {
     display: grid;
     padding: 14px 16px;
     gap: 6px 14px;
     white-space: normal;
   }
-  .history tr + tr,
   .machines tr + tr {
     border-top: 1px solid var(--line);
   }
-  .history tr {
-    grid-template-columns: 1fr 1fr 1fr;
-    align-items: center;
-  }
-  .history td,
   .machines td {
     padding: 0;
     border: none;
     overflow-wrap: anywhere;
   }
-  .history small {
-    display: inline;
-    margin-left: 8px;
-  }
-  .history .identifier {
-    grid-column: span 2;
-  }
-  .history .run {
-    font-size: 13px;
-  }
-  .history .status {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .history .domains {
-    grid-column: 3;
-    grid-row: 2;
-  }
-  .history .cost,
-  .history .elapsed,
   .machines .amount {
     text-align: left;
   }
@@ -666,55 +627,10 @@ section th {
   .tabs {
     gap: 18px;
   }
-  .history tr {
-    position: relative;
-    grid-template-columns: 1fr auto;
-    gap: 5px 10px;
-    align-items: start;
-  }
-  .history .identifier {
-    grid-column: 1 / -1;
-  }
-  .history .run::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-  }
-  .history .domains,
-  .history .status,
-  .history .cost {
-    grid-column: 2;
-    text-align: right;
-  }
-  .history .started {
-    color: var(--muted);
-  }
-  .history .status {
-    grid-row: 3;
-  }
-  .history .domains {
-    max-width: 135px;
-    font-weight: 600;
-  }
-  .history .elapsed {
-    white-space: nowrap;
-  }
-  .history .machine {
-    grid-column: 1;
-  }
 }
 @media (max-width: 375px) {
   nav a {
     font-size: 13px;
-  }
-  .history tr {
-    padding: 12px;
-  }
-  .history .elapsed {
-    white-space: normal;
-  }
-  .history .domains {
-    max-width: 100px;
   }
   .jumps {
     gap: 4px;

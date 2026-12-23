@@ -100,8 +100,56 @@ Use `BENCH_PORT` to select another local port.
 The launcher rebuilds `web/dist` and reads the current local catalog.
 Use `python -m bench.publish publish --pending` with an empty queue to initialize a blank catalog.
 
-**Run results** lists ten entries per page.
-Use **Older** or **Newer** to change pages.
+## Explore and compare results
+
+**All runs** lists ten entries per page, newest first.
+Use **Next**, **Previous** or the page selector.
+Search across the full catalog by run ID, machine, workload, model or dataset.
+Use **More filters** for source, dataset, inclusive IST dates, load type, load, GPU count and measurement limits.
+Choose a workload before you set a throughput limit because throughput units vary.
+Enter error limits as percentages and p95 latency in seconds.
+All load filters must match one measurement.
+Missing values fail a numeric filter.
+
+Each row shows one matching measurement.
+The app prefers a selected load from the reported repeat, then the first matching measured load.
+A plus sign shows how many other entries match in the same run.
+Open **Preview** to inspect all loads and repeats.
+Use the arrows to browse the filtered list and **Add to comparison** to select the current load.
+Press Escape to close the preview.
+
+**Best runs** shows the best observed value in each group with at least two distinct qualifying runs.
+Choose the highest throughput or the lowest latency, first response time, time per output token, error rate or unit cost.
+Select the run count to see the full ranking.
+Select **Compare pair** to compare the top two with the second as the baseline.
+For example, open [ASR at 32 clients](http://127.0.0.1:8000/#/results?view=best&domain=asr&axis=clients&load=32) with the pilot catalog.
+
+- Groups match workload, model, dataset, mode, GPU count, load type and load.
+  Recorded model revisions and protocol IDs must also match.
+  Machines can differ.
+- Only the reported repeat contributes to rankings.
+  The app excludes demos, partial runs, known failures, shortfalls in completed requests, token estimates, missing group labels and missing metric values.
+  Unit cost requires a recorded price.
+  Equal values keep the newest run first.
+- Historical groups can lack a final status or detailed protocol.
+  Their rankings show observations only.
+  Filter by **Complete** to require a recorded successful status.
+
+Select two to four runs across pages or filters and choose **Compare**.
+Use **Set baseline** to move a run to the first column.
+The percentage is the change from that baseline.
+Different settings, unavailable values and a zero baseline suppress the percentage.
+The comparison can still show raw measurements.
+Filters, selections and comparisons stay in the URL.
+A withdrawn or revised measurement cannot silently replace a saved comparison.
+
+To upgrade an older catalog, check the pending queue and run `python -m bench.publish publish --pending`.
+The first upgrade reads each detail once to build the compressed measurement index.
+Rebuild any static snapshot after the upgrade.
+The local Cloudflare launcher upgrades its simulated bucket on startup.
+
+## Inspect a run
+
 Open a record to inspect measured GPU time, costs, repeats and per-load metrics.
 A price edit applies only to the open view.
 A dash means that the inputs are insufficient.

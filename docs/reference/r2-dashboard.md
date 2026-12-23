@@ -21,14 +21,15 @@ The hosted snapshot remains an option before activation.
 ### Storage measurements
 
 The C-DAC pilot wrote 130 trial groups with 146 loads.
-It used 115,406 bytes and 242 Class A and 244 Class B publisher operations in the simulator, excluding retries and subsequent verification.
+It used 131,278 bytes and 243 Class A and 245 Class B publisher operations in the simulator, excluding retries and subsequent verification.
 Reimport created no new objects.
-The complete local release uses 137,094 bytes of detail data and 135,813 bytes of indexes and root data.
-At 510 objects, the 1 KiB planning margin brings the estimate to 795,147 bytes.
+The complete local release uses 137,094 bytes of detail data and 172,735 bytes of indexes and root data.
+The compressed measurement index uses 36,843 of those bytes.
+At 511 objects, the 1 KiB planning margin per object brings the estimate to 833,093 bytes.
 
 For a sizing exercise, cycle through the 327 pilot rows with distinct IDs and digests, reuse the measured compressed sizes and rebuild the indexes.
-At ten records a day the modeled active catalog uses 252,767 bytes after 30 days and 2,919,492 bytes after 365 days.
-With the object margin, the annual estimate is 6,958,148 bytes.
+At ten records a day the modeled active catalog uses 287,255 bytes after 30 days and 3,229,038 bytes after 365 days.
+With the object margin, the annual estimate is 7,275,886 bytes.
 This excludes rollback history, orphan files and other applications.
 Full multi-domain runs can be larger.
 Measure these separately before allocating production space.
@@ -54,7 +55,7 @@ The plan includes work that still needs site and cloud validation.
 
 The local pilot contains 186 C-DAC records, 140 Intel records and one Adani record.
 These are historical trial groups and one run folder, with 429 measured loads in total.
-The initial active catalog occupies 272,907 bytes across 510 files, excluding UI assets and rollback history.
+The active catalog occupies 309,829 bytes across 511 files, excluding UI assets and rollback history.
 The Intel run ledger still needs reconciliation.
 No GPU site, Cloudflare resource or billing setting was changed for this pilot.
 
@@ -88,7 +89,7 @@ Use that evidence to test the importer, cost calculations and UI before enabling
 | Decision | Proposed default |
 | --- | --- |
 | Audience | Use Cloudflare Access for the internal team on one hostname. Publish aggregate measurements only. |
-| History | Open on the newest 10 runs across all machines. Add **Older** and **Newer** in the same tab. Keep all current run details. |
+| History | Open on the newest 10 runs across all machines. Filter across all pages and select up to four runs. Keep all current run details. |
 | Storage | Enforce an 8 GB ceiling for projected account usage, including other buckets. Give this project a smaller allocation if necessary. Pause uploads when space is uncertain. |
 | Cost | Include every measured load and repeat. Use the report's selected load for the overview speed and unit cost. Show incomplete totals explicitly. |
 | Ownership | Site operators collect exports. One designated publisher controls R2 writes and cleanup. A data owner approves the fields and historical exceptions. |
@@ -248,7 +249,7 @@ The same routes and controls appear in development, staging and production.
 
 | Existing UI | Change in the same app | Route |
 | --- | --- | --- |
-| [HistoryPage](../../web/src/pages/HistoryPage.jsx) and the Results run picker | Make the history table the single run list. Replace polling with **Refresh**, **Older** and **Newer**. Remove selection for comparison, baseline editing and cancellation. | `#/results` |
+| [HistoryPage](../../web/src/pages/HistoryPage.jsx) and the Results run picker | Make the history table the single run list. Use **Refresh** and local pagination. Keep preview, ranking and comparison in this view. The baseline is a display choice only. | `#/results` |
 | [ResultsPage](../../web/src/pages/ResultsPage.jsx) and `DetailPage` | Combine the overview and domain tables in ResultsPage. Reuse the price input and Reset. Remove the separate detail screen, sample outputs, traces, logs and report downloads. | `#/results/:uuid` |
 | [DataPage](../../web/src/pages/DataPage.jsx) | Replace live dataset browsing and media requests with the rendered README and section links. | `#/data` |
 | [MachinePage](../../web/src/pages/MachinePage.jsx) | Replace the current host check, setup buttons and price editor with one table for all registered machines. | `#/machine` |
@@ -266,12 +267,13 @@ Use one overview table and one load table with a column definition per domain.
 Keep labels, units, precision and missing-value rules in those definitions.
 Changing domain tabs selects rows from the loaded run.
 Changing the price updates the overview, totals and load rows together without a network request.
-Keep the list cursor in the URL so **All runs** and browser Back restore the reader's place.
+Keep filters, page and measurement selections in the URL so browser Back restores the view.
+Include a digest prefix in each measurement reference to detect a revised run.
 Keep the price override in memory and clear it when the run changes.
 
 - Retain [`ui.jsx`](../../web/src/ui.jsx) formatters, loading and error states and [`load.js`](../../web/src/load.js) protection against stale responses.
   Adapt the existing table styles for keyboard navigation and horizontal scrolling on small screens.
-- Reduce [`api.js`](../../web/src/api.js) to the two [read requests](#private-read-interface) for list and detail.
+- Reduce [`api.js`](../../web/src/api.js) to the [read requests](#private-read-interface) for summaries, measurements and detail.
   Remove mutation methods, arbitrary file access and the demo switch.
   Bundle the approved dataset and machine views at build time so both remain usable if the run catalog is unavailable.
 - Replace the student cost functions in [`cost.js`](../../web/src/cost.js) with the [measured cost calculations](#gpu-time-run-cost-and-unit-cost).
@@ -313,6 +315,8 @@ The CLI demo plan remains available for CPU tests.
 | --- | --- |
 | **Benchmark data** | Render [the datasets README](../datasets/README.md) at build time with tables. Generate jumps from its level-two headings. Resolve relative links against the file in GitHub at the deployed commit. Disable raw HTML and unsafe URL schemes. |
 | **Run results** | Show linked run ID, start in IST, machine, domains, total at the recorded price and status. Sort by measured start descending with UUID as tie-breaker. Put undated history last. Backfills keep their historical position. |
+| **Best runs** | [Rank matching measurements](../guides/web.md#explore-and-compare-results) across all pages. Show the leading pair, the difference and the full group on request. |
+| **Compare runs** | Inspect two to four runs side by side. Change the baseline or measured load locally. Suppress relative differences for incompatible measurements. |
 | **Run details** | Show machine and GPU snapshot, start, GPU time, editable price and total. Show one overview row per measured domain, with the selected load. Below it show a tab per domain with model, dataset, quality and all loads grouped by trial and repeat. |
 | **Machines** | Generate rows from [the machine registry](../../config/spec.yaml) at build time. Add GPU count, type, memory per GPU, approved display alias, CPU, logical CPUs, RAM and price status. Keep hostname matching rules private. Show **Not set** for missing fields and **Placeholder** for the current Ryzen price. |
 
@@ -435,6 +439,7 @@ Add a query database only if measured search or write requirements exceed this d
 | Request | Result |
 | --- | --- |
 | `/api/v1/runs` with optional opaque cursor | Up to 10 rows, generation, publication time and navigation cursors. Bind cursor positions to that generation. On change return 409 and offer a refresh. |
+| `/api/v1/runs?view=explore` | One compressed measurement array per request. Read the count, generation, publication time and next cursor from response headers. Reject mixed generations. Older catalogs fall back to summary pages. |
 | `/api/v1/runs/{uuid}` | Current approved run detail after exact UUID validation and catalog membership check. Return 404 for withdrawn or unknown IDs. |
 | Asset paths | Serve the built shell, dataset page, machine projection and hashed assets. Keep unknown API paths out of the shell fallback. |
 
@@ -445,9 +450,10 @@ Treat an initialized empty catalog as a valid empty list.
 ### Object layout and commit order
 
 ```text
-v1/current.json                    generation, ordered page digests, lookup digests
+v1/current.json                    generation, page, lookup and measurement digests
 v1/pages/<digest>.json             up to 100 summary rows in display order
 v1/lookup/<digest>.json            one UUID partition mapping IDs to detail digests
+v1/metrics/<digest>.json.gz        comparison measurements for up to 500 runs
 v1/details/<digest>.json.gz        one approved run with all loads
 rollback/<generation>.json         previous catalog root for maintenance only
 ```
@@ -460,9 +466,18 @@ Keep pages in multiples of ten except the last page.
 Split full pages on a ten-row boundary and update only affected pages and partitions.
 For example, when 10 new runs arrive, prepend one page instead of shifting every older row.
 Keep page counts in the root so that the reader can locate each ten-row slice.
-Cap the root and each index object at 128 KiB.
+Cap the root, summary pages and lookup partitions at 128 KiB each.
 Test a larger partition count or a different index before reaching this limit.
-The browser never lists R2 objects or downloads the entire history.
+For cross-run analysis the browser reads the full measurement index once per list load or refresh.
+The pilot needs two object reads, one root and one measurement file.
+The browser fetches full details only when a reader opens a run.
+It never lists bucket contents.
+The publisher builds measurement files from the oldest records first, with up to 500 runs or about 1 MiB of JSON before compression.
+A single larger run stays intact.
+The publisher verifies the projected fields against the approved run documents during catalog verification.
+Budget checks, rollback retention and cleanup include these files.
+Monitor total transfer size and browser memory as the catalog grows.
+Move filtering to the server if full index downloads become too costly.
 
 1. Serialize publish, restore and cleanup on the designated publisher.
    Read the root and its ETag, then compute the new catalog and its incremental storage cost locally.

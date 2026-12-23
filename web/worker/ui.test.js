@@ -20,6 +20,8 @@ test("the built dashboard browses a run, reprices locally and shows the static v
     id,
     repeat: 1,
     domain: "asr",
+    model: "Indic-Transcribe-Core",
+    dataset: "ReadNet + FLEURS",
     mode: "served_asr",
     selected: 0,
     loads: [
@@ -40,7 +42,16 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   const calls = [];
   globalThis.fetch = async (url) => {
     calls.push(url);
-    if (url === "/api/v1/runs") return Response.json({ count: 1, offset: 0, rows: [row] });
+    if (url === "/api/v1/runs?view=explore")
+      return Response.json(
+        Array.from({ length: 12 }, (_, i) => ({
+          ...row,
+          id: i ? "other-" + i : id,
+          reported: 1,
+          trials: [{ ...trial, loads: [{ ...trial.loads[0], rate: 100 + i }] }],
+        })),
+        { headers: { "X-Run-Count": "12", "X-Generation": "test" } },
+      );
     if (url === "/api/v1/runs/" + id)
       return Response.json({
         ...row,
@@ -59,6 +70,35 @@ test("the built dashboard browses a run, reprices locally and shows the static v
     }
     assert.fail("Missing " + text + " in " + document.body.textContent.slice(0, 300));
   }
+  await waitFor("cdac-831a4341");
+  const click = (text) =>
+    Array.from(document.querySelectorAll("button"))
+      .find((b) => b.textContent === text)
+      .click();
+  document.querySelector(".check input").click();
+  await waitFor("Compare (1)");
+  click("Next");
+  await waitFor("cdac-other-10");
+  document.querySelector(".check input").click();
+  await waitFor("Compare (2)");
+  click("Compare (2)");
+  await waitFor("+10.0%");
+  click("Set baseline");
+  await waitFor("-9.1%");
+  click("Back to results");
+  await waitFor("Clear selection");
+  click("Best runs");
+  await waitFor("Compare pair");
+  click("12 runs");
+  await waitFor("12 comparable runs");
+  assert.equal(document.querySelector("a.run").textContent, "cdac-other-11");
+  click("All runs");
+  await waitFor("cdac-831a4341");
+  const filter = document.querySelector('[aria-label="All workloads"]');
+  filter.value = "ocr";
+  filter.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await waitFor("No matching runs");
+  click("Clear filters");
   await waitFor("cdac-831a4341");
   document.querySelector("a.run").click();
   await waitFor("$0.0074");
@@ -84,7 +124,7 @@ test("the built dashboard browses a run, reprices locally and shows the static v
   await waitFor("Intel Arc Pro B70");
   document.querySelector('a[href="#/data"]').click();
   await waitFor("Benchmark datasets and models");
-  assert.deepEqual(calls, ["/api/v1/runs", "/api/v1/runs/" + id]);
+  assert.deepEqual(calls, ["/api/v1/runs?view=explore", "/api/v1/runs/" + id]);
   let finish;
   globalThis.fetch = () =>
     new Promise((resolve) => {

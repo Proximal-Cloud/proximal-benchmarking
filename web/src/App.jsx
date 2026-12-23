@@ -16,9 +16,13 @@ function Detail({ redirect }) {
 
 export default function App() {
   const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
+  const page = params.get("page");
+  const group = params.get("group");
+  const comparing = params.has("compare");
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [pathname, search]);
+  }, [pathname, page, comparing, group]);
   return (
     <>
       <a

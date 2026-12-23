@@ -133,7 +133,7 @@ export function ErrorNote({ error, reload }) {
     <div className="notice" role="alert">
       <p>{error.message}</p>
       {error.status === 409 ? (
-        <a href="#/results">Show latest runs</a>
+        <button onClick={reload}>Show latest runs</button>
       ) : (
         <button onClick={reload}>Retry</button>
       )}
