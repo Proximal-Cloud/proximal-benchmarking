@@ -239,6 +239,25 @@ class OwnServers(unittest.TestCase):
         _, env = self.command("bench.workloads.asr.offline")
         self.assertEqual((env["CUDA_VISIBLE_DEVICES"], env["ZE_AFFINITY_MASK"]), ("1", None))
 
+    def test_exporter_preflight_fails_before_server_start(self):
+        runner = self.runner(cells={"socratic": ["gemma31b-w4"]})
+        runner.must = mock.Mock(side_effect=RuntimeError("missing SDK"))
+        self.assertEqual(self.execute(runner), "failed")
+        runner.must.assert_called_once_with([runner.py, "-m", "bench.evidence.preflight"])
+        self.assertFalse(self.commands)
+
+    def test_asr_fallback_only_before_native_result(self):
+        runner = self.runner(cells={"asr": ["indic-transcribe"]}, gpus={"speech": "1"})
+        runner.run = mock.Mock(return_value=1)
+        runner.must = mock.Mock()
+        runner.asr(runner.out)
+        self.assertIn("hf", runner.must.call_args.args[0])
+        runner.must.reset_mock()
+        (runner.out / "asr.json").write_text('{"backend":"nemo"}')
+        with self.assertRaisesRegex(RuntimeError, "Preserved"):
+            runner.asr(runner.out)
+        runner.must.assert_not_called()
+
     def test_an_asr_run_stops_no_server_at_all(self):
         self.execute(self.runner(cells={"asr": ["indic-transcribe"]}, gpus={"speech": "1"}))
         self.assertEqual(self.stops, [])

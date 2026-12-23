@@ -18,6 +18,7 @@ import shutil
 import subprocess
 
 from bench.core import hardware
+from bench.evidence.records import check_exporter
 from bench.workloads.ocr.inputs import IMG_EXT as PAGE_EXT
 
 from . import config, registry
@@ -210,13 +211,19 @@ def check_machine() -> dict:
     pages_ok = _has_page_image()
     sharegpt_ok = sharegpt.is_file()
     plat = "kubernetes" if os.environ.get("KUBERNETES_SERVICE_HOST") else ("docker" if shutil.which("docker") else "bare metal")
+    try:
+        check_exporter(config.VENVS / "bench" / "bin" / "python")
+        exporter_ready = True
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        exporter_ready = False
     steps = [
         {"key": "gpus", "label": "GPUs visible", "ok": bool(g),
          "detail": ", ".join(_gpu_label(x) for x in g) or "nvidia-smi / xpu-smi not found: real benchmarks can't run here"},
         {"key": "disk", "label": f"{DISK_NEEDED_GB} GB free disk", "ok": free_gb >= DISK_NEEDED_GB,
          "detail": f"{free_gb:,.0f} GB free at {disk_path}"},
-        {"key": "envs", "label": "Python environments (setup step 1)", "ok": (config.VENVS / "vllm" / "bin" / "vllm").exists(),
-         "detail": str(config.VENVS / "vllm"), "job": "prep_machine"},
+        {"key": "envs", "label": "Python environments (setup step 1)",
+         "ok": exporter_ready and (config.VENVS / "vllm" / "bin" / "vllm").exists(),
+         "detail": str(config.VENVS / "vllm") if exporter_ready else "ATIF exporter unavailable", "job": "prep_machine"},
         {"key": "hf", "label": "Hugging Face login", "ok": hf_login,
          "detail": "token found" if hf_login else "no token under $HF_HOME: gated models (Gemma, Bodhan) can't be downloaded"},
         {"key": "models", "label": "Model weights (setup step 2)",

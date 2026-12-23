@@ -166,6 +166,17 @@ class BenchmarkTraceTests(unittest.TestCase):
                 self.publish("asr", requests=[dict(latency_s=1)])
         self.assertFalse(self.output.exists())
 
+    def test_failed_validation_preserves_native_asr(self):
+        from unittest.mock import patch
+
+        from bench.evidence.records import write_result
+
+        path = self.root / "asr.json"
+        with patch("atif.validate", return_value=["bad data"]), self.assertRaisesRegex(ValueError, "Invalid"):
+            write_result(path, dict(bench="asr", backend="nemo", run=self.run, requests=[dict(latency_s=1)]))
+        self.assertEqual(json.loads(path.read_text())["backend"], "nemo")
+        self.assertFalse(self.output.exists())
+
     def test_model_worker_uses_benchmark_interpreter(self):
         import os
         import sys

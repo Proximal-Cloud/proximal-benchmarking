@@ -1,14 +1,17 @@
 """Versioned evidence shared by standalone clients and plan runs."""
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
 from functools import lru_cache
 from pathlib import Path
 
+from bench.core.config import ROOT
 from bench.core.hardware import machine_info
 
 
@@ -48,7 +51,27 @@ def revision():
         return None
 
 
+def exporter_python():
+    """Return None for an in-process export, or the benchmark interpreter for model workers."""
+    if sys.version_info >= (3, 12) and importlib.util.find_spec("atif"):
+        return None
+    return Path(os.environ.get("VENVS", "/data/tokenfactory/venvs")) / "bench/bin/python"
+
+
+@lru_cache
+def check_exporter(python):
+    """Check the actual export environment before spending time on inference."""
+    if python is None:
+        mapping = importlib.import_module("bench.evidence.atif.mapping")
+        mapping.v2.StepMetrics()
+    else:
+        if not python.is_file():
+            raise RuntimeError("Missing ATIF environment. Run scripts/00_prep_machine.sh")
+        subprocess.run([python, "-m", "bench.evidence.preflight"], cwd=ROOT, check=True, timeout=30)
+
+
 def run_record(workload, criteria, stop_condition):
+    check_exporter(exporter_python())
     trial = str(uuid.uuid4())
     return dict(version=2, id=trial, run_id=os.getenv("BENCH_RUN_ID", trial),
                 code_revision=revision(), started_at=time.time(), workload=workload,
@@ -109,20 +132,15 @@ def write_result(path: str | os.PathLike, payload: dict, *, checkpoint=False) ->
 
 def publish_traces(path, data):
     """Keep the SDK in the benchmark environment, including for Python 3.11 model workers."""
-    import importlib.util
-    import sys
-
-    from bench.core.config import ROOT
-
+    python = exporter_python()
     path = Path(path).resolve()
     identity = str(uuid.UUID(data["run"]["id"]))
     output = path.parent / "traces" / identity
-    if sys.version_info >= (3, 12) and importlib.util.find_spec("atif"):
+    if python is None:
         from bench.evidence.atif.mapping import export_result
 
         export_result(path, data, output)
     else:
-        python = Path(os.environ.get("VENVS", "/data/tokenfactory/venvs")) / "bench/bin/python"
         if not python.is_file():
             raise RuntimeError("ATIF requires the Python 3.12 benchmark environment. Run scripts/00_prep_machine.sh")
         subprocess.run([python, "-m", "bench.evidence.atif", path, "--result", "--out", output],

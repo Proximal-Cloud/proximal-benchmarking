@@ -21,7 +21,7 @@ source scripts/env.sh
 export HF_HUB_OFFLINE=1            # everything is pre-downloaded; never wait on the network
 export TF_MACHINE=${MACHINE:-${TF_MACHINE:-}}   # saved with every result file
 PY="$VENVS/bench/bin/python"
-[ -x "$PY" ] || PY="$VENVS/vllm/bin/python"   # the vLLM env has everything the clients need
+"$PY" -m bench.evidence.preflight || { echo "!! Run scripts/00_prep_machine.sh to install the ATIF exporter" >&2; exit 1; }
 ENGINE=${LLM_ENGINE:-vllm}
 case "$ENGINE" in
   vllm|llm-scaler) ;;
@@ -152,12 +152,19 @@ if [ "${SKIP_BODHAN:-0}" != "1" ]; then
     --out "$RES/tts_hf.json" > "$RES/tts_hf.log" 2>&1 || sweep_status=1
   tail -n 3 "$RES/tts_hf.log"
 
-  if [ -s "$INPUTS/audio/manifest.tsv" ]; then ASR_IN="--manifest $INPUTS/audio/manifest.tsv"   # public recordings
-  else ASR_IN="--manifest $INPUTS/tts_wavs/manifest.tsv"; fi
+  manifest="$INPUTS/audio/manifest.tsv"
+  [ -s "$manifest" ] || manifest="$INPUTS/tts_wavs/manifest.tsv"
   echo "   ASR"
-  { run_trial asr_nemo "$VENVS/asr/bin/python" -m bench.workloads.asr.offline $ASR_IN --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --out "$RES/asr.json" \
-    || run_trial asr_hf "$VENVS/asr/bin/python" -m bench.workloads.asr.offline $ASR_IN --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --backend hf --out "$RES/asr.json"; } \
-    > "$RES/asr.log" 2>&1 || sweep_status=1
+  asr_cmd=("$VENVS/asr/bin/python" -m bench.workloads.asr.offline --manifest "$manifest"
+           --work-dir "$INPUTS/asr_utts" --gpu "$BODHAN_GPU" --out "$RES/asr.json")
+  if ! run_trial asr_nemo "${asr_cmd[@]}" > "$RES/asr.log" 2>&1; then
+    if [ -e "$RES/asr.json" ]; then
+      echo "!! ASR failed after saving asr.json. Preserved the result. See asr.log"
+      sweep_status=1
+    else
+      run_trial asr_hf "${asr_cmd[@]}" --backend hf >> "$RES/asr.log" 2>&1 || sweep_status=1
+    fi
+  fi
   tail -n 3 "$RES/asr.log"
 
   if [ -x "$VENVS/ocr/bin/python" ]; then

@@ -99,7 +99,7 @@ class Runner:
         self.ids = planmod.gpu_ids(plan, len(self.gpus))
         self.llm_ids = planmod.llm_gpu_ids(plan, len(self.gpus), self.backend)   # model -> "0" or "0,1"
         py = config.VENVS / "bench" / "bin" / "python"
-        self.py = str(py if py.exists() else config.VENVS / "vllm" / "bin" / "python")
+        self.py = str(py)
         if self.demo:
             self.py = sys.executable
         self.children: list[subprocess.Popen] = []
@@ -416,6 +416,8 @@ class Runner:
         cmd = [self.venv("asr"), "-m", self.workload_module("asr"), "--manifest", manifest, "--work-dir", inputs / "asr_utts", "--gpu", G,
                "--out", R / "asr.json"]
         if self.run(cmd, R / "asr.log", self.device_env(G)) != 0:
+            if (R / "asr.json").exists():
+                raise RuntimeError("ASR failed after saving asr.json. Preserved the result. See asr.log")
             print("   NeMo backend failed; retrying with the hf backend", flush=True)
             self.must(cmd + ["--backend", "hf"], R / "asr.log", self.device_env(G))
 
@@ -468,6 +470,14 @@ class Runner:
         """Run the whole plan: list the steps, do one pass per repeat (reporting the middle one when
         there are several), always stop the model servers it started, and save the final state (done, partial,
         failed or cancelled) in run.json. Returns the exit code: 0 for done or partial, else 1."""
+        if not self.demo:
+            try:
+                self.must([self.py, "-m", "bench.evidence.preflight"])
+            except (OSError, RuntimeError) as exc:
+                self.state = "failed"
+                self.save()
+                print(f"Benchmark environment unavailable ({exc}). Run scripts/00_prep_machine.sh", flush=True)
+                return 1
         n = self.plan["repeats"]
         tags = [""] if n == 1 else [f"rep{i}/" for i in range(1, n + 1)]
         for i, t in enumerate(tags):
