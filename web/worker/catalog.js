@@ -2,7 +2,7 @@
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[45][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 function object(kind, digest) {
   if (!/^[0-9a-f]{64}$/.test(digest)) throw Error("Invalid index");
-  return "v1/" + kind + "/" + digest + ".json" + (kind === "details" ? ".gz" : "");
+  return "v1/" + kind + "/" + digest + ".json" + (kind === "details" || kind === "metrics" ? ".gz" : "");
 }
 
 export function json(value, status = 200) {
@@ -43,6 +43,33 @@ async function list(url, root, get) {
   });
 }
 
+function compressed(request, file, headers) {
+  if (/\bgzip\b/.test(request.headers.get("accept-encoding") || "")) {
+    headers["Content-Encoding"] = "gzip";
+    return new Response(file.body, { headers, encodeBody: "manual" });
+  }
+  return new Response(file.body.pipeThrough(new DecompressionStream("gzip")), { headers });
+}
+
+async function explore(request, url, root, get) {
+  const cursor = url.searchParams.get("cursor");
+  if (cursor && !/^[a-f0-9]{32}\.\d{1,9}$/.test(cursor)) return json({ detail: "Invalid cursor" }, 400);
+  if (cursor && cursor.split(".")[0] !== root.generation)
+    return json({ detail: "Results changed while loading. Refresh to see the latest runs." }, 409);
+  const i = cursor ? Number(cursor.split(".")[1]) : 0;
+  if (!root.count && !cursor) return json({ rows: [], count: 0, published: root.published });
+  if (!root.explore[i]) return json({ detail: "Invalid page" }, 400);
+  const headers = {
+    "Content-Type": "application/json",
+    "Cache-Control": "private, no-store",
+    "X-Run-Count": String(root.count),
+    "X-Published": root.published,
+    "X-Generation": root.generation,
+  };
+  if (i + 1 < root.explore.length) headers["X-Next"] = root.generation + "." + (i + 1);
+  return compressed(request, await get(object("metrics", root.explore[i])), headers);
+}
+
 export async function readCatalog(request, get) {
   if (!["GET", "HEAD"].includes(request.method)) return json({ detail: "Read only" }, 405);
   const url = new URL(request.url);
@@ -54,6 +81,8 @@ export async function readCatalog(request, get) {
   try {
     const root = await (await get("v1/current.json")).json();
     if (root.schema !== 1 || !Array.isArray(root.pages)) throw Error("Unknown catalog");
+    if (!id && url.searchParams.get("view") === "explore" && root.explore)
+      return await explore(request, url, root, get);
     if (!id) return await list(url, root, get);
     const partition = root.lookup[id.slice(0, 2)];
     if (!partition) return missing();
@@ -65,11 +94,7 @@ export async function readCatalog(request, get) {
       "Cache-Control": "private, no-store",
       ETag: '"' + digest + '"',
     };
-    if (/\bgzip\b/.test(request.headers.get("accept-encoding") || "")) {
-      headers["Content-Encoding"] = "gzip";
-      return new Response(file.body, { headers, encodeBody: "manual" });
-    }
-    return new Response(file.body.pipeThrough(new DecompressionStream("gzip")), { headers });
+    return compressed(request, file, headers);
   } catch {
     return json({ detail: "Catalog unavailable. Check the publisher and retry." }, 503);
   }

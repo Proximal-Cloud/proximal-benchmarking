@@ -1,5 +1,7 @@
 """Publish immutable content first. A single conditional root write commits a batch."""
 
+import gzip
+import io
 import random
 import re
 import sys
@@ -28,7 +30,95 @@ HEX = re.compile("[a-f0-9]{64}")
 def key(kind, hash_):
     if not HEX.fullmatch(hash_):
         raise ValueError("invalid digest")
-    return f"v1/{kind}/{hash_}.json" + (".gz" if kind == "details" else "")
+    return f"v1/{kind}/{hash_}.json" + (".gz" if kind in ("details", "metrics") else "")
+
+
+def project(doc):
+    """Keep the measurements needed for comparisons out of the ten-row list."""
+    trials = []
+    for trial in doc["trials"]:
+        fields = (
+            "domain",
+            "model",
+            "dataset",
+            "mode",
+            "repeat",
+            "selected",
+            "protocol",
+            "model_revision",
+            "score",
+        )
+        entry = {k: trial[k] for k in fields if k in trial}
+        metrics = (
+            "axis",
+            "load",
+            "gpus",
+            "rate",
+            "p95",
+            "first",
+            "tpot",
+            "wer",
+            "cer",
+            "failed",
+            "issued",
+            "planned",
+            "completed",
+        )
+        entry["loads"] = [
+            {k: load[k] for k in metrics if load.get(k) is not None}
+            for load in trial["loads"]
+        ]
+        trials.append(entry)
+    return summarize(doc) | {
+        "trials": trials,
+        "reported": doc["reported"],
+        "price_status": doc.get("price_status"),
+    }
+
+
+def read_metrics(store, root):
+    records = {}
+    for sha in (root or {}).get("explore", []):
+        blob, _ = store.get(key("metrics", sha))
+        if not blob or digest(blob) != sha:
+            raise ValueError("missing or corrupt comparison index")
+        with gzip.GzipFile(fileobj=io.BytesIO(blob)) as stream:
+            data = stream.read(3 * 1024**2 + 1)
+        if len(data) > 3 * 1024**2:
+            raise ValueError("oversize comparison index")
+        for row in read_json(data):
+            if row["id"] in records:
+                raise ValueError("duplicate comparison entry")
+            records[row["id"]] = row
+    return records
+
+
+def add_metrics(root, pending, rows, records):
+    # Build oldest-first so an append usually changes only the newest shard.
+    def shard(batch):
+        blob = gzip.compress(
+            b"[" + b",".join(reversed(batch)) + b"]", compresslevel=6, mtime=0
+        )
+        sha = digest(blob)
+        pending[key("metrics", sha)] = blob
+        return sha
+
+    parts, batch, size = [], [], 0
+    for row in sorted(rows.values(), key=lambda r: (r["started"] or "", r["id"])):
+        record = records[row["id"]]
+        if record["digest"] != row["digest"]:
+            raise ValueError("stale comparison entry")
+        data = encode(record)
+        if batch and (len(batch) >= 500 or size + len(data) > 1024**2):
+            parts.append(shard(batch))
+            batch, size = [], 0
+        batch.append(data)
+        size += len(data) + 1
+    if batch:
+        parts.append(shard(batch))
+    root["explore"] = parts[::-1]
+    if len(encode(root)) > MAX_INDEX:
+        raise ValueError("catalog root too large")
 
 
 def fetch(store, kind, sha):
@@ -125,8 +215,15 @@ def verify(store, root):
         expected.add(key("lookup", h))
     if set(lookup) != set(rows) or set(rows).intersection(root["withdrawn"]):
         raise ValueError("invalid lookup membership")
+    metrics = read_metrics(store, root)
+    if "explore" in root:
+        if list(metrics) != list(rows):
+            raise ValueError("comparison index membership mismatch")
+        expected.update(key("metrics", sha) for sha in root["explore"])
     for rid, h in lookup.items():
         doc = fetch(store, "details", h)
+        if "explore" in root and project(doc) != metrics[rid]:
+            raise ValueError("comparison measurement mismatch")
         if summarize(doc) != rows[rid]:
             raise ValueError("run summary mismatch")
         expected.add(key("details", h))
@@ -199,6 +296,7 @@ def seed(source, target, limit, preview=False):
 
 def commit(store, docs, limit, expected, withdraw, restore, preview):
     old, etag = root_at(store)
+    source = old
     rows = rows_at(store, old)
     blocked = set((old or {}).get("withdrawn", []))
     pending = {}
@@ -208,6 +306,7 @@ def commit(store, docs, limit, expected, withdraw, restore, preview):
             raise ValueError("invalid generation")
         backup = read_json(store.get(f"rollback/{restore}.json")[0] or b"{}")
         verify(store, backup)
+        source = backup
         blocked.update(backup["withdrawn"])
         rows = {i: r for i, r in rows_at(store, backup).items() if i not in blocked}
     if withdraw:
@@ -232,9 +331,16 @@ def commit(store, docs, limit, expected, withdraw, restore, preview):
             raise ValueError(f"conflicting revision for {rid}, expected {prior}")
         rows[rid] = updates[rid] = row
         pending[key("details", h)] = blob
-    if old and not (updates or restore or withdraw):
+    if old and "explore" in old and not (updates or restore or withdraw):
         return old
     root, indexes = build(rows, blocked)
+    records = read_metrics(store, source)
+    for doc in docs:
+        records[doc["id"]] = project(doc)
+    for rid, row in rows.items():
+        if rid not in records:
+            records[rid] = project(fetch(store, "details", row["digest"]))
+    add_metrics(root, indexes, rows, records)
     pending.update(indexes)
     if old:
         pending[f"rollback/{old['generation']}.json"] = encode(old)
@@ -274,9 +380,7 @@ def cleanup(store, journal, apply=False, now=None):
                 expired.add(name)
             else:
                 keep.update(verify(store, read_json(store.get(name)[0])))
-    pattern = (
-        r"v1/(?:(?:pages|lookup)/[0-9a-f]{64}\.json|details/[0-9a-f]{64}\.json\.gz)"
-    )
+    pattern = r"v1/(?:(?:pages|lookup)/[0-9a-f]{64}\.json|(?:details|metrics)/[0-9a-f]{64}\.json\.gz)"
     candidates = {
         name: size
         for name, size, modified in items

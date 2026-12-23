@@ -138,6 +138,25 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.publish(self.doc)
 
+    def test_upgrade_and_verify_comparison_index(self):
+        root = self.publish(self.doc)
+        old = {k: v for k, v in root.items() if k != "explore"}
+        self.store.put(
+            catalog.ROOT, contract.encode(old), catalog.root_at(self.store)[1]
+        )
+        catalog.verify(self.store, old)
+        upgraded = self.publish()
+        self.assertEqual(upgraded["explore"], root["explore"])
+        index = catalog.read_metrics(self.store, upgraded)
+        trial = index[self.doc["id"]]["trials"][0]
+        self.assertEqual(trial["loads"][1]["rate"], 50)
+        self.assertNotIn("samples", trial)
+        self.assertEqual(self.publish(withdraw=self.doc["id"])["explore"], [])
+        name = catalog.key("metrics", upgraded["explore"][0])
+        self.store.put(name, b"bad", self.store.get(name)[1])
+        with self.assertRaisesRegex(ValueError, "corrupt comparison"):
+            catalog.verify(self.store, upgraded)
+
     def test_budget_snapshot_and_cleanup(self):
         with self.assertRaises(ValueError):
             catalog.publish(self.store, [self.doc], 1)

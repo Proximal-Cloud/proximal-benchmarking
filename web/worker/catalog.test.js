@@ -86,3 +86,21 @@ test("Worker denies unauthenticated, raw asset and write requests", async () => 
   assert.equal(response.headers.get("content-encoding"), "gzip");
   assert.deepEqual(JSON.parse(gunzipSync(await response.arrayBuffer())), demo);
 });
+
+test("comparison shards use the current catalog and expose generation-bound cursors", async () => {
+  const fetchIndex = async (name) => {
+    if (name === "v1/current.json") return Response.json({ ...objects[name], count: 2, explore: [h, h] });
+    assert.equal(name, "v1/metrics/" + h + ".json.gz");
+    return new Response(gzipSync(JSON.stringify([demo])));
+  };
+  const request = (suffix = "") => readCatalog(new Request(url + "?view=explore" + suffix), fetchIndex);
+  const first = await request();
+  assert.equal(first.headers.get("x-run-count"), "2");
+  assert.deepEqual(await first.json(), [demo]);
+  assert.equal(first.headers.get("x-next"), generation + ".1");
+  assert.equal((await request("&cursor=" + generation + ".1")).headers.get("x-next"), null);
+  assert.equal((await request("&cursor=" + generation + ".2")).status, 400);
+  assert.equal((await request("&cursor=" + "c".repeat(32) + ".1")).status, 409);
+  assert.equal((await request("&cursor=bogus")).status, 400);
+  assert.equal((await (await read("?view=explore")).json()).rows.length, 10);
+});

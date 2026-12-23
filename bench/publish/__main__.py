@@ -257,6 +257,8 @@ def initialize_mock(home):
         store = R2(mock.BUCKET, mock=mock.session(home))
         root, _ = root_at(store)
         if root:
+            if "explore" not in root:
+                root = publish(store, [], allocation(home, mock.BUCKET, simulated=True))
             print(f"Resuming {root['count']} local records", flush=True)
             return
         if any((home / "pending").glob("*.json.gz")):
@@ -265,6 +267,8 @@ def initialize_mock(home):
         source = Directory(home.parent / "catalog")
         if root_at(source)[0]:
             root = seed(source, store, limit)
+            if "explore" not in root:
+                root = publish(store, [], limit)
         else:
             docs = []
             for name in (
