@@ -39,6 +39,24 @@ printf '%s\n' "$ENGINE" > "$RES/llm_engine"
 if [ "$GPU_BACKEND" = xpu ]; then
   xpu-smi discovery --dump 1,2,8,16 > "$RES/xpu.log" 2>&1 || xpu-smi discovery >> "$RES/xpu.log" 2>&1
 fi
+domains=()
+if [ "${SKIP_LLM:-0}" != 1 ]; then
+  [ "${SKIP_SOCRATIC:-0}" = 1 ] || domains+=(socratic)
+  [ "${SKIP_PUBLIC:-0}" = 1 ] || domains+=(short)
+fi
+[ "${SKIP_BODHAN:-0}" = 1 ] || domains+=(asr ocr)
+if [ "${SKIP_BODHAN:-0}" != 1 ] || [ "${SKIP_TTS_VLLM:-0}" != 1 ]; then domains+=(tts); fi
+finish_sweep() {
+  local rc=$? state=done
+  if [ "$rc" -eq 130 ] || [ "$rc" -eq 143 ]; then state=cancelled
+  elif [ "$rc" -ne 0 ]; then state=partial; fi
+  "$PY" -m bench.publish finish "$RES" --state "$state" || echo "Dashboard export pending: $RES" >&2
+  return "$rc"
+}
+trap finish_sweep EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"$PY" -m bench.publish begin "$RES" --machine "$TF_MACHINE" --domains "${domains[@]}" || echo "Dashboard export unavailable" >&2
 PUBLIC_CLIENT=()
 PORT_OVERRIDE=${PORT_OVERRIDE:-}
 if [ -n "${VLLM_BENCH_CMD:-}" ]; then PUBLIC_CLIENT=(--vllm "$VLLM_BENCH_CMD"); fi

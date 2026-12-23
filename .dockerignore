@@ -1,6 +1,8 @@
 # Only the app, benchmark clients, shipped configuration and demo assets.
 **
-!requirements-app.txt
+!requirements-runner.txt
+!contracts/*.json
+!bench/publish/*.py
 !requirements-atif.txt
 !app/*.py
 !bench/*.py
@@ -30,15 +32,6 @@
 !tests/fixtures/asr.json
 !tests/fixtures/ocr.json
 !tests/fixtures/tts_hf.json
-!web/package.json
-!web/package-lock.json
-!web/index.html
-!web/vite.config.js
-!web/src/*.js
-!web/src/*.jsx
-!web/src/*.css
-!web/src/pages/*.jsx
-!web/src/demo-app.json
 **/.env*
 **/*credential*
 **/*secret*
