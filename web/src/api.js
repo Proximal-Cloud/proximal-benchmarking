@@ -1,38 +1,41 @@
-// Thin fetch wrapper: JSON in, JSON out, errors as Error(message) with .status.
+export const indexURL = "/api/v1/runs?view=explore";
 
-// `npm run build:demo` builds a static preview that answers from src/demo.js instead of a server.
-export const isDemo = import.meta.env.VITE_DEMO === "1";
-
-async function call(method, url, body, opts = {}) {
-  if (isDemo) return (await import("./demo.js")).handle(method, url, body);
-  const res = await fetch(url, {
-    method,
-    credentials: "same-origin",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: opts.signal,
-  });
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    /* no body */
+async function read(url, signal) {
+  const response = await fetch(url, { signal, credentials: "same-origin", redirect: "error" });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.detail || "Unable to load results. Refresh to sign in again.");
+    error.status = response.status;
+    throw error;
   }
-  if (!res.ok) {
-    const d = data && data.detail;
-    const err = new Error(typeof d === "string" ? d : (d && JSON.stringify(d)) || `${res.status} ${res.statusText}`);
-    err.status = res.status;
-    throw err;
-  }
-  return data;
+  return { data, headers: response.headers };
 }
 
 export const api = {
-  get: (url, opts) => call("GET", url, undefined, opts),
-  post: (url, body = {}) => call("POST", url, body),
-  put: (url, body) => call("PUT", url, body),
-  patch: (url, body) => call("PATCH", url, body),
-  del: (url) => call("DELETE", url),
+  async get(url, { signal } = {}) {
+    if (url !== indexURL) return (await read(url, signal)).data;
+    let next, count, published, generation;
+    const rows = [];
+    do {
+      const { data, headers } = await read(url + (next ? "&cursor=" + encodeURIComponent(next) : ""), signal);
+      if (Array.isArray(data)) {
+        generation ??= headers.get("X-Generation");
+        if (generation !== headers.get("X-Generation")) throw Error("Results changed. Refresh to try again.");
+        count = Number(headers.get("X-Run-Count"));
+        published = headers.get("X-Published");
+        rows.push(...data);
+        next = headers.get("X-Next");
+      } else {
+        // Old snapshots can still be browsed before the publisher builds a measurement index.
+        count = data.count;
+        published = data.published;
+        rows.push(...data.rows);
+        next = data.older;
+      }
+      if (next && (!rows.length || rows.length >= count)) throw Error("Invalid result page.");
+    } while (next);
+    if (rows.length !== count || new Set(rows.map((r) => r.id)).size !== count)
+      throw Error("Incomplete results. Refresh to try again.");
+    return { rows, count, published, generation };
+  },
 };
-
-export const dataFile = (path) => `/api/data/file?path=${encodeURIComponent(path)}`;

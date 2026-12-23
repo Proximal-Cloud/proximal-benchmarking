@@ -1,0 +1,135 @@
+{
+  "id": "2502f7df-45ae-5f1b-b361-1fae7ed359c1",
+  "schema": 1,
+  "started": "2026-01-01T00:00:00Z",
+  "origin": "demo",
+  "machine": "cdac",
+  "price": 0.2,
+  "requested": [
+    "asr",
+    "tts",
+    "ocr",
+    "socratic",
+    "short"
+  ],
+  "status": "done",
+  "reported": 1,
+  "revision": null,
+  "trials": [
+    {
+      "id": "923e0254-7027-5b7e-8ccb-e7ac2f10bad8",
+      "domain": "asr",
+      "model": "Indic-Transcribe-Core",
+      "dataset": "Recorded audio",
+      "mode": "served_asr",
+      "repeat": 1,
+      "selected": 0,
+      "loads": [
+        {
+          "load": 1,
+          "axis": "clients",
+          "seconds": 60,
+          "gpus": 1,
+          "rate": 10,
+          "planned": 10,
+          "issued": 10,
+          "completed": 10,
+          "failed": 0,
+          "p95": 1.2
+        }
+      ]
+    },
+    {
+      "id": "bfd5e65d-ee84-5551-a6b4-749ce1f74ab0",
+      "domain": "tts",
+      "model": "Indic-Speak",
+      "dataset": "Tutoring prompts",
+      "mode": "tts_waveform",
+      "repeat": 1,
+      "selected": 0,
+      "loads": [
+        {
+          "load": 2,
+          "axis": "streams",
+          "seconds": 120,
+          "gpus": 1,
+          "rate": 20,
+          "planned": 10,
+          "issued": 10,
+          "completed": 10,
+          "failed": 0,
+          "p95": 1.2
+        }
+      ]
+    },
+    {
+      "id": "6c0f0c8e-56fc-5dc0-be76-e4d8b8d5abf7",
+      "domain": "ocr",
+      "model": "IndicOCR",
+      "dataset": "Page images",
+      "mode": "ocr",
+      "repeat": 1,
+      "selected": 0,
+      "loads": [
+        {
+          "load": 3,
+          "axis": "workers",
+          "seconds": 180,
+          "gpus": 1,
+          "rate": 30,
+          "planned": 10,
+          "issued": 10,
+          "completed": 10,
+          "failed": 0,
+          "p95": 1.2
+        }
+      ]
+    },
+    {
+      "id": "69d9ded3-321d-52eb-9f45-30cc7f27c46b",
+      "domain": "socratic",
+      "model": "Gemma 4 31B",
+      "dataset": "Socratic",
+      "mode": "llm_sessions",
+      "repeat": 1,
+      "selected": 0,
+      "loads": [
+        {
+          "load": 4,
+          "axis": "students",
+          "seconds": 240,
+          "gpus": 1,
+          "rate": 40,
+          "planned": 10,
+          "issued": 10,
+          "completed": 10,
+          "failed": 0,
+          "p95": 1.2
+        }
+      ]
+    },
+    {
+      "id": "c408e05f-bdab-57a1-8a36-ba15b9ae4960",
+      "domain": "short",
+      "model": "Qwen3 4B",
+      "dataset": "ShareGPT",
+      "mode": "standard",
+      "repeat": 1,
+      "selected": 0,
+      "loads": [
+        {
+          "load": 5,
+          "axis": "clients",
+          "seconds": 300,
+          "gpus": 1,
+          "rate": 50,
+          "planned": 10,
+          "issued": 10,
+          "completed": 10,
+          "failed": 0,
+          "p95": 1.2
+        }
+      ]
+    }
+  ]
+}

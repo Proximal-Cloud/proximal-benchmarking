@@ -1,0 +1,140 @@
+.chart-bar {
+  margin-top: 16px;
+}
+.chart-bar label,
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  gap: 5px;
+}
+.chart-bar label {
+  font-weight: 600;
+}
+.chart-bar select {
+  font-weight: 400;
+}
+.legend {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.plot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.scatter {
+  padding: 14px 18px 18px;
+  min-width: 0;
+}
+.scatter:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.scatter h3 {
+  margin: 0;
+}
+.scatter h3 span {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.plot {
+  position: relative;
+}
+.plot svg {
+  display: block;
+  cursor: crosshair;
+  border-radius: 4px;
+}
+.plot line {
+  stroke: #e1e7ef;
+}
+.plot text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.axis-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 9px 0 0;
+}
+.point-info {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ink);
+  color: #ebf2ff;
+  border-radius: 7px;
+  padding: 10px 13px;
+  box-shadow: 0 3px 13px #14234624;
+  font-size: 13px;
+  line-height: 1.65;
+  max-width: 100%;
+  width: 235px;
+}
+.point-info strong {
+  color: white;
+  font-size: 13px;
+}
+.chart-note {
+  font-size: 13px;
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  .plot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chart-bar .tools {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .chart-bar label {
+    min-width: 0;
+  }
+  .chart-bar select {
+    width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .legend {
+    gap: 4px 10px;
+  }
+  .scatter {
+    padding: 10px 9px 16px;
+  }
+  .chart-bar select {
+    font-size: 14px;
+  }
+  .explorer .switcher button {
+    padding-inline: 9px;
+  }
+  .result-tools {
+    gap: 6px;
+  }
+  .result-tools .primary {
+    padding-inline: 9px;
+  }
+}
+.plot .site-label {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.scatter .title {
+  gap: 4px;
+}
+.scatter h3 span:first-child {
+  font-weight: 600;
+}
+.scatter .title .tools {
+  gap: 5px;
+}
+@media (max-width: 420px) {
+  .plot .site-label {
+    font-size: 11px;
+  }
+}

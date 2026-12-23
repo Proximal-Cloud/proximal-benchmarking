@@ -201,7 +201,7 @@ Use the [comparison guide](comparisons.md) for matched trials, context capacity 
 
 ## Web app
 
-Use the [web app guide](web.md) to start the app, set up accounts, run a plan and configure alerts.
+Use the [dashboard guide](web.md) to run a plan, collect measurements, publish results and configure nightly alerts.
 
 <a id="tutor-quality-the-judge-model"></a>
 <a id="nightly-run-with-alerts"></a>

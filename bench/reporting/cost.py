@@ -109,7 +109,7 @@ def main():
     machine = {}
     for p in sorted(R.glob("*.json")):
         d = load_json(p)
-        if isinstance(d, dict) and d.get("machine"):
+        if isinstance(d, dict) and isinstance(d.get("machine"), dict):
             machine = d["machine"]
             if machine.get("gpus"):
                 break
@@ -123,6 +123,7 @@ def main():
     evidence = []
     protocols = {}
     trials = {}
+    selected_loads = {}  # Preserve exact choices for the read-only dashboard.
     trail = R / "trials.tsv"
     if trail.is_file():
         for event in trail.read_text().splitlines():
@@ -173,6 +174,7 @@ def main():
     asr_api = day["asr_minutes"] * api["bodhan_hosted"]["asr_inr_per_audio_minute"] / fx
     best = next((l for l in (asr or {}).get("throughput", []) if l["batch_size"] == 1), None)
     if best and best["rtfx"] > 0:
+        selected_loads["asr.json"] = asr["throughput"].index(best)
         ok = (asr["latency_batch1_s"].get("p95") or 99) <= slo["asr_latency_p95_s"]
         unit("1. ASR", "Indic-Transcribe-core", "1 minute of audio", f"RTFx {best['rtfx']:.0f} (batch {best['batch_size']})",
              60 / best["rtfx"], mref.get("asr_usd_per_min"))
@@ -193,6 +195,7 @@ def main():
         margin = tts_v.get("realtime_margin", slo["tts_realtime_margin"])
         good = [l for l in tts_v["levels"] if (l["stream_speed_x_realtime"].get("p5") or 0) >= margin and not l["errors"]]
         pick = max(good or tts_v["levels"], key=lambda l: l["audio_s_per_s"])
+        selected_loads["tts_vllm.json"] = tts_v["levels"].index(pick)
         unit("2. TTS", "Indic-Speak (vLLM)", "1 minute of audio", f"{pick['audio_s_per_s']:.0f} audio-s per GPU-s ({pick['concurrency']} streams)",
              60 / pick["audio_s_per_s"], None, "Vocos decoder not included")
         unit("2. TTS", "Indic-Speak (vLLM)", "1M characters of text", f"at {cps:.1f} characters per audio second",
@@ -207,6 +210,7 @@ def main():
         if (pick.get("share_hit_max_tokens") or 0) > 0.5:
             notes.append("TTS WARNING: most requests hit max_tokens (wrong stop tokens?), so audio length and cost are unreliable.")
     elif tts_h:
+        selected_loads["tts_hf.json"] = 0
         unit("2. TTS", "Indic-Speak (one stream)", "1 minute of audio", f"RTFx {tts_h['rtfx_single_stream']:.1f}, one stream",
              60 / tts_h["rtfx_single_stream"], None)
         unit("2. TTS", "Indic-Speak (one stream)", "1M characters of text", f"at {cps:.1f} characters per audio second",
@@ -227,6 +231,7 @@ def main():
                 and l["latency_s"]["p95"] <= slo["ocr_page_latency_p95_s"] and not l["errors"]
                 and ("planned" not in l or l.get("pages") == l["planned"]) and l.get("stop_reason", "page_limit") == "page_limit"]
         pick = max(good or ocr["levels"], key=lambda l: l["pages_per_s"])
+        selected_loads["ocr.json"] = ocr["levels"].index(pick)
         unit("3. OCR", "IndicOCR", "1,000 pages", f"{pick['pages_per_s']:.2f} pages/s ({pick['workers']} model copies)",
              1000 / pick["pages_per_s"], mref.get("ocr_usd_per_1k_pages"))
         add("3. OCR (10 pages)", "IndicOCR", f"{pick['workers']} model cop{'y' if pick['workers'] == 1 else 'ies'}",
@@ -270,6 +275,7 @@ def main():
                 raw["sessions"].append((res, None, label))
         else:
             raw["sessions"].append((res, lv["concurrency"], label))
+            selected_loads[f"socratic_{tname}.json"] = res["levels"].index(lv)
             gpus = res["target"].get("gpus", 1)
             gpu_s = tutor_gpu_seconds(res, lv, spec)
             mix = lv["mix_per_turn"]
@@ -318,6 +324,8 @@ def main():
             if not pres or not pres.get("levels"):
                 continue
             plv, pok = public_point(pres, slo)
+            if plv is not None:
+                selected_loads[p.name] = pres["levels"].index(plv)
             gpus = pres["target"].get("gpus", 1)
             for l in pres["levels"]:   # GPU-seconds used vs the hosted bill for the same tokens
                 l["gpu_s"] = (l.get("duration_s") or 0) * gpus
@@ -418,7 +426,7 @@ def main():
     html_path.write_text(page, encoding="utf-8")
     out = Path(a.out or R / "report.md")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (R / "report.json").write_text(json.dumps({"schema_version": 2, "protocol_version": PROTOCOL_VERSION, "protocols": protocols, "gpu_seconds_per_day": pure_day * 3600 / price if price else sum(r["gpu_s_per_student_day"] for r in chosen), "trials": trials, "evidence": evidence, "pricing": pricing, "lines": rows, "units": units, "llm_comparison": glance,
+    (R / "report.json").write_text(json.dumps({"schema_version": 2, "selected_loads": selected_loads, "protocol_version": PROTOCOL_VERSION, "protocols": protocols, "gpu_seconds_per_day": pure_day * 3600 / price if price else sum(r["gpu_s_per_student_day"] for r in chosen), "trials": trials, "evidence": evidence, "pricing": pricing, "lines": rows, "units": units, "llm_comparison": glance,
                                                "total_usd_month_pure_compute": pure_day * dpm, "total_usd_month_at_util": total,
                                                "missing": missing, "notes": notes, "spec": spec}, indent=2, default=str),
                                    encoding="utf-8")

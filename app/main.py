@@ -1,10 +1,4 @@
-"""Benchmark web app: a thin FastAPI service over the bench package (roadmap 1.1).
-
-    source scripts/env.sh
-    scripts/run_app.sh                 # http://<host>:8000
-
-It starts the benchmarks as background jobs, reads the JSON they already write,
-and serves the React UI from web/dist."""
+"""Legacy local job API for existing installations during the migration."""
 from __future__ import annotations
 
 import hmac
@@ -16,14 +10,12 @@ from uuid import UUID
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
 
 from bench.core.config import load_yaml
 
 from . import auth, baselines, config, datasets, db, jobs, machine, registry, results, trajectories
 from . import plan as planmod
 
-WEB = config.ROOT / "web" / "dist"
 
 
 @asynccontextmanager
@@ -498,18 +490,3 @@ def data_file(path: str, _: dict = data_dep):
     if not f:
         raise HTTPException(404, "No such file.")
     return FileResponse(f)
-
-
-# ---------------------------------------------------------------- the React UI
-
-if (WEB / "assets").exists():
-    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
-
-
-@app.get("/")
-def index():
-    """GET /: the built React UI, or build instructions when web/dist is missing."""
-    if (WEB / "index.html").exists():
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
-    return HTMLResponse("<h3>The UI isn't built yet.</h3><p>Run <code>cd web && npm install && npm run build</code>, "
-                        "or use <code>scripts/run_app.sh</code>, which does it for you.</p>", status_code=503)

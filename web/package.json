@@ -4,19 +4,27 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "build:demo": "VITE_DEMO=1 vite build",
-    "preview": "vite preview",
-    "test": "node --test src/load.test.js src/cost.test.js src/runs.test.js src/trajectories.test.js"
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "npm run build && node --test src/*.test.js worker/*.test.js",
+    "check:worker": "wrangler deploy --dry-run",
+    "snapshot": "vite build && cd .. && \"${PYTHON:-.venv/bin/python}\" -m bench.publish snapshot web/dist/_catalog"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
+    "aws4fetch": "^1.0.20",
+    "jose": "^6.3.1",
+    "markdown-it": "^15.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
-    "vite": "^8.3.8"
+    "jsdom": "^26.1.0",
+    "vite": "^8.3.8",
+    "wrangler": "^4.177.0"
   }
 }

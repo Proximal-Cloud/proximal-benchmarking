@@ -26,9 +26,15 @@ venvs/
 .idea/
 .vscode/
 
-# Web app: dependencies and the built UI (scripts/run_app.sh and the Dockerfile build it)
+# Web app: dependencies and the built UI (local and Worker builds)
 web/node_modules/
 web/dist/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Private publisher and Cloudflare development state
+.bench-publish/
+.wrangler/
+.dev.vars*
+web/wrangler.local.json

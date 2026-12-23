@@ -24,6 +24,7 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 import urllib.request
 from pathlib import Path
 
@@ -561,13 +562,28 @@ def main(argv=None) -> int:
         p = planmod.normalize(raw)
     except planmod.PlanError as e:
         sys.exit(f"plan error: {e}")
-    out = Path(a.out) if a.out else config.RESULTS / f"{p.get('machine') or socket.gethostname().split('.')[0]}-{time.strftime('%Y%m%d-%H%M')}"
+    out = Path(a.out) if a.out else config.RESULTS / f"{p.get('machine') or socket.gethostname().split('.')[0]}-{time.strftime('%Y%m%d-%H%M')}-{uuid.uuid4().hex[:8]}"
     out.mkdir(parents=True, exist_ok=True)
+    if (out / "run.json").exists() or (out / "publication.json").exists():
+        ap.error("choose an unused output directory")
     (out / "plan.yaml").write_text(yaml.safe_dump(p, sort_keys=False), encoding="utf-8")
     signal.signal(signal.SIGTERM, _on_term)
     signal.signal(signal.SIGINT, _on_term)
     print(f"== plan {p['name']} ({p['mode']}, engine {p['engine']}, {p['repeats']} repeat(s)); results in {out}", flush=True)
-    return Runner(p, out).execute()
+    from bench.publish.export import begin, finish
+
+    runner = Runner(p, out)
+    domains = ["short" if k == "chatbot_sharegpt" else k for k, v in p["cells"].items() if v]
+    begin(out, p.get("machine") or config.MACHINE, domains)
+    try:
+        return runner.execute()
+    finally:
+        try:
+            path = finish(out, "failed" if runner.state == "running" else runner.state)
+            if path:
+                print(f"Ready for collection: {path}")
+        except Exception as exc:
+            print(f"Dashboard export pending: {exc}", file=sys.stderr)
 
 
 if __name__ == "__main__":
