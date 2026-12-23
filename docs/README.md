@@ -10,7 +10,7 @@ Reprice a saved run or change a latency target without running inference again.
 | --- | --- |
 | Try the workflow without a GPU | [CPU demo](guides/methods.md#run-a-cpu-demo) and [demo plan](../plans/demo.yaml) |
 | Prepare a GPU machine and run a benchmark | [Requirements](guides/getting-started.md#what-you-need), [setup](guides/getting-started.md#step-by-step) and [troubleshooting](guides/getting-started.md#troubleshooting) |
-| Start a run and inspect its results | [Web app](guides/web.md), [quick plan](../plans/quick.yaml) and [full plan](../plans/full.yaml) |
+| Run a plan and publish its results | [Read-only dashboard](guides/web.md), [quick plan](../plans/quick.yaml) and [full plan](../plans/full.yaml) |
 | Compare configurations | [Controlled trials](guides/comparisons.md), [offline scoring](guides/methods.md) and [ATIF v2 trajectories](guides/methods.md#atif-v2-trajectories) |
 | Choose hardware | [Decision table](reports/comparison/README.md#page-12), [report library](reports/README.md) and [glossary](reference/glossary.md) |
 | Prepare a report | [Report template and enterprise examples](guides/report.md) |
@@ -36,6 +36,9 @@ Keep reports for publication in the [report library](reports/README.md).
 Keep raw results, model outputs and generated studies in private storage outside Git.
 
 ## Development
+
+See the [dashboard design](reference/r2-dashboard.md) and [execution order](reference/r2-dashboard.md#implementation-and-execution-order).
+Use a [Worker snapshot](guides/web.md#release-a-snapshot-without-r2) while R2 is unavailable.
 
 Use the [repository map](reference/repository.md) and [benchmark package guide](../bench/README.md) to find the code.
 Review [open decisions](reference/decisions.md) and [verification steps](guides/methods.md#verify-a-change) before changing how a run is scored.

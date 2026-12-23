@@ -19,11 +19,12 @@ See the [benchmark package guide](../../bench/README.md) for module commands.
 | `bench/workloads/tts/run.py`, `bench/workloads/asr/offline.py`, `bench/workloads/ocr/run.py` | the Bodhan benchmarks |
 | `bench/reporting/cost.py`, `bench/reporting/html.py` | results → `report.html` / `report.md` / `report.json` |
 | `bench/datasets/public.py` | builds ASR recordings and OCR pages from public datasets |
-| `app/` | the web app: FastAPI service, job runner, run plans (`app/plan_run.py` also works from the command line) |
-| `web/` | the web app's React UI (Vite); built into `web/dist` |
+| `app/` | CLI plan runner, nightly alerts and legacy job API |
+| `bench/publish/` | Aggregate export, collection, verification, snapshot generation and R2 publishing |
+| `web/` | Read-only React dashboard and Cloudflare Worker |
 | `plans/` | saved run plans |
 | `config/models.yaml` | workloads and the non-LLM models, for the run-plan grid |
-| `tests/` | no GPU needed: `bash tests/test_end_to_end.sh` (scripts) and `python tests/test_app.py` (web app) |
+| `tests/` | no GPU needed: `bash tests/test_end_to_end.sh` (scripts) and `python -m unittest discover -s tests` (Python suite) |
 | [docs/](../README.md) | Setup, workload guides, reports and [open decisions](decisions.md) |
 
 Keep raw benchmark results, logs and downloaded data out of Git (see `.gitignore`).
