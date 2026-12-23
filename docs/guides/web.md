@@ -13,8 +13,8 @@ Keep the old local job database for scheduled runs and alerts.
 
 ## Preview without a Cloudflare account
 
-From the repository root, use Python 3.13 and Node 22.12 or later.
-Reuse an existing virtual environment if available.
+From the repository root, use Python 3.13 and Node 22.19 or later.
+If the repository already has a virtual environment, skip the first command.
 
 ```bash
 uv venv --python 3.13 .venv
